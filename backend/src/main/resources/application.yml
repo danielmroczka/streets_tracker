@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: streets-tracker
+  datasource:
+    url: jdbc:postgresql://localhost:5432/streets_tracker
+    username: streets
+    password: streets_dev_password
+    driver-class-name: org.postgresql.Driver
+
+server:
+  port: 8080

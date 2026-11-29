@@ -1,0 +1,40 @@
+# SPEC.md — Product & Functional Specification
+
+## 1. Vision
+Track which streets a user has walked across multiple cities, visualize exact segment-level coverage despite noisy GPS data, and plan optimal walking routes to maximize new street discovery.
+
+## 2. Core Functional Requirements
+
+### 2.1 Activity Ingestion & Storage
+- **Batch GPX Import:** Support importing ~6,000+ local `.gpx` files (from Strava export or local folders) with deduplication (e.g., by file hash or activity timestamp/ID).
+- **Strava API Integration (Future Phase):** OAuth2 sync for incremental activity fetching.
+- **Disk-Optimal Storage:**
+  - Store raw GPX files compressed (e.g., `.gpx.gz`) or discard raw XML after extracting simplified/compressed geometries (`LineString` / `MultiLineString` in PostGIS) while retaining essential metadata (activity ID, timestamp, city, distance).
+
+### 2.2 Street Network & Coverage Calculation
+- **Multi-City Support:** Load OpenStreetMap (OSM) street networks per city/region.
+- **Map Matching & Drift Tolerance:**
+  - GPS tracks frequently deviate from road centerlines (urban canyons, sidewalks, GPS jitter).
+  - Use spatial buffering and/or Hidden Markov Model (HMM) map-matching (e.g., Valhalla / GraphHopper / custom PostGIS snapping) to associate GPS points with actual street segments.
+- **Segment-Level Coverage:**
+  - Calculate percentage and exact geometry of each street walked (e.g., "72% covered; 140m remaining on the north end").
+  - Handle bidirectional streets and sidewalks uniformly.
+
+### 2.3 Mobile App (Dart + Flutter)
+- **Live GPS Street Check:**
+  - Determine the current street from live GPS (or manually entered coordinates/parameters).
+  - Display:
+    - Whether the street is fully covered, partially covered, or uncovered.
+    - Which specific sections are covered and how many meters/percentage remain.
+- **Nearby Streets Overview:**
+  - Show coverage status of adjacent/nearby streets within a configurable radius.
+- **Optimal Route Planning:**
+  - Generate walking routes based on parameters:
+    - Target distance (km)
+    - Start point and optional end point (loop or point-to-point)
+  - **Optimization goals:** Maximize *new* street coverage, minimize total time/distance, and minimize repetition of already-walked streets.
+
+## 3. Non-Functional Requirements
+- **Local-First:** Backend, database, and map data run locally on the user's machine.
+- **Performance:** Fast spatial queries (<100ms for current street + nearby streets lookup) even with 6,000+ activities.
+- **Evolvability:** Requirements will evolve; all changes must be tracked in `HISTORY.md`.

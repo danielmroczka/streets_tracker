@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    container_name: streets_tracker_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: streets_tracker
+      POSTGRES_USER: streets
+      POSTGRES_PASSWORD: streets_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - streets_tracker_pgdata:/var/lib/postgresql/data
+
+volumes:
+  streets_tracker_pgdata:

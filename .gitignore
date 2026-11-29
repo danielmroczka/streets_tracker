@@ -1,0 +1,43 @@
+# Gradle / JVM / Kotlin
+backend/.gradle/
+backend/.kotlin/
+backend/build/
+backend/out/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/linux/flutter/ephemeral/
+mobile/macos/Flutter/ephemeral/
+mobile/windows/flutter/ephemeral/
+*.iml
+
+# IDEs & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment & Local Data
+.env
+.env.*
+*.log
+data/
+gpx_imports/

@@ -1,0 +1,27 @@
+# PLAN.md — Implementation Roadmap
+
+## Phase 0: Project & Local Infrastructure Setup
+- [x] Initialize core documentation (`README.md`, `AGENTS.md`, `SPEC.md`, `ARCHITECTURE.md`, `PLAN.md`, `HISTORY.md`, `LEARNING_DART.md`).
+- [x] Set up `docker-compose.yml` for local PostgreSQL + PostGIS.
+- [x] Initialize `backend/` (Spring Boot + Kotlin + Gradle Groovy DSL).
+- [x] Initialize `mobile/` (Flutter + Dart).
+
+## Phase 1: GPX Ingestion & Street Network Foundation
+- [x] Design PostGIS schema (`cities`, `streets`, `street_segments`, `activities`, `street_coverage`).
+- [x] Build batch GPX importer for ~6,000+ local `.gpx` files with deduplication and Douglas-Peucker simplification.
+- [x] Import OSM street network for a test city (e.g., via `osm2pgsql` or `osmium` / Overpass API).
+
+## Phase 2: Map Matching & Coverage Engine
+- [ ] Implement PostGIS-based map matching and linear-referencing coverage calculation.
+- [ ] Expose REST endpoints:
+  - `GET /api/v1/streets/current?lat=...&lon=...` (current street + covered/remaining segments)
+  - `GET /api/v1/streets/nearby?lat=...&lon=...&radius=...`
+
+## Phase 3: Mobile App (Dart + Flutter)
+- [ ] Build live GPS listener (`Stream<Position>`) and manual coordinate input.
+- [ ] Display current street coverage, remaining distance, and nearby streets on `flutter_map`.
+
+## Phase 4: Optimal Route Planning & Strava API
+- [ ] Implement route optimizer (maximize new street coverage, minimize repetition, target km, start/end points).
+- [ ] Add Strava OAuth2 API sync for incremental activity updates.
+- [ ] Evaluate GraalVM Native Image compilation for the backend.
