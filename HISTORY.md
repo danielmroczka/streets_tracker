@@ -17,3 +17,10 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added multi-mirror Overpass API fallback (`overpass.kumi.systems`, `overpass-api.de`, `maps.mail.ru`) in `OsmImportService` for resilience against public endpoint outages.
 - Implemented Phase 2 PostGIS map-matching & coverage calculation (`StreetCoverageService`, `StreetController`).
 - Implemented Phase 3 initial Flutter mobile UI (`StreetCheckPage`) with live GPS and manual coordinate lookup.
+
+## 2026-11-30 — Browser Activity Management & City Coverage Dashboard
+- **Origin:** User requirement update.
+- **Added to `SPEC.md` & `PLAN.md`:**
+  - View and manage already-imported activities from the browser.
+  - Multi-file GPX upload and batch deletion from the browser.
+  - City-level street coverage results view based on imported activities.

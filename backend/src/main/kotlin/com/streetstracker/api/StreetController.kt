@@ -1,5 +1,6 @@
 package com.streetstracker.api
 
+import com.streetstracker.coverage.CityCoverageDto
 import com.streetstracker.coverage.RecalculateSummary
 import com.streetstracker.coverage.StreetCoverageDto
 import com.streetstracker.coverage.StreetCoverageService
@@ -37,4 +38,8 @@ class StreetController(
         @RequestParam(defaultValue = "300") radius: Double
     ): List<StreetCoverageDto> =
         streetCoverageService.getNearbyStreets(lat, lon, radius)
+
+    @GetMapping("/cities/coverage")
+    fun cityCoverage(): List<CityCoverageDto> =
+        streetCoverageService.getCityCoverageSummaries()
 }

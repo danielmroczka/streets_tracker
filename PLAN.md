@@ -17,9 +17,10 @@
   - `GET /api/v1/streets/current?lat=...&lon=...` (current street + covered/remaining segments)
   - `GET /api/v1/streets/nearby?lat=...&lon=...&radius=...`
 
-## Phase 3: Mobile App (Dart + Flutter)
+## Phase 3: Mobile & Web App (Dart + Flutter)
 - [ ] Build live GPS listener (`Stream<Position>`) and manual coordinate input.
 - [ ] Display current street coverage, remaining distance, and nearby streets on `flutter_map`.
+- [ ] Add browser-based activity management (multi-file GPX upload, list, batch delete) and city-level coverage dashboard.
 
 ## Phase 4: Optimal Route Planning & Strava API
 - [ ] Implement route optimizer (maximize new street coverage, minimize repetition, target km, start/end points).

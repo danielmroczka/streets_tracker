@@ -19,6 +19,16 @@ data class RecalculateSummary(
     val segmentsUpdated: Int
 )
 
+data class CityCoverageDto(
+    val cityId: Long,
+    val cityName: String,
+    val country: String?,
+    val totalStreets: Int,
+    val totalLengthM: Double,
+    val coveredLengthM: Double,
+    val coveredRatio: Double
+)
+
 @Service
 class StreetCoverageService(
     private val jdbcTemplate: JdbcTemplate
@@ -133,5 +143,37 @@ class StreetCoverageService(
                 distanceToUserM = rs.getDouble("distance_to_user_m")
             )
         }, lon, lat, lon, lat, radiusMeters)
+    }
+
+    fun getCityCoverageSummaries(): List<CityCoverageDto> {
+        val sql = """
+            SELECT
+                c.id AS city_id,
+                c.name AS city_name,
+                c.country,
+                COUNT(DISTINCT s.id) AS total_streets,
+                COALESCE(SUM(seg.length_m), 0.0) AS total_length_m,
+                COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m
+            FROM cities c
+            LEFT JOIN streets s ON s.city_id = c.id
+            LEFT JOIN street_segments seg ON seg.street_id = s.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            GROUP BY c.id, c.name, c.country
+            ORDER BY c.name ASC
+        """.trimIndent()
+
+        return jdbcTemplate.query(sql) { rs, _ ->
+            val total = rs.getDouble("total_length_m")
+            val covered = rs.getDouble("covered_length_m").coerceAtMost(total)
+            CityCoverageDto(
+                cityId = rs.getLong("city_id"),
+                cityName = rs.getString("city_name"),
+                country = rs.getString("country"),
+                totalStreets = rs.getInt("total_streets"),
+                totalLengthM = total,
+                coveredLengthM = covered,
+                coveredRatio = if (total > 0) covered / total else 0.0
+            )
+        }
     }
 }

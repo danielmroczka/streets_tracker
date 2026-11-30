@@ -20,7 +20,7 @@ Track which streets a user has walked across multiple cities, visualize exact se
   - Calculate percentage and exact geometry of each street walked (e.g., "72% covered; 140m remaining on the north end").
   - Handle bidirectional streets and sidewalks uniformly.
 
-### 2.3 Mobile App (Dart + Flutter)
+### 2.3 Mobile & Web App (Dart + Flutter)
 - **Live GPS Street Check:**
   - Determine the current street from live GPS (or manually entered coordinates/parameters).
   - Display:
@@ -28,6 +28,10 @@ Track which streets a user has walked across multiple cities, visualize exact se
     - Which specific sections are covered and how many meters/percentage remain.
 - **Nearby Streets Overview:**
   - Show coverage status of adjacent/nearby streets within a configurable radius.
+- **Browser-Based Activity & Coverage Management (Flutter Web):**
+  - View and manage already-imported activities (list, inspect metadata, delete).
+  - Multi-file GPX upload and batch deletion directly from the browser.
+  - View city-level street coverage results and summaries based on imported activities.
 - **Optimal Route Planning:**
   - Generate walking routes based on parameters:
     - Target distance (km)

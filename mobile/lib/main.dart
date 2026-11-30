@@ -1,8 +1,13 @@
 import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'models/activity_summary.dart';
+import 'models/city_coverage.dart';
 import 'models/street_coverage.dart';
+
+const String apiBaseUrl = 'http://localhost:8080/api/v1';
 
 void main() {
   runApp(const StreetsTrackerApp());
@@ -19,7 +24,49 @@ class StreetsTrackerApp extends StatelessWidget {
         colorSchemeSeed: Colors.teal,
         useMaterial3: true,
       ),
-      home: const StreetCheckPage(),
+      home: const HomeShell(),
+    );
+  }
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _selectedIndex = 0;
+
+  static const _pages = [
+    StreetCheckPage(),
+    ActivitiesPage(),
+    CitiesPage(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.my_location),
+            label: 'Street Check',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.directions_walk),
+            label: 'Activities',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.location_city),
+            label: 'Cities',
+          ),
+        ],
+      ),
     );
   }
 }
@@ -32,11 +79,8 @@ class StreetCheckPage extends StatefulWidget {
 }
 
 class _StreetCheckPageState extends State<StreetCheckPage> {
-  // Default coordinates from the sample Warsaw GPX file
   final _latController = TextEditingController(text: '52.224522');
   final _lonController = TextEditingController(text: '20.961315');
-
-  static const _baseUrl = 'http://localhost:8080/api/v1';
 
   bool _loading = false;
   String? _error;
@@ -90,25 +134,21 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
     });
 
     try {
-      // Run both HTTP requests concurrently with Future.wait
       final responses = await Future.wait([
-        http.get(Uri.parse('$_baseUrl/streets/current?lat=$lat&lon=$lon')),
-        http.get(Uri.parse('$_baseUrl/streets/nearby?lat=$lat&lon=$lon&radius=300')),
+        http.get(Uri.parse('$apiBaseUrl/streets/current?lat=$lat&lon=$lon')),
+        http.get(Uri.parse('$apiBaseUrl/streets/nearby?lat=$lat&lon=$lon&radius=300')),
       ]);
 
-      final currentRes = responses[0];
-      final nearbyRes = responses[1];
-
       StreetCoverage? current;
-      if (currentRes.statusCode == 200) {
+      if (responses[0].statusCode == 200) {
         current = StreetCoverage.fromJson(
-          jsonDecode(currentRes.body) as Map<String, dynamic>,
+          jsonDecode(responses[0].body) as Map<String, dynamic>,
         );
       }
 
       List<StreetCoverage> nearby = const [];
-      if (nearbyRes.statusCode == 200) {
-        final list = jsonDecode(nearbyRes.body) as List<dynamic>;
+      if (responses[1].statusCode == 200) {
+        final list = jsonDecode(responses[1].body) as List<dynamic>;
         nearby = list
             .map((e) => StreetCoverage.fromJson(e as Map<String, dynamic>))
             .toList();
@@ -130,7 +170,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Streets Tracker')),
+      appBar: AppBar(title: const Text('Streets Tracker — Check')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -224,6 +264,300 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class ActivitiesPage extends StatefulWidget {
+  const ActivitiesPage({super.key});
+
+  @override
+  State<ActivitiesPage> createState() => _ActivitiesPageState();
+}
+
+class _ActivitiesPageState extends State<ActivitiesPage> {
+  bool _loading = false;
+  String? _statusMessage;
+  List<ActivitySummary> _activities = const [];
+  final Set<int> _selectedIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadActivities();
+  }
+
+  Future<void> _loadActivities() async {
+    setState(() {
+      _loading = true;
+      _statusMessage = null;
+    });
+    try {
+      final res = await http.get(Uri.parse('$apiBaseUrl/activities'));
+      if (res.statusCode == 200) {
+        final list = jsonDecode(res.body) as List<dynamic>;
+        setState(() {
+          _activities = list
+              .map((e) => ActivitySummary.fromJson(e as Map<String, dynamic>))
+              .toList();
+          _selectedIds.clear();
+        });
+      }
+    } catch (e) {
+      setState(() => _statusMessage = 'Error loading activities: $e');
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _uploadGpxFiles() async {
+    final result = await FilePicker.pickFiles(
+      allowMultiple: true,
+      type: FileType.custom,
+      allowedExtensions: ['gpx', 'gz'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+
+    setState(() {
+      _loading = true;
+      _statusMessage = 'Uploading ${result.files.length} file(s)...';
+    });
+
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$apiBaseUrl/activities/upload'),
+      );
+      for (final file in result.files) {
+        if (file.bytes != null) {
+          request.files.add(http.MultipartFile.fromBytes(
+            'files',
+            file.bytes!,
+            filename: file.name,
+          ));
+        }
+      }
+      final streamed = await request.send();
+      final body = await streamed.stream.bytesToString();
+      if (streamed.statusCode == 200) {
+        final summary = jsonDecode(body) as Map<String, dynamic>;
+        setState(() {
+          _statusMessage =
+              'Imported: ${summary['imported']}, Duplicates: ${summary['skippedDuplicates']}, Invalid: ${summary['skippedInvalid']}';
+        });
+        await _loadActivities();
+      } else {
+        setState(() => _statusMessage = 'Upload failed (${streamed.statusCode})');
+      }
+    } catch (e) {
+      setState(() => _statusMessage = 'Upload error: $e');
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _deleteSelected() async {
+    if (_selectedIds.isEmpty) return;
+    setState(() => _loading = true);
+    try {
+      final res = await http.delete(
+        Uri.parse('$apiBaseUrl/activities'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'ids': _selectedIds.toList()}),
+      );
+      if (res.statusCode == 200) {
+        await _loadActivities();
+      }
+    } catch (e) {
+      setState(() => _statusMessage = 'Delete error: $e');
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Activities (${_activities.length})'),
+        actions: [
+          if (_selectedIds.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.delete),
+              tooltip: 'Delete selected',
+              onPressed: _loading ? null : _deleteSelected,
+            ),
+          IconButton(
+            icon: const Icon(Icons.upload_file),
+            tooltip: 'Upload GPX files',
+            onPressed: _loading ? null : _uploadGpxFiles,
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loading ? null : _loadActivities,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (_loading) const LinearProgressIndicator(),
+          if (_statusMessage != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(_statusMessage!),
+            ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _activities.length,
+              itemBuilder: (context, index) {
+                final act = _activities[index];
+                final checked = _selectedIds.contains(act.id);
+                final km = ((act.distanceM ?? 0) / 1000).toStringAsFixed(2);
+                return CheckboxListTile(
+                  value: checked,
+                  onChanged: (val) {
+                    setState(() {
+                      if (val == true) {
+                        _selectedIds.add(act.id);
+                      } else {
+                        _selectedIds.remove(act.id);
+                      }
+                    });
+                  },
+                  title: Text(act.name ?? 'Activity #${act.id}'),
+                  subtitle: Text(
+                    '${act.activityType ?? 'unknown'} • $km km • ${act.startedAt?.toLocal().toString().split('.').first ?? ''}',
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CitiesPage extends StatefulWidget {
+  const CitiesPage({super.key});
+
+  @override
+  State<CitiesPage> createState() => _CitiesPageState();
+}
+
+class _CitiesPageState extends State<CitiesPage> {
+  bool _loading = false;
+  String? _statusMessage;
+  List<CityCoverage> _cities = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCities();
+  }
+
+  Future<void> _loadCities() async {
+    setState(() {
+      _loading = true;
+      _statusMessage = null;
+    });
+    try {
+      final res = await http.get(Uri.parse('$apiBaseUrl/cities/coverage'));
+      if (res.statusCode == 200) {
+        final list = jsonDecode(res.body) as List<dynamic>;
+        setState(() {
+          _cities = list
+              .map((e) => CityCoverage.fromJson(e as Map<String, dynamic>))
+              .toList();
+        });
+      }
+    } catch (e) {
+      setState(() => _statusMessage = 'Error loading cities: $e');
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _recalculate() async {
+    setState(() {
+      _loading = true;
+      _statusMessage = 'Recalculating coverage...';
+    });
+    try {
+      final res = await http.post(Uri.parse('$apiBaseUrl/coverage/recalculate'));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        setState(() => _statusMessage = 'Updated ${data['segmentsUpdated']} segments');
+        await _loadCities();
+      }
+    } catch (e) {
+      setState(() => _statusMessage = 'Recalculate error: $e');
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Cities Coverage'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.calculate),
+            tooltip: 'Recalculate coverage',
+            onPressed: _loading ? null : _recalculate,
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loading ? null : _loadCities,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (_loading) const LinearProgressIndicator(),
+          if (_statusMessage != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(_statusMessage!),
+            ),
+          Expanded(
+            child: _cities.isEmpty
+                ? const Center(child: Text('No cities imported yet.'))
+                : ListView.builder(
+                    itemCount: _cities.length,
+                    itemBuilder: (context, index) {
+                      final c = _cities[index];
+                      final totalKm = (c.totalLengthM / 1000).toStringAsFixed(1);
+                      final coveredKm = (c.coveredLengthM / 1000).toStringAsFixed(1);
+                      return Card(
+                        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 8),
+                              LinearProgressIndicator(value: c.coveredRatio),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${c.coveredPercent}% • $coveredKm / $totalKm km • ${c.totalStreets} streets',
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }
