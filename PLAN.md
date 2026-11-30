@@ -12,8 +12,8 @@
 - [x] Import OSM street network for a test city (e.g., via `osm2pgsql` or `osmium` / Overpass API).
 
 ## Phase 2: Map Matching & Coverage Engine
-- [ ] Implement PostGIS-based map matching and linear-referencing coverage calculation.
-- [ ] Expose REST endpoints:
+- [x] Implement PostGIS-based map matching and linear-referencing coverage calculation.
+- [x] Expose REST endpoints:
   - `GET /api/v1/streets/current?lat=...&lon=...` (current street + covered/remaining segments)
   - `GET /api/v1/streets/nearby?lat=...&lon=...&radius=...`
 

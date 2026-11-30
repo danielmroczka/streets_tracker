@@ -1,0 +1,40 @@
+package com.streetstracker.api
+
+import com.streetstracker.coverage.RecalculateSummary
+import com.streetstracker.coverage.StreetCoverageDto
+import com.streetstracker.coverage.StreetCoverageService
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping("/api/v1")
+class StreetController(
+    private val streetCoverageService: StreetCoverageService
+) {
+
+    @PostMapping("/coverage/recalculate")
+    fun recalculate(@RequestParam(required = false) cityId: Long?): RecalculateSummary =
+        streetCoverageService.recalculateCoverage(cityId)
+
+    @GetMapping("/streets/current")
+    fun currentStreet(
+        @RequestParam lat: Double,
+        @RequestParam lon: Double
+    ): ResponseEntity<StreetCoverageDto> {
+        val street = streetCoverageService.getCurrentStreet(lat, lon)
+            ?: return ResponseEntity.notFound().build()
+        return ResponseEntity.ok(street)
+    }
+
+    @GetMapping("/streets/nearby")
+    fun nearbyStreets(
+        @RequestParam lat: Double,
+        @RequestParam lon: Double,
+        @RequestParam(defaultValue = "300") radius: Double
+    ): List<StreetCoverageDto> =
+        streetCoverageService.getNearbyStreets(lat, lon, radius)
+}

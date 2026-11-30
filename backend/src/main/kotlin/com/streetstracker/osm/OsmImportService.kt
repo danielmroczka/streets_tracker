@@ -20,7 +20,12 @@ class OsmImportService(
     private val objectMapper: ObjectMapper
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val restClient = RestClient.create("https://overpass-api.de/api")
+
+    private val overpassEndpoints = listOf(
+        "https://overpass.kumi.systems/api",
+        "https://overpass-api.de/api",
+        "https://maps.mail.ru/osm/tools/overpass/api"
+    )
 
     fun importCityStreets(cityName: String, country: String? = null): OsmImportSummary {
         val query = """
@@ -34,13 +39,7 @@ class OsmImportService(
             out skel qt;
         """.trimIndent()
 
-        log.info("Fetching OSM streets for city='{}' from Overpass API...", cityName)
-        val responseBody = restClient.post()
-            .uri("/interpreter")
-            .body("data=$query")
-            .retrieve()
-            .body(String::class.java)
-            ?: error("Empty response from Overpass API")
+        val responseBody = fetchFromOverpassWithFallback(cityName, query)
 
         val root = objectMapper.readTree(responseBody)
         val elements = root.path("elements")
@@ -119,6 +118,29 @@ class OsmImportService(
 
         log.info("OSM import finished for '{}': streets={}, segments={}", cityName, streetIds.size, segmentsCount)
         return OsmImportSummary(cityId, cityName, streetIds.size, segmentsCount)
+    }
+
+    private fun fetchFromOverpassWithFallback(cityName: String, query: String): String {
+        val errors = mutableListOf<String>()
+        for (baseUrl in overpassEndpoints) {
+            log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
+            val result = runCatching {
+                RestClient.create(baseUrl)
+                    .post()
+                    .uri("/interpreter")
+                    .body("data=$query")
+                    .retrieve()
+                    .body(String::class.java)
+                    ?: error("Empty response")
+            }
+            if (result.isSuccess) {
+                return result.getOrThrow()
+            }
+            val msg = result.exceptionOrNull()?.message ?: "Unknown error"
+            log.warn("Overpass endpoint {} failed: {}", baseUrl, msg)
+            errors.add("$baseUrl -> $msg")
+        }
+        error("All Overpass API endpoints failed: ${errors.joinToString("; ")}")
     }
 
     private fun escapeOverpass(value: String): String =
