@@ -54,6 +54,7 @@ void main() {
         'cityName': 'Warszawa',
         'country': 'Poland',
         'totalStreets': 5462,
+        'coveredStreets': 120,
         'totalLengthM': 2000000,
         'coveredLengthM': 100000,
         'coveredRatio': 0.05,
@@ -63,6 +64,7 @@ void main() {
 
       expect(city.cityName, 'Warszawa');
       expect(city.totalStreets, 5462);
+      expect(city.coveredStreets, 120);
       expect(city.coveredPercent, 5);
     });
   });

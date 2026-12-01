@@ -4,6 +4,7 @@ class CityCoverage {
   final String cityName;
   final String? country;
   final int totalStreets;
+  final int coveredStreets;
   final double totalLengthM;
   final double coveredLengthM;
   final double coveredRatio;
@@ -13,6 +14,7 @@ class CityCoverage {
     required this.cityName,
     this.country,
     required this.totalStreets,
+    required this.coveredStreets,
     required this.totalLengthM,
     required this.coveredLengthM,
     required this.coveredRatio,
@@ -24,6 +26,7 @@ class CityCoverage {
       cityName: json['cityName'] as String,
       country: json['country'] as String?,
       totalStreets: (json['totalStreets'] as num).toInt(),
+      coveredStreets: (json['coveredStreets'] as num?)?.toInt() ?? 0,
       totalLengthM: (json['totalLengthM'] as num).toDouble(),
       coveredLengthM: (json['coveredLengthM'] as num).toDouble(),
       coveredRatio: (json['coveredRatio'] as num).toDouble(),

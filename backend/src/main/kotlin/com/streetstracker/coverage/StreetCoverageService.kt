@@ -39,6 +39,7 @@ data class CityCoverageDto(
     val cityName: String,
     val country: String?,
     val totalStreets: Int,
+    val coveredStreets: Int,
     val totalLengthM: Double,
     val coveredLengthM: Double,
     val coveredRatio: Double
@@ -247,6 +248,7 @@ class StreetCoverageService(
                 c.name AS city_name,
                 c.country,
                 COUNT(DISTINCT s.id) AS total_streets,
+                COUNT(DISTINCT CASE WHEN cov.covered_ratio >= 0.99 THEN s.id END) AS covered_streets,
                 COALESCE(SUM(seg.length_m), 0.0) AS total_length_m,
                 COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m
             FROM cities c
@@ -265,6 +267,7 @@ class StreetCoverageService(
                 cityName = rs.getString("city_name"),
                 country = rs.getString("country"),
                 totalStreets = rs.getInt("total_streets"),
+                coveredStreets = rs.getInt("covered_streets"),
                 totalLengthM = total,
                 coveredLengthM = covered,
                 coveredRatio = if (total > 0) covered / total else 0.0
