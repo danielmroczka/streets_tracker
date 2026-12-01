@@ -787,6 +787,16 @@ class _CitiesPageState extends State<CitiesPage> {
               onPressed: _stopRecalculate,
             ),
           IconButton(
+            icon: const Icon(Icons.travel_explore),
+            tooltip: 'Discover cities from activities',
+            onPressed: () async {
+              await http.post(Uri.parse('$apiBaseUrl/cities/discover'));
+              if (mounted) {
+                setState(() => _statusMessage = 'Discovering cities in background...');
+              }
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.calculate),
             tooltip: 'Recalculate all cities',
             onPressed: _loading ? null : () => _recalculate(),

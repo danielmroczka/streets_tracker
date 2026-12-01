@@ -7,6 +7,7 @@ import com.streetstracker.coverage.StreetCoverageDto
 import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.coverage.StreetGeometryDto
 import com.streetstracker.gpx.TrackPoint
+import com.streetstracker.osm.CityAutoDiscoveryService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -18,7 +19,8 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/v1")
 class StreetController(
-    private val streetCoverageService: StreetCoverageService
+    private val streetCoverageService: StreetCoverageService,
+    private val cityAutoDiscoveryService: CityAutoDiscoveryService
 ) {
 
     @PostMapping("/coverage/recalculate")
@@ -54,6 +56,12 @@ class StreetController(
     @GetMapping("/cities/coverage")
     fun cityCoverage(): List<CityCoverageDto> =
         streetCoverageService.getCityCoverageSummaries()
+
+    @PostMapping("/cities/discover")
+    fun discoverCities(): Map<String, String> {
+        Thread.startVirtualThread { cityAutoDiscoveryService.discoverAndImportMissingCities() }
+        return mapOf("status" to "started")
+    }
 
     @GetMapping("/cities/{cityId}/tracks")
     fun cityTracks(@PathVariable cityId: Long): List<List<TrackPoint>> =
