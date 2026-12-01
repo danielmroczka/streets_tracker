@@ -359,7 +359,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
               ],
             ),
             const SizedBox(height: 16),
-            if (_loading) const LinearProgressIndicator(),
+            if (_loading) LinearProgressIndicator(value: _recalcProgress),
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.red)),
             if (_currentStreet != null) ...[
@@ -611,7 +611,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       ),
       body: Column(
         children: [
-          if (_loading) const LinearProgressIndicator(),
+          if (_loading) LinearProgressIndicator(value: _recalcProgress),
           if (_statusMessage != null)
             Container(
               width: double.infinity,
@@ -681,12 +681,20 @@ class _CitiesPageState extends State<CitiesPage> {
   bool _loading = false;
   String? _statusMessage;
   final bool _isError = false;
+  double? _recalcProgress;
+  Timer? _pollTimer;
   List<CityCoverage> _cities = const [];
 
   @override
   void initState() {
     super.initState();
     _loadCities();
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadCities() async {
@@ -714,19 +722,41 @@ class _CitiesPageState extends State<CitiesPage> {
   Future<void> _recalculate() async {
     setState(() {
       _loading = true;
-      _statusMessage = 'Recalculating coverage...';
+      _recalcProgress = null;
+      _statusMessage = 'Starting coverage recalculation...';
     });
     try {
-      final res = await http.post(Uri.parse('$apiBaseUrl/coverage/recalculate'));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        setState(() => _statusMessage = 'Updated ${data['segmentsUpdated']} segments');
-        await _loadCities();
-      }
+      await http.post(Uri.parse('$apiBaseUrl/coverage/recalculate'));
+      _pollTimer?.cancel();
+      _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
+        try {
+          final res = await http.get(Uri.parse('$apiBaseUrl/coverage/status'));
+          if (res.statusCode == 200) {
+            final data = jsonDecode(res.body) as Map<String, dynamic>;
+            final running = data['running'] == true;
+            final total = (data['totalSegments'] as num?)?.toInt() ?? 0;
+            final processed = (data['processedSegments'] as num?)?.toInt() ?? 0;
+            final updated = (data['updatedSegments'] as num?)?.toInt() ?? 0;
+            if (!mounted) return;
+            setState(() {
+              _recalcProgress = total > 0 ? processed / total : null;
+              _statusMessage = running
+                  ? 'Recalculating: $processed / $total segments ($updated updated)...'
+                  : 'Done! Updated $updated segments.';
+            });
+            if (!running) {
+              _pollTimer?.cancel();
+              setState(() => _loading = false);
+              await _loadCities();
+            }
+          }
+        } catch (_) {}
+      });
     } catch (e) {
-      setState(() => _statusMessage = 'Recalculate error: $e');
-    } finally {
-      setState(() => _loading = false);
+      setState(() {
+        _statusMessage = 'Recalculate error: $e';
+        _loading = false;
+      });
     }
   }
 
@@ -749,7 +779,7 @@ class _CitiesPageState extends State<CitiesPage> {
       ),
       body: Column(
         children: [
-          if (_loading) const LinearProgressIndicator(),
+          if (_loading) LinearProgressIndicator(value: _recalcProgress),
           if (_statusMessage != null)
             Container(
               width: double.infinity,

@@ -2,7 +2,7 @@ package com.streetstracker.api
 
 import com.streetstracker.coverage.CityCoverageDto
 import com.streetstracker.coverage.GeocodeResultDto
-import com.streetstracker.coverage.RecalculateSummary
+import com.streetstracker.coverage.RecalculateStatusDto
 import com.streetstracker.coverage.StreetCoverageDto
 import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.coverage.StreetGeometryDto
@@ -22,8 +22,12 @@ class StreetController(
 ) {
 
     @PostMapping("/coverage/recalculate")
-    fun recalculate(@RequestParam(required = false) cityId: Long?): RecalculateSummary =
-        streetCoverageService.recalculateCoverage(cityId)
+    fun recalculate(@RequestParam(required = false) cityId: Long?): RecalculateStatusDto =
+        streetCoverageService.startRecalculateAsync(cityId)
+
+    @GetMapping("/coverage/status")
+    fun recalculateStatus(): RecalculateStatusDto =
+        streetCoverageService.getRecalculateStatus()
 
     @GetMapping("/streets/current")
     fun currentStreet(

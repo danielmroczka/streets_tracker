@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 data class StreetCoverageDto(
     val streetId: Long,
@@ -22,6 +24,14 @@ data class StreetCoverageDto(
 
 data class RecalculateSummary(
     val segmentsUpdated: Int
+)
+
+data class RecalculateStatusDto(
+    val running: Boolean,
+    val totalSegments: Int,
+    val processedSegments: Int,
+    val updatedSegments: Int,
+    val lastError: String?
 )
 
 data class CityCoverageDto(
@@ -51,6 +61,74 @@ class StreetCoverageService(
     private val objectMapper: ObjectMapper
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val recalculating = AtomicBoolean(false)
+    private val totalSegments = AtomicInteger(0)
+    private val processedSegments = AtomicInteger(0)
+    private val updatedSegments = AtomicInteger(0)
+    @Volatile private var lastRecalcError: String? = null
+
+    fun getRecalculateStatus(): RecalculateStatusDto = RecalculateStatusDto(
+        running = recalculating.get(),
+        totalSegments = totalSegments.get(),
+        processedSegments = processedSegments.get(),
+        updatedSegments = updatedSegments.get(),
+        lastError = lastRecalcError
+    )
+
+    fun startRecalculateAsync(cityId: Long? = null): RecalculateStatusDto {
+        if (recalculating.compareAndSet(false, true)) {
+            Thread.startVirtualThread {
+                try {
+                    lastRecalcError = null
+                    processedSegments.set(0)
+                    updatedSegments.set(0)
+                    val ids = if (cityId != null) {
+                        jdbcTemplate.queryForList(
+                            "SELECT seg.id FROM street_segments seg JOIN streets s ON s.id = seg.street_id WHERE s.city_id = ? ORDER BY seg.id",
+                            Long::class.java,
+                            cityId
+                        )
+                    } else {
+                        jdbcTemplate.queryForList("SELECT id FROM street_segments ORDER BY id", Long::class.java)
+                    }
+                    totalSegments.set(ids.size)
+
+                    val batchSize = 500
+                    for (chunk in ids.chunked(batchSize)) {
+                        val placeholders = chunk.joinToString(",") { "?" }
+                        val sql = """
+                            INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
+                            SELECT
+                                seg.id AS segment_id,
+                                LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
+                                ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
+                                NOW()
+                            FROM street_segments seg
+                            JOIN LATERAL (
+                                SELECT ST_Union(ST_Buffer(act.geom::geography, 25.0)::geometry) AS union_geom
+                                FROM activities act
+                                WHERE ST_DWithin(seg.geom::geography, act.geom::geography, 25.0)
+                            ) buffered ON buffered.union_geom IS NOT NULL
+                            WHERE seg.id IN ($placeholders)
+                            ON CONFLICT (segment_id) DO UPDATE SET
+                                covered_ratio = EXCLUDED.covered_ratio,
+                                covered_geom = EXCLUDED.covered_geom,
+                                updated_at = NOW()
+                        """.trimIndent()
+                        val updated = jdbcTemplate.update(sql, *chunk.toTypedArray())
+                        updatedSegments.addAndGet(updated)
+                        processedSegments.addAndGet(chunk.size)
+                    }
+                } catch (ex: Exception) {
+                    lastRecalcError = ex.message
+                    log.error("Async coverage recalculation failed: {}", ex.message)
+                } finally {
+                    recalculating.set(false)
+                }
+            }
+        }
+        return getRecalculateStatus()
+    }
 
     /**
      * Computes segment-level street coverage by buffering GPS activity tracks
