@@ -86,3 +86,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-01 — TCX File Format Support
 - **Origin:** User requirement update (`4887906232.tcx` sample).
 - **Added:** `TcxParser` (handling leading whitespace before `<?xml`, `<Activity Sport="...">`, `<Lap StartTime>`, `<LatitudeDegrees>`/`<LongitudeDegrees>`) integrated into `GpxImportService`, `ActivityService`, `BatchUploadWatcherService`, and Flutter file pickers (`gpx`, `tcx`, `gz`).
+
+## 2026-12-01 — Batch Upload ZIP Support & Per-Run Progress Reset
+- **Origin:** User requirement update.
+- **Added:** `.zip` archive extraction in `BatchUploadWatcherService` (supporting up to 250MB files, `.gpx`/`.tcx`/`.gz` entries), per-batch progress counter reset at the start of each run, and `zip` support in `BatchUploadPage`.

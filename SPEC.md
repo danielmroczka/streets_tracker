@@ -8,7 +8,7 @@ Track which streets a user has walked across multiple cities, visualize exact se
 ### 2.1 Activity Ingestion & Storage
 - **Batch GPX & TCX Import:** Support importing ~6,000+ local `.gpx` and `.tcx` files (including `.gz` compressed) from Strava export or local folders with deduplication (e.g., by file hash or activity timestamp/ID).
 - **Activity Type Filter:** Only walking and running activities (`walk`, `run`, `hike`, `trail_run`) are imported and analyzed; cycling, swimming, and other non-foot activities are ignored across all import channels.
-- **Batch Upload Mode (Watched Folder):** Periodically scans a configured `/upload` folder, processes `.gpx`/`.gpx.gz` files in chronological order of activity timestamp, and moves them to `completed/` on success or `error/` on failure.
+- **Batch Upload Mode (Watched Folder):** Periodically scans a configured `/upload` folder, unpacks `.zip` archives (up to 250MB) containing `.gpx`/`.tcx`/`.gz` files, processes them in chronological order of activity timestamp (resumable if interrupted, with per-batch progress counters reset at the start of each run), and moves them to `completed/` on success or `error/` on failure.
 - **Strava API Integration (Browser-Only, Resumable):**
   - Available **only in the browser (Flutter Web)**, hidden on mobile devices.
   - Filters activities to **Walk and Run only** (`Walk`, `Run`).

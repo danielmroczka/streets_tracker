@@ -12,7 +12,9 @@ import java.security.MessageDigest
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
+import java.util.zip.ZipInputStream
 import kotlin.streams.asSequence
 
 data class BatchUploadStatusDto(
@@ -39,6 +41,9 @@ class BatchUploadWatcherService(
     private val log = LoggerFactory.getLogger(javaClass)
     private val enabled = AtomicBoolean(initialEnabled)
     private val running = AtomicBoolean(false)
+    private val batchTotal = AtomicInteger(0)
+    private val batchCompleted = AtomicInteger(0)
+    private val batchErrors = AtomicInteger(0)
     @Volatile private var lastProcessedFile: String? = null
     @Volatile private var lastError: String? = null
 
@@ -49,16 +54,13 @@ class BatchUploadWatcherService(
 
     fun getStatus(): BatchUploadStatusDto {
         val uploadDir = Path.of(uploadDirPath).toAbsolutePath().normalize()
-        val parentDir = uploadDir.parent ?: uploadDir
-        val completedDir = parentDir.resolve("completed")
-        val errorDir = parentDir.resolve("error")
         return BatchUploadStatusDto(
             enabled = enabled.get(),
             running = running.get(),
             uploadDir = uploadDir.toString(),
             pendingCount = countGpxFiles(uploadDir),
-            completedCount = countGpxFiles(completedDir),
-            errorCount = countGpxFiles(errorDir),
+            completedCount = batchCompleted.get(),
+            errorCount = batchErrors.get(),
             lastProcessedFile = lastProcessedFile,
             lastError = lastError
         )
@@ -107,6 +109,9 @@ class BatchUploadWatcherService(
         Files.createDirectories(completedDir)
         Files.createDirectories(errorDir)
 
+        // Unpack any .zip archives in uploadDir first so entries are resumable & sorted chronologically
+        extractZipArchives(uploadDir, completedDir, errorDir)
+
         val files = Files.list(uploadDir).use { stream ->
             stream.asSequence()
                 .filter { Files.isRegularFile(it) }
@@ -119,6 +124,12 @@ class BatchUploadWatcherService(
         }
 
         if (files.isEmpty()) return
+
+        // Reset counters at the start of each new batch run
+        batchTotal.set(files.size)
+        batchCompleted.set(0)
+        batchErrors.set(0)
+        lastError = null
 
         // Parse and sort chronologically by activity startedAt (fallback to file mtime)
         val candidates = files.map { file ->
@@ -150,7 +161,8 @@ class BatchUploadWatcherService(
             val file = candidate.path
             val parsed = candidate.parsed
             if (parsed == null || parsed.points.size < 2) {
-                log.warn("Batch upload error (invalid GPX): {}", file.fileName)
+                log.warn("Batch upload error (invalid GPX/TCX): {}", file.fileName)
+                batchErrors.incrementAndGet()
                 Files.move(file, errorDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
                 continue
             }
@@ -186,9 +198,11 @@ class BatchUploadWatcherService(
                 }
 
                 Files.move(file, completedDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
+                batchCompleted.incrementAndGet()
                 lastProcessedFile = file.fileName.toString()
                 log.info("Batch upload completed: {}", file.fileName)
             }.onFailure { ex ->
+                batchErrors.incrementAndGet()
                 lastError = "${file.fileName}: ${ex.message}"
                 log.error("Batch upload failed for {}: {}", file.fileName, ex.message)
                 runCatching {
@@ -198,6 +212,38 @@ class BatchUploadWatcherService(
         }
         } finally {
             running.set(false)
+        }
+    }
+
+    private fun extractZipArchives(uploadDir: Path, completedDir: Path, errorDir: Path) {
+        val zips = Files.list(uploadDir).use { stream ->
+            stream.asSequence()
+                .filter { Files.isRegularFile(it) && it.fileName.toString().lowercase().endsWith(".zip") }
+                .toList()
+        }
+        for (zipPath in zips) {
+            runCatching {
+                ZipInputStream(Files.newInputStream(zipPath)).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        if (!entry.isDirectory) {
+                            val entryName = Path.of(entry.name).fileName.toString()
+                            val lower = entryName.lowercase()
+                            if (lower.endsWith(".gpx") || lower.endsWith(".gpx.gz") ||
+                                lower.endsWith(".tcx") || lower.endsWith(".tcx.gz")
+                            ) {
+                                Files.copy(zis, uploadDir.resolve(entryName), StandardCopyOption.REPLACE_EXISTING)
+                            }
+                        }
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                    }
+                }
+                Files.move(zipPath, completedDir.resolve(zipPath.fileName), StandardCopyOption.REPLACE_EXISTING)
+            }.onFailure { ex ->
+                lastError = "${zipPath.fileName}: ${ex.message}"
+                runCatching { Files.move(zipPath, errorDir.resolve(zipPath.fileName), StandardCopyOption.REPLACE_EXISTING) }
+            }
         }
     }
 
