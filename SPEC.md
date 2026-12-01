@@ -46,6 +46,6 @@ Track which streets a user has walked across multiple cities, visualize exact se
   - **Optimization goals:** Maximize *new* street coverage, minimize total time/distance, and minimize repetition of already-walked streets.
 
 ## 3. Non-Functional Requirements
-- **Local-First:** Backend, database, and map data run locally on the user's machine.
+- **Local-First & Cross-Platform:** Backend, database, and map data run locally without mandatory cloud dependencies, and the backend must run on any OS (Windows, Linux, macOS).
 - **Performance:** Fast spatial queries (<100ms for current street + nearby streets lookup) even with 6,000+ activities.
 - **Evolvability:** Requirements will evolve; all changes must be tracked in `HISTORY.md`.

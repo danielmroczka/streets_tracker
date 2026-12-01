@@ -70,3 +70,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-01 — Foot-Only Activity Filter (Walk, Run, Hike)
 - **Origin:** User requirement update.
 - **Added:** `ActivityTypeFilter` allowing only `walk`, `walking`, `run`, `running`, `hike`, `hiking`, `trail_run`, `trailrun`, `virtualrun` across `GpxImportService`, `ActivityService`, `BatchUploadWatcherService`, and `StravaSyncService`. Cycling, swimming, and other non-foot activities are ignored.
+
+## 2026-12-01 — Cross-Platform Backend Requirement
+- **Origin:** User requirement update.
+- **Added to `SPEC.md`:** Backend must run on any operating system (Windows, Linux, macOS).
