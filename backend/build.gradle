@@ -9,12 +9,6 @@ plugins {
 group = 'com.streetstracker'
 version = '0.1.0-SNAPSHOT'
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
-}
-
 repositories {
     mavenCentral()
 }
