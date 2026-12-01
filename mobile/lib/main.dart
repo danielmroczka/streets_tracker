@@ -779,7 +779,7 @@ class _CitiesPageState extends State<CitiesPage> {
       ),
       body: Column(
         children: [
-          if (_loading) const LinearProgressIndicator(),
+          if (_loading) LinearProgressIndicator(value: _recalcProgress),
           if (_statusMessage != null)
             Container(
               width: double.infinity,
