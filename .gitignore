@@ -41,3 +41,4 @@ Thumbs.db
 *.log
 data/
 gpx_imports/
+batch/

@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'activity_map_page.dart';
+import 'batch_upload_page.dart';
 import 'city_map_page.dart';
 import 'models/activity_summary.dart';
 import 'models/city_coverage.dart';
@@ -51,6 +52,7 @@ class _HomeShellState extends State<HomeShell> {
     StreetCheckPage(),
     CitiesPage(),
     if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
+    if (kIsWeb) BatchUploadPage(apiBaseUrl: apiBaseUrl),
   ];
 
   @override
@@ -77,6 +79,11 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
               icon: Icon(Icons.sync),
               label: 'Strava Sync',
+            ),
+          if (kIsWeb)
+            NavigationDestination(
+              icon: Icon(Icons.folder_copy_outlined),
+              label: 'Batch Upload',
             ),
         ],
       ),

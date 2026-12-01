@@ -62,3 +62,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-01 — Strava API Rate Limiting
 - **Origin:** User requirement update.
 - **Added:** Rate limiter in `StravaSyncService` enforcing Strava's Read Rate Limits (100 requests / 15 minutes, 1,000 requests / day) with automatic pause and clear status message.
+
+## 2026-12-01 — Batch Upload Watched Folder Mode
+- **Origin:** User requirement update.
+- **Added:** `BatchUploadWatcherService` polling `./batch/upload` every 10 seconds, sorting GPX files chronologically by activity timestamp, importing into PostGIS, and moving processed files to `completed/` or `error/` under the same parent directory.
