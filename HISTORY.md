@@ -74,3 +74,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-01 — Cross-Platform Backend Requirement
 - **Origin:** User requirement update.
 - **Added to `SPEC.md`:** Backend must run on any operating system (Windows, Linux, macOS).
+
+## 2026-12-01 — Dynamic & Disk-Optimal Map Data Strategy
+- **Origin:** User requirement update (6,000+ activities across many European cities, strict disk space conservation).
+- **Changed:** Removed hardcoded `mazowieckie-latest.osm.pbf` from `docker-compose.yml` (now configurable via `VALHALLA_TILE_URLS`). City street networks are fetched on-demand per city into PostGIS, avoiding multi-hundred-MB regional `.osm.pbf` downloads.

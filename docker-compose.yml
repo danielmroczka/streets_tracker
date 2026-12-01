@@ -19,7 +19,7 @@ services:
     ports:
       - "8002:8002"
     environment:
-      - tile_urls=https://download.geofabrik.de/europe/poland/mazowieckie-latest.osm.pbf
+      - tile_urls=${VALHALLA_TILE_URLS:-}
       - build_elevation=False
       - build_admins=False
       - build_time_zones=False
