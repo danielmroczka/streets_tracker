@@ -20,6 +20,7 @@ data class ImportSummary(
 @Service
 class GpxImportService(
     private val gpxParser: GpxParser,
+    private val tcxParser: TcxParser,
     private val jdbcTemplate: JdbcTemplate
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -37,7 +38,8 @@ class GpxImportService(
                 .filter { Files.isRegularFile(it) }
                 .filter { path ->
                     val name = path.fileName.toString().lowercase()
-                    name.endsWith(".gpx") || name.endsWith(".gpx.gz")
+                    name.endsWith(".gpx") || name.endsWith(".gpx.gz") ||
+                        name.endsWith(".tcx") || name.endsWith(".tcx.gz")
                 }
                 .forEach { file ->
                     total++
@@ -69,13 +71,15 @@ class GpxImportService(
         if (exists > 0) return ImportResult.DUPLICATE
 
         val parsed = runCatching {
+            val fileName = file.fileName.toString().lowercase()
             val rawStream = bytes.inputStream()
-            val inputStream = if (file.fileName.toString().lowercase().endsWith(".gz")) {
+            val inputStream = if (fileName.endsWith(".gz")) {
                 GZIPInputStream(rawStream)
             } else {
                 rawStream
             }
-            inputStream.use { gpxParser.parse(it) }
+            val isTcx = fileName.endsWith(".tcx") || fileName.endsWith(".tcx.gz")
+            inputStream.use { if (isTcx) tcxParser.parse(it) else gpxParser.parse(it) }
         }.getOrElse { ex ->
             log.warn("Failed to parse GPX file {}: {}", file, ex.message)
             return ImportResult.INVALID

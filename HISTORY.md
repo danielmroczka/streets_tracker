@@ -82,3 +82,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-01 — Automatic City Discovery & OSM Import
 - **Origin:** User requirement update.
 - **Added:** `CityAutoDiscoveryService` (`@Scheduled` every 60s) that detects activities without nearby OSM streets, reverse-geocodes the city via Nominatim, imports its street network automatically, and triggers async coverage recalculation.
+
+## 2026-12-01 — TCX File Format Support
+- **Origin:** User requirement update (`4887906232.tcx` sample).
+- **Added:** `TcxParser` (handling leading whitespace before `<?xml`, `<Activity Sport="...">`, `<Lap StartTime>`, `<LatitudeDegrees>`/`<LongitudeDegrees>`) integrated into `GpxImportService`, `ActivityService`, `BatchUploadWatcherService`, and Flutter file pickers (`gpx`, `tcx`, `gz`).

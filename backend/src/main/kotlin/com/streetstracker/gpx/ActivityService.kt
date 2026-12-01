@@ -22,7 +22,8 @@ data class ActivityDto(
 @Service
 class ActivityService(
     private val jdbcTemplate: JdbcTemplate,
-    private val gpxParser: GpxParser
+    private val gpxParser: GpxParser,
+    private val tcxParser: TcxParser
 ) {
 
     fun listActivities(): List<ActivityDto> {
@@ -67,10 +68,12 @@ class ActivityService(
             }
 
             val fileName = file.originalFilename ?: "upload.gpx"
+            val lower = fileName.lowercase()
             val parsed = runCatching {
                 val raw = ByteArrayInputStream(bytes)
-                val stream = if (fileName.lowercase().endsWith(".gz")) GZIPInputStream(raw) else raw
-                stream.use { gpxParser.parse(it) }
+                val stream = if (lower.endsWith(".gz")) GZIPInputStream(raw) else raw
+                val isTcx = lower.endsWith(".tcx") || lower.endsWith(".tcx.gz")
+                stream.use { if (isTcx) tcxParser.parse(it) else gpxParser.parse(it) }
             }.getOrNull()
 
             if (parsed == null || parsed.points.size < 2 || !ActivityTypeFilter.isAllowed(parsed.activityType)) {

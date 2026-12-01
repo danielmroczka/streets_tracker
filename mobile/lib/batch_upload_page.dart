@@ -70,7 +70,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   Future<void> _enqueueFiles() async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['gpx', 'gz'],
+      allowedExtensions: ['gpx', 'tcx', 'gz'],
     );
     if (files.isEmpty) return;
 

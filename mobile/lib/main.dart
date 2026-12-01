@@ -522,7 +522,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   Future<void> _uploadGpxFiles() async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['gpx', 'gz'],
+      allowedExtensions: ['gpx', 'tcx', 'gz'],
     );
     if (files.isEmpty) return;
 

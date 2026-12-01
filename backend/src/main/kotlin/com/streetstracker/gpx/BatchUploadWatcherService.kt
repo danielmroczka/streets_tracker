@@ -29,6 +29,7 @@ data class BatchUploadStatusDto(
 @Service
 class BatchUploadWatcherService(
     private val gpxParser: GpxParser,
+    private val tcxParser: TcxParser,
     private val jdbcTemplate: JdbcTemplate,
     @Value("\${streets-tracker.batch-upload.enabled:true}")
     initialEnabled: Boolean,
@@ -111,7 +112,8 @@ class BatchUploadWatcherService(
                 .filter { Files.isRegularFile(it) }
                 .filter { p ->
                     val name = p.fileName.toString().lowercase()
-                    name.endsWith(".gpx") || name.endsWith(".gpx.gz")
+                    name.endsWith(".gpx") || name.endsWith(".gpx.gz") ||
+                        name.endsWith(".tcx") || name.endsWith(".tcx.gz")
                 }
                 .toList()
         }
@@ -121,14 +123,16 @@ class BatchUploadWatcherService(
         // Parse and sort chronologically by activity startedAt (fallback to file mtime)
         val candidates = files.map { file ->
             val bytes = Files.readAllBytes(file)
+            val lower = file.fileName.toString().lowercase()
             val parsed = runCatching {
                 val raw = bytes.inputStream()
-                val stream = if (file.fileName.toString().lowercase().endsWith(".gz")) {
+                val stream = if (lower.endsWith(".gz")) {
                     GZIPInputStream(raw)
                 } else {
                     raw
                 }
-                stream.use { gpxParser.parse(it) }
+                val isTcx = lower.endsWith(".tcx") || lower.endsWith(".tcx.gz")
+                stream.use { if (isTcx) tcxParser.parse(it) else gpxParser.parse(it) }
             }.getOrNull()
 
             val fallbackTime = runCatching { Files.getLastModifiedTime(file).toInstant() }
