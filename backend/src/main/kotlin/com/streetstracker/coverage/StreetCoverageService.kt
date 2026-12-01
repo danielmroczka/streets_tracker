@@ -108,7 +108,8 @@ class StreetCoverageService(
                             JOIN LATERAL (
                                 SELECT ST_Union(ST_Buffer(act.geom::geography, 25.0)::geometry) AS union_geom
                                 FROM activities act
-                                WHERE ST_DWithin(seg.geom::geography, act.geom::geography, 25.0)
+                                WHERE ST_DWithin(seg.geom, act.geom, 0.0004)
+                                  AND ST_DWithin(seg.geom::geography, act.geom::geography, 25.0)
                             ) buffered ON buffered.union_geom IS NOT NULL
                             WHERE seg.id IN ($placeholders)
                             ON CONFLICT (segment_id) DO UPDATE SET
