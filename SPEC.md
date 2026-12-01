@@ -29,7 +29,7 @@ Track which streets a user has walked across multiple cities, visualize exact se
 - **Nearby Streets Overview:**
   - Show coverage status of adjacent/nearby streets within a configurable radius.
 - **Browser-Based Activity & Coverage Management (Flutter Web):**
-  - View and manage already-imported activities (list, inspect metadata, delete).
+  - View and manage already-imported activities (list, inspect metadata, view route on OpenStreetMap, see which streets were completed/covered in a given activity, delete).
   - Multi-file GPX upload and batch deletion directly from the browser.
   - View city-level street coverage results and summaries based on imported activities.
 - **Optimal Route Planning:**

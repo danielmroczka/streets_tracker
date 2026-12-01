@@ -24,3 +24,11 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - View and manage already-imported activities from the browser.
   - Multi-file GPX upload and batch deletion from the browser.
   - City-level street coverage results view based on imported activities.
+
+## 2026-11-30 — Activity Route Preview on OpenStreetMap
+- **Origin:** User requirement update.
+- **Added:** Clicking an activity in the browser/mobile list opens an OpenStreetMap view (`flutter_map`) displaying its simplified GPS track (`GET /api/v1/activities/{id}/track`).
+
+## 2026-11-30 — Streets Completed Per Activity
+- **Origin:** User requirement update.
+- **Added:** `GET /api/v1/activities/{id}/streets` and a streets summary panel in `ActivityMapPage` showing which streets were completed (100%) or partially covered during that activity.

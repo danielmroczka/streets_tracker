@@ -1,5 +1,6 @@
 package com.streetstracker.gpx
 
+import com.streetstracker.coverage.StreetCoverageDto
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
@@ -110,5 +111,74 @@ class ActivityService(
             "DELETE FROM activities WHERE id IN ($placeholders)",
             *ids.toTypedArray()
         )
+    }
+
+    fun getActivityTrack(id: Long): List<TrackPoint> {
+        val sql = """
+            SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
+            FROM (
+                SELECT ST_DumpPoints(geom) AS dp
+                FROM activities
+                WHERE id = ?
+            ) pts
+        """.trimIndent()
+
+        return jdbcTemplate.query(sql, { rs, _ ->
+            TrackPoint(
+                lat = rs.getDouble("lat"),
+                lon = rs.getDouble("lon")
+            )
+        }, id)
+    }
+
+    fun getActivityStreets(id: Long): List<StreetCoverageDto> {
+        val sql = """
+            WITH act AS (
+                SELECT geom FROM activities WHERE id = ?
+            ),
+            matched AS (
+                SELECT
+                    s.id AS street_id,
+                    s.name AS street_name,
+                    s.highway,
+                    s.total_length_m,
+                    SUM(
+                        LEAST(
+                            seg.length_m,
+                            COALESCE(
+                                ST_Length(
+                                    ST_CollectionExtract(
+                                        ST_Intersection(seg.geom, ST_Buffer(act.geom::geography, 20.0)::geometry),
+                                        2
+                                    )::geography
+                                ),
+                                0.0
+                            )
+                        )
+                    ) AS covered_length_m
+                FROM act
+                JOIN street_segments seg ON ST_DWithin(seg.geom::geography, act.geom::geography, 20.0)
+                JOIN streets s ON s.id = seg.street_id
+                GROUP BY s.id, s.name, s.highway, s.total_length_m
+            )
+            SELECT *
+            FROM matched
+            WHERE covered_length_m > 0
+            ORDER BY (covered_length_m / NULLIF(total_length_m, 0.0)) DESC, covered_length_m DESC
+        """.trimIndent()
+
+        return jdbcTemplate.query(sql, { rs, _ ->
+            val total = rs.getDouble("total_length_m")
+            val covered = rs.getDouble("covered_length_m").coerceAtMost(total)
+            StreetCoverageDto(
+                streetId = rs.getLong("street_id"),
+                streetName = rs.getString("street_name"),
+                highway = rs.getString("highway"),
+                totalLengthM = total,
+                coveredLengthM = covered,
+                remainingLengthM = (total - covered).coerceAtLeast(0.0),
+                coveredRatio = if (total > 0) covered / total else 0.0
+            )
+        }, id)
     }
 }

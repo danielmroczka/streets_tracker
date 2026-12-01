@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'activity_map_page.dart';
 import 'models/activity_summary.dart';
 import 'models/city_coverage.dart';
 import 'models/street_coverage.dart';
@@ -40,8 +41,8 @@ class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
   static const _pages = [
-    StreetCheckPage(),
     ActivitiesPage(),
+    StreetCheckPage(),
     CitiesPage(),
   ];
 
@@ -54,12 +55,12 @@ class _HomeShellState extends State<HomeShell> {
         onDestinationSelected: (index) => setState(() => _selectedIndex = index),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.my_location),
-            label: 'Street Check',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.directions_walk),
             label: 'Activities',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.my_location),
+            label: 'Street Check',
           ),
           NavigationDestination(
             icon: Icon(Icons.location_city),
@@ -312,17 +313,15 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   }
 
   Future<void> _uploadGpxFiles() async {
-    final result = await FilePicker.pickFiles(
-      allowMultiple: true,
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['gpx', 'gz'],
-      withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
+    if (files.isEmpty) return;
 
     setState(() {
       _loading = true;
-      _statusMessage = 'Uploading ${result.files.length} file(s)...';
+      _statusMessage = 'Uploading ${files.length} file(s)...';
     });
 
     try {
@@ -330,14 +329,13 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         'POST',
         Uri.parse('$apiBaseUrl/activities/upload'),
       );
-      for (final file in result.files) {
-        if (file.bytes != null) {
-          request.files.add(http.MultipartFile.fromBytes(
-            'files',
-            file.bytes!,
-            filename: file.name,
-          ));
-        }
+      for (final file in files) {
+        final bytes = await file.readAsBytes();
+        request.files.add(http.MultipartFile.fromBytes(
+          'files',
+          bytes,
+          filename: file.name,
+        ));
       }
       final streamed = await request.send();
       final body = await streamed.stream.bytesToString();
@@ -415,21 +413,34 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                 final act = _activities[index];
                 final checked = _selectedIds.contains(act.id);
                 final km = ((act.distanceM ?? 0) / 1000).toStringAsFixed(2);
-                return CheckboxListTile(
-                  value: checked,
-                  onChanged: (val) {
-                    setState(() {
-                      if (val == true) {
-                        _selectedIds.add(act.id);
-                      } else {
-                        _selectedIds.remove(act.id);
-                      }
-                    });
-                  },
+                return ListTile(
+                  leading: Checkbox(
+                    value: checked,
+                    onChanged: (val) {
+                      setState(() {
+                        if (val == true) {
+                          _selectedIds.add(act.id);
+                        } else {
+                          _selectedIds.remove(act.id);
+                        }
+                      });
+                    },
+                  ),
                   title: Text(act.name ?? 'Activity #${act.id}'),
                   subtitle: Text(
                     '${act.activityType ?? 'unknown'} • $km km • ${act.startedAt?.toLocal().toString().split('.').first ?? ''}',
                   ),
+                  trailing: const Icon(Icons.map_outlined),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ActivityMapPage(
+                          activity: act,
+                          apiBaseUrl: apiBaseUrl,
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
