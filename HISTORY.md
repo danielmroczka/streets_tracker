@@ -66,3 +66,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-01 — Batch Upload Watched Folder Mode
 - **Origin:** User requirement update.
 - **Added:** `BatchUploadWatcherService` polling `./batch/upload` every 10 seconds, sorting GPX files chronologically by activity timestamp, importing into PostGIS, and moving processed files to `completed/` or `error/` under the same parent directory.
+
+## 2026-12-01 — Foot-Only Activity Filter (Walk, Run, Hike)
+- **Origin:** User requirement update.
+- **Added:** `ActivityTypeFilter` allowing only `walk`, `walking`, `run`, `running`, `hike`, `hiking`, `trail_run`, `trailrun`, `virtualrun` across `GpxImportService`, `ActivityService`, `BatchUploadWatcherService`, and `StravaSyncService`. Cycling, swimming, and other non-foot activities are ignored.

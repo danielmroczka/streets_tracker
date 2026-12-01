@@ -1,6 +1,7 @@
 package com.streetstracker.strava
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.gpx.ActivityTypeFilter
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
@@ -183,7 +184,7 @@ class StravaSyncService(
                 for (act in activities) {
                     if (!running.get()) break
                     val sportType = act.path("sport_type").asText(act.path("type").asText(""))
-                    if (sportType !in allowedTypes) continue
+                    if (!ActivityTypeFilter.isAllowed(sportType)) continue
 
                     val stravaId = act.path("id").asLong()
                     val hash = sha256Hex("strava_$stravaId".toByteArray())

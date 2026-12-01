@@ -1,0 +1,204 @@
+package com.streetstracker.gpx
+
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.stereotype.Service
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.sql.Timestamp
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.GZIPInputStream
+import kotlin.streams.asSequence
+
+data class BatchUploadStatusDto(
+    val enabled: Boolean,
+    val running: Boolean,
+    val uploadDir: String,
+    val pendingCount: Int,
+    val completedCount: Int,
+    val errorCount: Int,
+    val lastProcessedFile: String?,
+    val lastError: String?
+)
+
+@Service
+class BatchUploadWatcherService(
+    private val gpxParser: GpxParser,
+    private val jdbcTemplate: JdbcTemplate,
+    @Value("\${streets-tracker.batch-upload.enabled:true}")
+    initialEnabled: Boolean,
+    @Value("\${streets-tracker.batch-upload.dir:./batch/upload}")
+    private val uploadDirPath: String
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+    private val enabled = AtomicBoolean(initialEnabled)
+    private val running = AtomicBoolean(false)
+    @Volatile private var lastProcessedFile: String? = null
+    @Volatile private var lastError: String? = null
+
+    fun setEnabled(value: Boolean): BatchUploadStatusDto {
+        enabled.set(value)
+        return getStatus()
+    }
+
+    fun getStatus(): BatchUploadStatusDto {
+        val uploadDir = Path.of(uploadDirPath).toAbsolutePath().normalize()
+        val parentDir = uploadDir.parent ?: uploadDir
+        val completedDir = parentDir.resolve("completed")
+        val errorDir = parentDir.resolve("error")
+        return BatchUploadStatusDto(
+            enabled = enabled.get(),
+            running = running.get(),
+            uploadDir = uploadDir.toString(),
+            pendingCount = countGpxFiles(uploadDir),
+            completedCount = countGpxFiles(completedDir),
+            errorCount = countGpxFiles(errorDir),
+            lastProcessedFile = lastProcessedFile,
+            lastError = lastError
+        )
+    }
+
+    fun retryErrors(): BatchUploadStatusDto {
+        val uploadDir = Path.of(uploadDirPath).toAbsolutePath().normalize()
+        val errorDir = (uploadDir.parent ?: uploadDir).resolve("error")
+        if (Files.isDirectory(errorDir)) {
+            Files.list(errorDir).use { stream ->
+                stream.asSequence().filter { Files.isRegularFile(it) }.forEach { file ->
+                    Files.move(file, uploadDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+        lastError = null
+        Thread.startVirtualThread { processUploadFolder() }
+        return getStatus()
+    }
+
+    private fun countGpxFiles(dir: Path): Int {
+        if (!Files.isDirectory(dir)) return 0
+        return Files.list(dir).use { stream ->
+            stream.asSequence().count { Files.isRegularFile(it) }
+        }
+    }
+
+    private data class CandidateFile(
+        val path: Path,
+        val bytes: ByteArray,
+        val parsed: ParsedGpx?,
+        val sortTime: Instant
+    )
+
+    @Scheduled(fixedDelay = 10_000)
+    fun processUploadFolder() {
+        if (!enabled.get() || !running.compareAndSet(false, true)) return
+        try {
+
+        val uploadDir = Path.of(uploadDirPath).toAbsolutePath().normalize()
+        val parentDir = uploadDir.parent ?: uploadDir
+        val completedDir = parentDir.resolve("completed")
+        val errorDir = parentDir.resolve("error")
+
+        Files.createDirectories(uploadDir)
+        Files.createDirectories(completedDir)
+        Files.createDirectories(errorDir)
+
+        val files = Files.list(uploadDir).use { stream ->
+            stream.asSequence()
+                .filter { Files.isRegularFile(it) }
+                .filter { p ->
+                    val name = p.fileName.toString().lowercase()
+                    name.endsWith(".gpx") || name.endsWith(".gpx.gz")
+                }
+                .toList()
+        }
+
+        if (files.isEmpty()) return
+
+        // Parse and sort chronologically by activity startedAt (fallback to file mtime)
+        val candidates = files.map { file ->
+            val bytes = Files.readAllBytes(file)
+            val parsed = runCatching {
+                val raw = bytes.inputStream()
+                val stream = if (file.fileName.toString().lowercase().endsWith(".gz")) {
+                    GZIPInputStream(raw)
+                } else {
+                    raw
+                }
+                stream.use { gpxParser.parse(it) }
+            }.getOrNull()
+
+            val fallbackTime = runCatching { Files.getLastModifiedTime(file).toInstant() }
+                .getOrDefault(Instant.EPOCH)
+
+            CandidateFile(
+                path = file,
+                bytes = bytes,
+                parsed = parsed,
+                sortTime = parsed?.startedAt ?: fallbackTime
+            )
+        }.sortedBy { it.sortTime }
+
+        for (candidate in candidates) {
+            val file = candidate.path
+            val parsed = candidate.parsed
+            if (parsed == null || parsed.points.size < 2) {
+                log.warn("Batch upload error (invalid GPX): {}", file.fileName)
+                Files.move(file, errorDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
+                continue
+            }
+
+            runCatching {
+                val hash = sha256Hex(candidate.bytes)
+                val exists = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM activities WHERE file_hash = ?",
+                    Int::class.java,
+                    hash
+                ) ?: 0
+
+                if (exists == 0 && ActivityTypeFilter.isAllowed(parsed.activityType)) {
+                    val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
+                        "${it.lon} ${it.lat}"
+                    }
+                    jdbcTemplate.update(
+                        """
+                        INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom)
+                        VALUES (
+                            ?, ?, ?, ?,
+                            ST_Length(ST_GeomFromText(?, 4326)::geography),
+                            ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
+                        )
+                        """.trimIndent(),
+                        hash,
+                        parsed.name ?: file.fileName.toString(),
+                        parsed.activityType,
+                        parsed.startedAt?.let { Timestamp.from(it) },
+                        wkt,
+                        wkt
+                    )
+                }
+
+                Files.move(file, completedDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
+                lastProcessedFile = file.fileName.toString()
+                log.info("Batch upload completed: {}", file.fileName)
+            }.onFailure { ex ->
+                lastError = "${file.fileName}: ${ex.message}"
+                log.error("Batch upload failed for {}: {}", file.fileName, ex.message)
+                runCatching {
+                    Files.move(file, errorDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+        } finally {
+            running.set(false)
+        }
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+}

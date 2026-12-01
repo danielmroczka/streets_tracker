@@ -81,7 +81,7 @@ class GpxImportService(
             return ImportResult.INVALID
         }
 
-        if (parsed.points.size < 2) {
+        if (parsed.points.size < 2 || !ActivityTypeFilter.isAllowed(parsed.activityType)) {
             return ImportResult.INVALID
         }
 

@@ -73,7 +73,7 @@ class ActivityService(
                 stream.use { gpxParser.parse(it) }
             }.getOrNull()
 
-            if (parsed == null || parsed.points.size < 2) {
+            if (parsed == null || parsed.points.size < 2 || !ActivityTypeFilter.isAllowed(parsed.activityType)) {
                 invalid++
                 continue
             }

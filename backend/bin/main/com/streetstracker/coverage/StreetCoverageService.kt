@@ -1,0 +1,289 @@
+package com.streetstracker.coverage
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.gpx.TrackPoint
+import org.slf4j.LoggerFactory
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+
+data class StreetCoverageDto(
+    val streetId: Long,
+    val streetName: String,
+    val highway: String?,
+    val totalLengthM: Double,
+    val coveredLengthM: Double,
+    val remainingLengthM: Double,
+    val coveredRatio: Double,
+    val distanceToUserM: Double? = null
+)
+
+data class RecalculateSummary(
+    val segmentsUpdated: Int
+)
+
+data class CityCoverageDto(
+    val cityId: Long,
+    val cityName: String,
+    val country: String?,
+    val totalStreets: Int,
+    val totalLengthM: Double,
+    val coveredLengthM: Double,
+    val coveredRatio: Double
+)
+
+data class GeocodeResultDto(
+    val lat: Double,
+    val lon: Double,
+    val displayName: String
+)
+
+data class StreetGeometryDto(
+    val segments: List<List<TrackPoint>>,
+    val coveredSegments: List<List<TrackPoint>>
+)
+
+@Service
+class StreetCoverageService(
+    private val jdbcTemplate: JdbcTemplate,
+    private val objectMapper: ObjectMapper
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    /**
+     * Computes segment-level street coverage by buffering GPS activity tracks
+     * (~20m tolerance for GPS drift) and intersecting them with OSM street segments.
+     */
+    fun recalculateCoverage(cityId: Long? = null): RecalculateSummary {
+        val cityFilter = if (cityId != null) "WHERE s.city_id = ?" else ""
+        val sql = """
+            INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
+            SELECT
+                seg.id AS segment_id,
+                LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
+                ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
+                NOW()
+            FROM street_segments seg
+            JOIN streets s ON s.id = seg.street_id
+            JOIN LATERAL (
+                SELECT ST_Union(ST_Buffer(act.geom::geography, 35.0)::geometry) AS union_geom
+                FROM activities act
+                WHERE ST_DWithin(seg.geom::geography, act.geom::geography, 35.0)
+            ) buffered ON buffered.union_geom IS NOT NULL
+            $cityFilter
+            ON CONFLICT (segment_id) DO UPDATE SET
+                covered_ratio = EXCLUDED.covered_ratio,
+                covered_geom = EXCLUDED.covered_geom,
+                updated_at = NOW()
+        """.trimIndent()
+
+        val updated = if (cityId != null) {
+            jdbcTemplate.update(sql, cityId)
+        } else {
+            jdbcTemplate.update(sql)
+        }
+
+        log.info("Recalculated street coverage: {} segments updated", updated)
+        return RecalculateSummary(updated)
+    }
+
+    fun getCurrentStreet(lat: Double, lon: Double): StreetCoverageDto? {
+        val sql = """
+            WITH nearest AS (
+                SELECT seg.street_id,
+                       ST_Distance(seg.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS dist_m
+                FROM street_segments seg
+                WHERE ST_DWithin(seg.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 50.0)
+                ORDER BY dist_m ASC
+                LIMIT 1
+            )
+            SELECT
+                s.id AS street_id,
+                s.name AS street_name,
+                s.highway,
+                s.total_length_m,
+                COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m,
+                n.dist_m AS distance_to_user_m
+            FROM nearest n
+            JOIN streets s ON s.id = n.street_id
+            JOIN street_segments seg ON seg.street_id = s.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            GROUP BY s.id, s.name, s.highway, s.total_length_m, n.dist_m
+        """.trimIndent()
+
+        return jdbcTemplate.query(sql, { rs, _ ->
+            val total = rs.getDouble("total_length_m")
+            val covered = rs.getDouble("covered_length_m").coerceAtMost(total)
+            StreetCoverageDto(
+                streetId = rs.getLong("street_id"),
+                streetName = rs.getString("street_name"),
+                highway = rs.getString("highway"),
+                totalLengthM = total,
+                coveredLengthM = covered,
+                remainingLengthM = (total - covered).coerceAtLeast(0.0),
+                coveredRatio = if (total > 0) covered / total else 0.0,
+                distanceToUserM = rs.getDouble("distance_to_user_m")
+            )
+        }, lon, lat, lon, lat).firstOrNull()
+    }
+
+    fun getNearbyStreets(lat: Double, lon: Double, radiusMeters: Double = 300.0): List<StreetCoverageDto> {
+        val sql = """
+            SELECT
+                s.id AS street_id,
+                s.name AS street_name,
+                s.highway,
+                s.total_length_m,
+                COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m,
+                MIN(ST_Distance(seg.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)) AS distance_to_user_m
+            FROM street_segments seg
+            JOIN streets s ON s.id = seg.street_id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            WHERE ST_DWithin(seg.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+            GROUP BY s.id, s.name, s.highway, s.total_length_m
+            ORDER BY distance_to_user_m ASC
+        """.trimIndent()
+
+        return jdbcTemplate.query(sql, { rs, _ ->
+            val total = rs.getDouble("total_length_m")
+            val covered = rs.getDouble("covered_length_m").coerceAtMost(total)
+            StreetCoverageDto(
+                streetId = rs.getLong("street_id"),
+                streetName = rs.getString("street_name"),
+                highway = rs.getString("highway"),
+                totalLengthM = total,
+                coveredLengthM = covered,
+                remainingLengthM = (total - covered).coerceAtLeast(0.0),
+                coveredRatio = if (total > 0) covered / total else 0.0,
+                distanceToUserM = rs.getDouble("distance_to_user_m")
+            )
+        }, lon, lat, lon, lat, radiusMeters)
+    }
+
+    fun getCityCoverageSummaries(): List<CityCoverageDto> {
+        val sql = """
+            SELECT
+                c.id AS city_id,
+                c.name AS city_name,
+                c.country,
+                COUNT(DISTINCT s.id) AS total_streets,
+                COALESCE(SUM(seg.length_m), 0.0) AS total_length_m,
+                COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m
+            FROM cities c
+            LEFT JOIN streets s ON s.city_id = c.id
+            LEFT JOIN street_segments seg ON seg.street_id = s.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            GROUP BY c.id, c.name, c.country
+            ORDER BY c.name ASC
+        """.trimIndent()
+
+        return jdbcTemplate.query(sql) { rs, _ ->
+            val total = rs.getDouble("total_length_m")
+            val covered = rs.getDouble("covered_length_m").coerceAtMost(total)
+            CityCoverageDto(
+                cityId = rs.getLong("city_id"),
+                cityName = rs.getString("city_name"),
+                country = rs.getString("country"),
+                totalStreets = rs.getInt("total_streets"),
+                totalLengthM = total,
+                coveredLengthM = covered,
+                coveredRatio = if (total > 0) covered / total else 0.0
+            )
+        }
+    }
+
+    fun getCityActivityTracks(cityId: Long): List<List<TrackPoint>> {
+        val activityIds = jdbcTemplate.queryForList(
+            """
+            SELECT DISTINCT act.id
+            FROM activities act
+            WHERE EXISTS (
+                SELECT 1
+                FROM street_segments seg
+                JOIN streets s ON s.id = seg.street_id
+                WHERE s.city_id = ?
+                  AND ST_DWithin(seg.geom::geography, act.geom::geography, 50.0)
+            )
+            """.trimIndent(),
+            Long::class.java,
+            cityId
+        )
+
+        return activityIds.map { actId ->
+            jdbcTemplate.query(
+                """
+                SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
+                FROM (SELECT ST_DumpPoints(geom) AS dp FROM activities WHERE id = ?) pts
+                """.trimIndent(),
+                { rs, _ -> TrackPoint(rs.getDouble("lat"), rs.getDouble("lon")) },
+                actId
+            )
+        }.filter { it.isNotEmpty() }
+    }
+
+    fun geocodeAddress(query: String): GeocodeResultDto? {
+        val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8)
+        val body = RestClient.create("https://nominatim.openstreetmap.org")
+            .get()
+            .uri("/search?q=$encoded&format=json&limit=1")
+            .header("User-Agent", "StreetsTracker/0.1 (local-first)")
+            .retrieve()
+            .body(String::class.java)
+            ?: return null
+
+        val arr = objectMapper.readTree(body)
+        if (!arr.isArray || arr.isEmpty) return null
+        val first = arr[0]
+        return GeocodeResultDto(
+            lat = first.path("lat").asDouble(),
+            lon = first.path("lon").asDouble(),
+            displayName = first.path("display_name").asText(query)
+        )
+    }
+
+    fun getStreetGeometry(streetId: Long): StreetGeometryDto {
+        val segmentIds = jdbcTemplate.queryForList(
+            "SELECT id FROM street_segments WHERE street_id = ?",
+            Long::class.java,
+            streetId
+        )
+
+        val segments = segmentIds.map { segId ->
+            jdbcTemplate.query(
+                """
+                SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
+                FROM (SELECT ST_DumpPoints(geom) AS dp FROM street_segments WHERE id = ?) pts
+                """.trimIndent(),
+                { rs, _ -> TrackPoint(rs.getDouble("lat"), rs.getDouble("lon")) },
+                segId
+            )
+        }.filter { it.isNotEmpty() }
+
+        val coveredSegments = jdbcTemplate.query(
+            """
+            SELECT cov.segment_id,
+                   (ST_Dump(cov.covered_geom)).path[1] AS part_idx,
+                   ST_Y((ST_DumpPoints((ST_Dump(cov.covered_geom)).geom)).geom) AS lat,
+                   ST_X((ST_DumpPoints((ST_Dump(cov.covered_geom)).geom)).geom) AS lon
+            FROM street_coverage cov
+            JOIN street_segments seg ON seg.id = cov.segment_id
+            WHERE seg.street_id = ? AND cov.covered_geom IS NOT NULL
+            """.trimIndent(),
+            { rs, _ ->
+                Triple(
+                    "${rs.getLong("segment_id")}_${rs.getInt("part_idx")}",
+                    rs.getDouble("lat"),
+                    rs.getDouble("lon")
+                )
+            },
+            streetId
+        ).groupBy { it.first }
+            .values
+            .map { pts -> pts.map { TrackPoint(it.second, it.third) } }
+            .filter { it.isNotEmpty() }
+
+        return StreetGeometryDto(segments = segments, coveredSegments = coveredSegments)
+    }
+}

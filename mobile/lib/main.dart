@@ -15,7 +15,10 @@ import 'models/city_coverage.dart';
 import 'models/street_coverage.dart';
 import 'strava_sync_page.dart';
 
-const String apiBaseUrl = 'http://localhost:8080/api/v1';
+const String apiBaseUrl = String.fromEnvironment(
+  'API_URL',
+  defaultValue: 'http://localhost:8080/api/v1',
+);
 
 void main() {
   runApp(const StreetsTrackerApp());

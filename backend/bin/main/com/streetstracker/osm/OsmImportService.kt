@@ -1,0 +1,148 @@
+package com.streetstracker.osm
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.slf4j.LoggerFactory
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+
+data class OsmImportSummary(
+    val cityId: Long,
+    val cityName: String,
+    val streetsImported: Int,
+    val segmentsImported: Int
+)
+
+@Service
+class OsmImportService(
+    private val jdbcTemplate: JdbcTemplate,
+    private val objectMapper: ObjectMapper
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    private val overpassEndpoints = listOf(
+        "https://overpass.kumi.systems/api",
+        "https://overpass-api.de/api",
+        "https://maps.mail.ru/osm/tools/overpass/api"
+    )
+
+    fun importCityStreets(cityName: String, country: String? = null): OsmImportSummary {
+        val query = """
+            [out:json][timeout:60];
+            area["name"="${escapeOverpass(cityName)}"]["boundary"="administrative"]->.searchArea;
+            (
+              way["highway"~"^(residential|living_street|pedestrian|footway|tertiary|secondary|primary|unclassified)$"]["name"](area.searchArea);
+            );
+            out body;
+            >;
+            out skel qt;
+        """.trimIndent()
+
+        val responseBody = fetchFromOverpassWithFallback(cityName, query)
+
+        val root = objectMapper.readTree(responseBody)
+        val elements = root.path("elements")
+
+        val nodes = HashMap<Long, Pair<Double, Double>>()
+        val ways = mutableListOf<JsonNode>()
+
+        for (el in elements) {
+            when (el.path("type").asText()) {
+                "node" -> nodes[el.path("id").asLong()] =
+                    el.path("lat").asDouble() to el.path("lon").asDouble()
+                "way" -> ways.add(el)
+            }
+        }
+
+        val cityId = jdbcTemplate.queryForObject(
+            "INSERT INTO cities (name, country) VALUES (?, ?) RETURNING id",
+            Long::class.java,
+            cityName,
+            country
+        ) ?: error("Failed to insert city")
+
+        val streetIds = HashMap<String, Long>()
+        var segmentsCount = 0
+
+        for (way in ways) {
+            val tags = way.path("tags")
+            val streetName = tags.path("name").asText("").trim()
+            if (streetName.isEmpty()) continue
+
+            val highway = tags.path("highway").asText(null)
+            val osmWayId = way.path("id").asLong()
+
+            val coords = way.path("nodes").mapNotNull { nodeId ->
+                nodes[nodeId.asLong()]
+            }
+            if (coords.size < 2) continue
+
+            val streetId = streetIds.getOrPut(streetName) {
+                jdbcTemplate.queryForObject(
+                    "INSERT INTO streets (city_id, name, highway) VALUES (?, ?, ?) RETURNING id",
+                    Long::class.java,
+                    cityId,
+                    streetName,
+                    highway
+                ) ?: error("Failed to insert street")
+            }
+
+            val wkt = coords.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") { (lat, lon) ->
+                "$lon $lat"
+            }
+
+            jdbcTemplate.update(
+                """
+                INSERT INTO street_segments (street_id, osm_way_id, geom, length_m)
+                VALUES (?, ?, ST_GeomFromText(?, 4326), ST_Length(ST_GeomFromText(?, 4326)::geography))
+                """.trimIndent(),
+                streetId,
+                osmWayId,
+                wkt,
+                wkt
+            )
+            segmentsCount++
+        }
+
+        jdbcTemplate.update(
+            """
+            UPDATE streets s
+            SET total_length_m = COALESCE((
+                SELECT SUM(seg.length_m) FROM street_segments seg WHERE seg.street_id = s.id
+            ), 0)
+            WHERE s.city_id = ?
+            """.trimIndent(),
+            cityId
+        )
+
+        log.info("OSM import finished for '{}': streets={}, segments={}", cityName, streetIds.size, segmentsCount)
+        return OsmImportSummary(cityId, cityName, streetIds.size, segmentsCount)
+    }
+
+    private fun fetchFromOverpassWithFallback(cityName: String, query: String): String {
+        val errors = mutableListOf<String>()
+        for (baseUrl in overpassEndpoints) {
+            log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
+            val result = runCatching {
+                RestClient.create(baseUrl)
+                    .post()
+                    .uri("/interpreter")
+                    .body("data=$query")
+                    .retrieve()
+                    .body(String::class.java)
+                    ?: error("Empty response")
+            }
+            if (result.isSuccess) {
+                return result.getOrThrow()
+            }
+            val msg = result.exceptionOrNull()?.message ?: "Unknown error"
+            log.warn("Overpass endpoint {} failed: {}", baseUrl, msg)
+            errors.add("$baseUrl -> $msg")
+        }
+        error("All Overpass API endpoints failed: ${errors.joinToString("; ")}")
+    }
+
+    private fun escapeOverpass(value: String): String =
+        value.replace("\\", "\\\\").replace("\"", "\\\"")
+}

@@ -159,7 +159,7 @@ class BatchUploadWatcherService(
                     hash
                 ) ?: 0
 
-                if (exists == 0) {
+                if (exists == 0 && ActivityTypeFilter.isAllowed(parsed.activityType)) {
                     val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
                         "${it.lon} ${it.lat}"
                     }
