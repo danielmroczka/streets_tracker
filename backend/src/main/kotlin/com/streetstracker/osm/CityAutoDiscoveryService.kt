@@ -9,6 +9,15 @@ import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+data class CityDiscoveryStatusDto(
+    val running: Boolean,
+    val totalCandidates: Int,
+    val processedCandidates: Int,
+    val importedCities: Int,
+    val currentCity: String?
+)
 
 @Service
 class CityAutoDiscoveryService(
@@ -20,6 +29,18 @@ class CityAutoDiscoveryService(
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
     private val attemptedCells = ConcurrentHashMap.newKeySet<String>()
+    private val totalCandidates = AtomicInteger(0)
+    private val processedCandidates = AtomicInteger(0)
+    private val importedCities = AtomicInteger(0)
+    @Volatile private var currentCity: String? = null
+
+    fun getStatus(): CityDiscoveryStatusDto = CityDiscoveryStatusDto(
+        running = running.get(),
+        totalCandidates = totalCandidates.get(),
+        processedCandidates = processedCandidates.get(),
+        importedCities = importedCities.get(),
+        currentCity = currentCity
+    )
 
     /**
      * Periodically checks for imported activities whose area has no OSM streets yet,
@@ -47,14 +68,21 @@ class CityAutoDiscoveryService(
                 """.trimIndent()
             ) { rs, _ -> rs.getDouble("lat") to rs.getDouble("lon") }
 
+            totalCandidates.set(points.size)
+            processedCandidates.set(0)
+            importedCities.set(0)
+            currentCity = null
+
             var importedAny = false
             for ((lat, lon) in points) {
+                processedCandidates.incrementAndGet()
                 val cellKey = "${"%.1f".format(lat)},${"%.1f".format(lon)}"
                 if (!attemptedCells.add(cellKey)) continue
 
                 runCatching {
                     Thread.sleep(1100) // Respect Nominatim 1 req/sec policy
                     val (cityName, country) = reverseGeocodeCity(lat, lon) ?: return@runCatching
+                    currentCity = cityName
                     val exists = jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM cities WHERE LOWER(name) = LOWER(?)",
                         Int::class.java,
@@ -64,11 +92,13 @@ class CityAutoDiscoveryService(
 
                     log.info("Auto-discovered new city '{}' ({}) from ({}, {})", cityName, country, lat, lon)
                     osmImportService.importCityStreets(cityName, country)
+                    importedCities.incrementAndGet()
                     importedAny = true
                 }.onFailure { ex ->
                     log.warn("Auto-discovery failed for ({}, {}): {}", lat, lon, ex.message)
                 }
             }
+            currentCity = null
 
             if (importedAny) {
                 streetCoverageService.startRecalculateAsync(null)

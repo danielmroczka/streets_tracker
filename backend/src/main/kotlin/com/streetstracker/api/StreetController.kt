@@ -8,6 +8,7 @@ import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.coverage.StreetGeometryDto
 import com.streetstracker.gpx.TrackPoint
 import com.streetstracker.osm.CityAutoDiscoveryService
+import com.streetstracker.osm.CityDiscoveryStatusDto
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -58,10 +59,14 @@ class StreetController(
         streetCoverageService.getCityCoverageSummaries()
 
     @PostMapping("/cities/discover")
-    fun discoverCities(): Map<String, String> {
+    fun discoverCities(): CityDiscoveryStatusDto {
         Thread.startVirtualThread { cityAutoDiscoveryService.discoverAndImportMissingCities() }
-        return mapOf("status" to "started")
+        return cityAutoDiscoveryService.getStatus()
     }
+
+    @GetMapping("/cities/discover/status")
+    fun discoverCitiesStatus(): CityDiscoveryStatusDto =
+        cityAutoDiscoveryService.getStatus()
 
     @GetMapping("/cities/{cityId}/tracks")
     fun cityTracks(@PathVariable cityId: Long): List<List<TrackPoint>> =

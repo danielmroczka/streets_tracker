@@ -719,6 +719,48 @@ class _CitiesPageState extends State<CitiesPage> {
     }
   }
 
+  Future<void> _discoverCities() async {
+    setState(() {
+      _loading = true;
+      _recalcProgress = null;
+      _statusMessage = 'Starting city discovery...';
+    });
+    try {
+      await http.post(Uri.parse('$apiBaseUrl/cities/discover'));
+      _pollTimer?.cancel();
+      _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
+        try {
+          final res = await http.get(Uri.parse('$apiBaseUrl/cities/discover/status'));
+          if (res.statusCode == 200) {
+            final data = jsonDecode(res.body) as Map<String, dynamic>;
+            final running = data['running'] == true;
+            final total = (data['totalCandidates'] as num?)?.toInt() ?? 0;
+            final processed = (data['processedCandidates'] as num?)?.toInt() ?? 0;
+            final imported = (data['importedCities'] as num?)?.toInt() ?? 0;
+            final currentCity = data['currentCity'] as String?;
+            if (!mounted) return;
+            setState(() {
+              _recalcProgress = total > 0 ? processed / total : null;
+              _statusMessage = running
+                  ? 'Discovering: $processed / $total • Added: $imported${currentCity != null ? ' • Current: $currentCity' : ''}'
+                  : 'Discovery finished! Added $imported new cities.';
+            });
+            if (!running) {
+              _pollTimer?.cancel();
+              setState(() => _loading = false);
+              await _loadCities();
+            }
+          }
+        } catch (_) {}
+      });
+    } catch (e) {
+      setState(() {
+        _statusMessage = 'Discovery error: $e';
+        _loading = false;
+      });
+    }
+  }
+
   Future<void> _stopRecalculate() async {
     await http.post(Uri.parse('$apiBaseUrl/coverage/stop'));
     _pollTimer?.cancel();
@@ -789,12 +831,7 @@ class _CitiesPageState extends State<CitiesPage> {
           IconButton(
             icon: const Icon(Icons.travel_explore),
             tooltip: 'Discover cities from activities',
-            onPressed: () async {
-              await http.post(Uri.parse('$apiBaseUrl/cities/discover'));
-              if (mounted) {
-                setState(() => _statusMessage = 'Discovering cities in background...');
-              }
-            },
+            onPressed: _loading ? null : _discoverCities,
           ),
           IconButton(
             icon: const Icon(Icons.calculate),
