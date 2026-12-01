@@ -3,9 +3,11 @@ package com.streetstracker.osm
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
+import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import java.time.Duration
 
 data class OsmImportSummary(
     val cityId: Long,
@@ -53,6 +55,11 @@ class OsmImportService(
                     el.path("lat").asDouble() to el.path("lon").asDouble()
                 "way" -> ways.add(el)
             }
+        }
+
+        if (ways.isEmpty()) {
+            log.info("No streets found in OSM for '{}', skipping city insert", cityName)
+            return OsmImportSummary(0L, cityName, 0, 0)
         }
 
         val cityId = jdbcTemplate.queryForObject(
@@ -125,7 +132,14 @@ class OsmImportService(
         for (baseUrl in overpassEndpoints) {
             log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
             val result = runCatching {
-                RestClient.create(baseUrl)
+                val factory = SimpleClientHttpRequestFactory().apply {
+                    setConnectTimeout(Duration.ofSeconds(10))
+                    setReadTimeout(Duration.ofSeconds(30))
+                }
+                RestClient.builder()
+                    .baseUrl(baseUrl)
+                    .requestFactory(factory)
+                    .build()
                     .post()
                     .uri("/interpreter")
                     .header("User-Agent", "StreetsTracker/0.1 (local-first)")
