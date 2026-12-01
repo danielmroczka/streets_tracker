@@ -23,6 +23,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   int _errorCount = 0;
   String? _lastFile;
   String? _lastError;
+  List<String> _recentErrors = const [];
 
   @override
   void initState() {
@@ -57,6 +58,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
       _errorCount = (data['errorCount'] as num?)?.toInt() ?? 0;
       _lastFile = data['lastProcessedFile'] as String?;
       _lastError = data['lastError'] as String?;
+      _recentErrors = (data['recentErrors'] as List<dynamic>?)?.cast<String>() ?? const [];
     });
   }
 
@@ -150,6 +152,36 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
               ),
             ),
           ),
+          if (_recentErrors.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: Colors.red.shade50,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Errors (${_recentErrors.length})',
+                      style: TextStyle(
+                        color: Colors.red.shade900,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final err in _recentErrors)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '• $err',
+                          style: TextStyle(color: Colors.red.shade800),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

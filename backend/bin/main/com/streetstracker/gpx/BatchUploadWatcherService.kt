@@ -11,6 +11,7 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.sql.Timestamp
 import java.time.Instant
+import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
@@ -25,7 +26,8 @@ data class BatchUploadStatusDto(
     val completedCount: Int,
     val errorCount: Int,
     val lastProcessedFile: String?,
-    val lastError: String?
+    val lastError: String?,
+    val recentErrors: List<String> = emptyList()
 )
 
 @Service
@@ -44,8 +46,18 @@ class BatchUploadWatcherService(
     private val batchTotal = AtomicInteger(0)
     private val batchCompleted = AtomicInteger(0)
     private val batchErrors = AtomicInteger(0)
+    private val recentErrors = Collections.synchronizedList(mutableListOf<String>())
     @Volatile private var lastProcessedFile: String? = null
     @Volatile private var lastError: String? = null
+
+    private fun recordError(fileName: String, reason: String) {
+        val msg = "$fileName: $reason"
+        lastError = msg
+        synchronized(recentErrors) {
+            if (recentErrors.size >= 25) recentErrors.removeAt(0)
+            recentErrors.add(msg)
+        }
+    }
 
     fun setEnabled(value: Boolean): BatchUploadStatusDto {
         enabled.set(value)
@@ -62,7 +74,8 @@ class BatchUploadWatcherService(
             completedCount = batchCompleted.get(),
             errorCount = batchErrors.get(),
             lastProcessedFile = lastProcessedFile,
-            lastError = lastError
+            lastError = lastError,
+            recentErrors = synchronized(recentErrors) { recentErrors.toList() }
         )
     }
 
@@ -130,6 +143,7 @@ class BatchUploadWatcherService(
         batchCompleted.set(0)
         batchErrors.set(0)
         lastError = null
+        recentErrors.clear()
 
         // Parse and sort chronologically by activity startedAt (fallback to file mtime)
         val candidates = files.map { file ->
@@ -161,8 +175,10 @@ class BatchUploadWatcherService(
             val file = candidate.path
             val parsed = candidate.parsed
             if (parsed == null || parsed.points.size < 2) {
-                log.warn("Batch upload error (invalid GPX/TCX): {}", file.fileName)
+                val reason = if (parsed == null) "Failed to parse GPX/TCX XML" else "Less than 2 trackpoints (${parsed.points.size})"
+                log.warn("Batch upload error ({}): {}", reason, file.fileName)
                 batchErrors.incrementAndGet()
+                recordError(file.fileName.toString(), reason)
                 Files.move(file, errorDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
                 continue
             }
@@ -203,7 +219,7 @@ class BatchUploadWatcherService(
                 log.info("Batch upload completed: {}", file.fileName)
             }.onFailure { ex ->
                 batchErrors.incrementAndGet()
-                lastError = "${file.fileName}: ${ex.message}"
+                recordError(file.fileName.toString(), ex.message ?: "Unknown error")
                 log.error("Batch upload failed for {}: {}", file.fileName, ex.message)
                 runCatching {
                     Files.move(file, errorDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
