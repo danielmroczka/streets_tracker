@@ -40,7 +40,7 @@ class TcxParserTest {
         val result = parser.parse("          $tcx".byteInputStream())
 
         assertEquals("WALKING", result.activityType)
-        assertEquals(Instant.parse("2013-04-20T17:44:57Z"), result.startedAt)
+        assertEquals(Instant.parse("2013-04-20T18:22:36Z"), result.startedAt)
         assertEquals(2, result.points.size)
         assertEquals(54.703053, result.points[0].lat)
         assertEquals(18.664299, result.points[0].lon)
