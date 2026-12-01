@@ -133,10 +133,10 @@ class OsmImportService(
             log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
             val result = runCatching {
                 val factory = SimpleClientHttpRequestFactory().apply {
-                    setConnectTimeout(Duration.ofSeconds(10))
-                    setReadTimeout(Duration.ofSeconds(30))
+                    setConnectTimeout(Duration.ofSeconds(8))
+                    setReadTimeout(Duration.ofSeconds(15))
                 }
-                RestClient.builder()
+                val bytes = RestClient.builder()
                     .baseUrl(baseUrl)
                     .requestFactory(factory)
                     .build()
@@ -145,8 +145,9 @@ class OsmImportService(
                     .header("User-Agent", "StreetsTracker/0.1 (local-first)")
                     .body("data=$query")
                     .retrieve()
-                    .body(String::class.java)
+                    .body(ByteArray::class.java)
                     ?: error("Empty response")
+                String(bytes, Charsets.UTF_8)
             }
             if (result.isSuccess) {
                 return result.getOrThrow()
