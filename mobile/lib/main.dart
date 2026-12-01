@@ -719,14 +719,28 @@ class _CitiesPageState extends State<CitiesPage> {
     }
   }
 
-  Future<void> _recalculate() async {
+  Future<void> _stopRecalculate() async {
+    await http.post(Uri.parse('$apiBaseUrl/coverage/stop'));
+    _pollTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _loading = false;
+        _statusMessage = 'Recalculation stopped.';
+      });
+    }
+  }
+
+  Future<void> _recalculate({int? cityId}) async {
     setState(() {
       _loading = true;
       _recalcProgress = null;
       _statusMessage = 'Starting coverage recalculation...';
     });
     try {
-      await http.post(Uri.parse('$apiBaseUrl/coverage/recalculate'));
+      final url = cityId != null
+          ? '$apiBaseUrl/coverage/recalculate?cityId=$cityId'
+          : '$apiBaseUrl/coverage/recalculate';
+      await http.post(Uri.parse(url));
       _pollTimer?.cancel();
       _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
         try {
@@ -766,10 +780,16 @@ class _CitiesPageState extends State<CitiesPage> {
       appBar: AppBar(
         title: const Text('Cities Coverage'),
         actions: [
+          if (_loading)
+            IconButton(
+              icon: const Icon(Icons.stop_circle_outlined, color: Colors.red),
+              tooltip: 'Stop recalculation',
+              onPressed: _stopRecalculate,
+            ),
           IconButton(
             icon: const Icon(Icons.calculate),
-            tooltip: 'Recalculate coverage',
-            onPressed: _loading ? null : _recalculate,
+            tooltip: 'Recalculate all cities',
+            onPressed: _loading ? null : () => _recalculate(),
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -827,7 +847,16 @@ class _CitiesPageState extends State<CitiesPage> {
                                       '${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
                                       style: Theme.of(context).textTheme.titleMedium,
                                     ),
-                                    const Icon(Icons.map_outlined),
+                                    Row(
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(Icons.calculate_outlined),
+                                          tooltip: 'Recalculate this city',
+                                          onPressed: _loading ? null : () => _recalculate(cityId: c.cityId),
+                                        ),
+                                        const Icon(Icons.map_outlined),
+                                      ],
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),

@@ -76,6 +76,11 @@ class StreetCoverageService(
         lastError = lastRecalcError
     )
 
+    fun stopRecalculate(): RecalculateStatusDto {
+        recalculating.set(false)
+        return getRecalculateStatus()
+    }
+
     fun startRecalculateAsync(cityId: Long? = null): RecalculateStatusDto {
         if (recalculating.compareAndSet(false, true)) {
             Thread.startVirtualThread {
@@ -96,6 +101,7 @@ class StreetCoverageService(
 
                     val batchSize = 500
                     for (chunk in ids.chunked(batchSize)) {
+                        if (!recalculating.get()) break
                         val placeholders = chunk.joinToString(",") { "?" }
                         val sql = """
                             INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)

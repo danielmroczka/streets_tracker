@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Service
@@ -18,42 +19,60 @@ class CityAutoDiscoveryService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
+    private val attemptedCells = ConcurrentHashMap.newKeySet<String>()
 
     /**
      * Periodically checks for imported activities whose area has no OSM streets yet,
-     * reverse-geocodes the city via Nominatim, imports its street network, and
-     * triggers coverage recalculation automatically.
+     * reverse-geocodes distinct ~11km grid cells via Nominatim, imports their street
+     * networks, and triggers coverage recalculation automatically.
      */
     @Scheduled(fixedDelay = 60_000)
     fun discoverAndImportMissingCities() {
         if (!running.compareAndSet(false, true)) return
         try {
-            val point = jdbcTemplate.query(
+            val points = jdbcTemplate.query(
                 """
-                SELECT ST_Y(ST_StartPoint(act.geom)) AS lat,
-                       ST_X(ST_StartPoint(act.geom)) AS lon
+                SELECT DISTINCT ON (
+                    ROUND(ST_Y(ST_StartPoint(act.geom))::numeric, 1),
+                    ROUND(ST_X(ST_StartPoint(act.geom))::numeric, 1)
+                )
+                    ST_Y(ST_StartPoint(act.geom)) AS lat,
+                    ST_X(ST_StartPoint(act.geom)) AS lon
                 FROM activities act
                 WHERE NOT EXISTS (
                     SELECT 1 FROM street_segments seg
                     WHERE ST_DWithin(seg.geom::geography, ST_StartPoint(act.geom)::geography, 5000.0)
                 )
-                LIMIT 1
+                LIMIT 25
                 """.trimIndent()
-            ) { rs, _ -> rs.getDouble("lat") to rs.getDouble("lon") }.firstOrNull() ?: return
+            ) { rs, _ -> rs.getDouble("lat") to rs.getDouble("lon") }
 
-            val (lat, lon) = point
-            val (cityName, country) = reverseGeocodeCity(lat, lon) ?: return
+            var importedAny = false
+            for ((lat, lon) in points) {
+                val cellKey = "${"%.1f".format(lat)},${"%.1f".format(lon)}"
+                if (!attemptedCells.add(cellKey)) continue
 
-            val exists = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM cities WHERE LOWER(name) = LOWER(?)",
-                Int::class.java,
-                cityName
-            ) ?: 0
-            if (exists > 0) return
+                runCatching {
+                    Thread.sleep(1100) // Respect Nominatim 1 req/sec policy
+                    val (cityName, country) = reverseGeocodeCity(lat, lon) ?: return@runCatching
+                    val exists = jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM cities WHERE LOWER(name) = LOWER(?)",
+                        Int::class.java,
+                        cityName
+                    ) ?: 0
+                    if (exists > 0) return@runCatching
 
-            log.info("Auto-discovered new city '{}' ({}) from activity at ({}, {})", cityName, country, lat, lon)
-            val summary = osmImportService.importCityStreets(cityName, country)
-            streetCoverageService.startRecalculateAsync(summary.cityId)
+                    log.info("Auto-discovered new city '{}' ({}) from ({}, {})", cityName, country, lat, lon)
+                    osmImportService.importCityStreets(cityName, country)
+                    importedAny = true
+                }.onFailure { ex ->
+                    log.warn("Auto-discovery failed for ({}, {}): {}", lat, lon, ex.message)
+                }
+            }
+
+            if (importedAny) {
+                streetCoverageService.startRecalculateAsync(null)
+            }
         } catch (ex: Exception) {
             log.warn("City auto-discovery skipped/failed: {}", ex.message)
         } finally {

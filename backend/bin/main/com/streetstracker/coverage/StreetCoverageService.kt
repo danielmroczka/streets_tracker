@@ -76,6 +76,11 @@ class StreetCoverageService(
         lastError = lastRecalcError
     )
 
+    fun stopRecalculate(): RecalculateStatusDto {
+        recalculating.set(false)
+        return getRecalculateStatus()
+    }
+
     fun startRecalculateAsync(cityId: Long? = null): RecalculateStatusDto {
         if (recalculating.compareAndSet(false, true)) {
             Thread.startVirtualThread {
@@ -96,6 +101,7 @@ class StreetCoverageService(
 
                     val batchSize = 500
                     for (chunk in ids.chunked(batchSize)) {
+                        if (!recalculating.get()) break
                         val placeholders = chunk.joinToString(",") { "?" }
                         val sql = """
                             INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
@@ -108,7 +114,8 @@ class StreetCoverageService(
                             JOIN LATERAL (
                                 SELECT ST_Union(ST_Buffer(act.geom::geography, 25.0)::geometry) AS union_geom
                                 FROM activities act
-                                WHERE ST_DWithin(seg.geom::geography, act.geom::geography, 25.0)
+                                WHERE ST_DWithin(seg.geom, act.geom, 0.0004)
+                                  AND ST_DWithin(seg.geom::geography, act.geom::geography, 25.0)
                             ) buffered ON buffered.union_geom IS NOT NULL
                             WHERE seg.id IN ($placeholders)
                             ON CONFLICT (segment_id) DO UPDATE SET

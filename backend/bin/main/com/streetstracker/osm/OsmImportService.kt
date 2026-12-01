@@ -128,6 +128,7 @@ class OsmImportService(
                 RestClient.create(baseUrl)
                     .post()
                     .uri("/interpreter")
+                    .header("User-Agent", "StreetsTracker/0.1 (local-first)")
                     .body("data=$query")
                     .retrieve()
                     .body(String::class.java)
