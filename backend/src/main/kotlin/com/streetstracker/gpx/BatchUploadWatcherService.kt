@@ -27,7 +27,8 @@ data class BatchUploadStatusDto(
     val errorCount: Int,
     val lastProcessedFile: String?,
     val lastError: String?,
-    val recentErrors: List<String> = emptyList()
+    val recentErrors: List<String> = emptyList(),
+    val diskUsageBytes: Long = 0L
 )
 
 @Service
@@ -66,6 +67,10 @@ class BatchUploadWatcherService(
 
     fun getStatus(): BatchUploadStatusDto {
         val uploadDir = Path.of(uploadDirPath).toAbsolutePath().normalize()
+        val parentDir = uploadDir.parent ?: uploadDir
+        val totalBytes = folderSizeBytes(uploadDir) +
+            folderSizeBytes(parentDir.resolve("completed")) +
+            folderSizeBytes(parentDir.resolve("error"))
         return BatchUploadStatusDto(
             enabled = enabled.get(),
             running = running.get(),
@@ -75,8 +80,35 @@ class BatchUploadWatcherService(
             errorCount = batchErrors.get(),
             lastProcessedFile = lastProcessedFile,
             lastError = lastError,
-            recentErrors = synchronized(recentErrors) { recentErrors.toList() }
+            recentErrors = synchronized(recentErrors) { recentErrors.toList() },
+            diskUsageBytes = totalBytes
         )
+    }
+
+    fun clearAllFiles(): BatchUploadStatusDto {
+        val uploadDir = Path.of(uploadDirPath).toAbsolutePath().normalize()
+        val parentDir = uploadDir.parent ?: uploadDir
+        listOf(uploadDir, parentDir.resolve("completed"), parentDir.resolve("error")).forEach { dir ->
+            if (Files.isDirectory(dir)) {
+                Files.list(dir).use { stream ->
+                    stream.asSequence().filter { Files.isRegularFile(it) }.forEach { Files.deleteIfExists(it) }
+                }
+            }
+        }
+        batchTotal.set(0)
+        batchCompleted.set(0)
+        batchErrors.set(0)
+        lastProcessedFile = null
+        lastError = null
+        recentErrors.clear()
+        return getStatus()
+    }
+
+    private fun folderSizeBytes(dir: Path): Long {
+        if (!Files.isDirectory(dir)) return 0L
+        return Files.list(dir).use { stream ->
+            stream.asSequence().filter { Files.isRegularFile(it) }.sumOf { Files.size(it) }
+        }
     }
 
     fun retryErrors(): BatchUploadStatusDto {

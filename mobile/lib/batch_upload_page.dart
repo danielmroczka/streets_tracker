@@ -24,6 +24,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   String? _lastFile;
   String? _lastError;
   List<String> _recentErrors = const [];
+  int _diskUsageBytes = 0;
 
   @override
   void initState() {
@@ -59,11 +60,19 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
       _lastFile = data['lastProcessedFile'] as String?;
       _lastError = data['lastError'] as String?;
       _recentErrors = (data['recentErrors'] as List<dynamic>?)?.cast<String>() ?? const [];
+      _diskUsageBytes = (data['diskUsageBytes'] as num?)?.toInt() ?? 0;
     });
   }
 
   Future<void> _post(String path) async {
     final res = await http.post(Uri.parse('${widget.apiBaseUrl}/batch-upload/$path'));
+    if (res.statusCode == 200) {
+      _apply(jsonDecode(res.body) as Map<String, dynamic>);
+    }
+  }
+
+  Future<void> _clearFiles() async {
+    final res = await http.delete(Uri.parse('${widget.apiBaseUrl}/batch-upload/files'));
     if (res.statusCode == 200) {
       _apply(jsonDecode(res.body) as Map<String, dynamic>);
     }
@@ -122,6 +131,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                   LinearProgressIndicator(value: _running && total == 0 ? null : progress),
                   const SizedBox(height: 8),
                   Text('Pending: $_pending • Completed: $_completed • Errors: $_errorCount'),
+                  Text('Disk usage: ${(_diskUsageBytes / (1024 * 1024)).toStringAsFixed(2)} MB'),
                   if (_lastFile != null) Text('Last file: $_lastFile'),
                   if (_lastError != null)
                     Text(_lastError!, style: const TextStyle(color: Colors.red)),
@@ -146,6 +156,11 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                           icon: const Icon(Icons.refresh),
                           label: const Text('Retry Errors'),
                         ),
+                      OutlinedButton.icon(
+                        onPressed: _running || _diskUsageBytes == 0 ? null : _clearFiles,
+                        icon: const Icon(Icons.delete_sweep, color: Colors.red),
+                        label: const Text('Clear All Files', style: TextStyle(color: Colors.red)),
+                      ),
                     ],
                   ),
                 ],
