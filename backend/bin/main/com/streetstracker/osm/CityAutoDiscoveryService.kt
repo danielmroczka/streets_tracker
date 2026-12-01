@@ -1,0 +1,80 @@
+package com.streetstracker.osm
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.coverage.StreetCoverageService
+import org.slf4j.LoggerFactory
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+import java.util.concurrent.atomic.AtomicBoolean
+
+@Service
+class CityAutoDiscoveryService(
+    private val jdbcTemplate: JdbcTemplate,
+    private val objectMapper: ObjectMapper,
+    private val osmImportService: OsmImportService,
+    private val streetCoverageService: StreetCoverageService
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+    private val running = AtomicBoolean(false)
+
+    /**
+     * Periodically checks for imported activities whose area has no OSM streets yet,
+     * reverse-geocodes the city via Nominatim, imports its street network, and
+     * triggers coverage recalculation automatically.
+     */
+    @Scheduled(fixedDelay = 60_000)
+    fun discoverAndImportMissingCities() {
+        if (!running.compareAndSet(false, true)) return
+        try {
+            val point = jdbcTemplate.query(
+                """
+                SELECT ST_Y(ST_StartPoint(act.geom)) AS lat,
+                       ST_X(ST_StartPoint(act.geom)) AS lon
+                FROM activities act
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM street_segments seg
+                    WHERE ST_DWithin(seg.geom::geography, ST_StartPoint(act.geom)::geography, 5000.0)
+                )
+                LIMIT 1
+                """.trimIndent()
+            ) { rs, _ -> rs.getDouble("lat") to rs.getDouble("lon") }.firstOrNull() ?: return
+
+            val (lat, lon) = point
+            val (cityName, country) = reverseGeocodeCity(lat, lon) ?: return
+
+            val exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM cities WHERE LOWER(name) = LOWER(?)",
+                Int::class.java,
+                cityName
+            ) ?: 0
+            if (exists > 0) return
+
+            log.info("Auto-discovered new city '{}' ({}) from activity at ({}, {})", cityName, country, lat, lon)
+            val summary = osmImportService.importCityStreets(cityName, country)
+            streetCoverageService.startRecalculateAsync(summary.cityId)
+        } catch (ex: Exception) {
+            log.warn("City auto-discovery skipped/failed: {}", ex.message)
+        } finally {
+            running.set(false)
+        }
+    }
+
+    private fun reverseGeocodeCity(lat: Double, lon: Double): Pair<String, String?>? {
+        val body = RestClient.create("https://nominatim.openstreetmap.org")
+            .get()
+            .uri("/reverse?lat=$lat&lon=$lon&format=json&zoom=10")
+            .header("User-Agent", "StreetsTracker/0.1 (local-first)")
+            .retrieve()
+            .body(String::class.java)
+            ?: return null
+
+        val address = objectMapper.readTree(body).path("address")
+        val city = listOf("city", "town", "village", "municipality")
+            .firstNotNullOfOrNull { key -> address.path(key).asText("").trim().takeIf { it.isNotEmpty() } }
+            ?: return null
+        val country = address.path("country").asText("").trim().takeIf { it.isNotEmpty() }
+        return city to country
+    }
+}

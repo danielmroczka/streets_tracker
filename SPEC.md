@@ -19,7 +19,7 @@ Track which streets a user has walked across multiple cities, visualize exact se
   - Store raw GPX files compressed (e.g., `.gpx.gz`) or discard raw XML after extracting simplified/compressed geometries (`LineString` / `MultiLineString` in PostGIS) while retaining essential metadata (activity ID, timestamp, city, distance).
 
 ### 2.2 Street Network & Coverage Calculation
-- **Multi-City Support:** Load OpenStreetMap (OSM) street networks per city/region.
+- **Multi-City Support & Auto-Discovery:** Load OpenStreetMap (OSM) street networks per city/region. Automatically detect cities from imported activities (via reverse geocoding), fetch their OSM street networks in the background, and trigger coverage recalculation without manual intervention.
 - **Map Matching & Drift Tolerance:**
   - GPS tracks frequently deviate from road centerlines (urban canyons, sidewalks, GPS jitter).
   - Use spatial buffering and/or Hidden Markov Model (HMM) map-matching (e.g., Valhalla / GraphHopper / custom PostGIS snapping) to associate GPS points with actual street segments.

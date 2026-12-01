@@ -78,3 +78,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-01 — Dynamic & Disk-Optimal Map Data Strategy
 - **Origin:** User requirement update (6,000+ activities across many European cities, strict disk space conservation).
 - **Changed:** Removed hardcoded `mazowieckie-latest.osm.pbf` from `docker-compose.yml` (now configurable via `VALHALLA_TILE_URLS`). City street networks are fetched on-demand per city into PostGIS, avoiding multi-hundred-MB regional `.osm.pbf` downloads.
+
+## 2026-12-01 — Automatic City Discovery & OSM Import
+- **Origin:** User requirement update.
+- **Added:** `CityAutoDiscoveryService` (`@Scheduled` every 60s) that detects activities without nearby OSM streets, reverse-geocodes the city via Nominatim, imports its street network automatically, and triggers async coverage recalculation.
