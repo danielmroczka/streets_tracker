@@ -359,7 +359,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
               ],
             ),
             const SizedBox(height: 16),
-            if (_loading) LinearProgressIndicator(value: _recalcProgress),
+            if (_loading) const LinearProgressIndicator(),
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.red)),
             if (_currentStreet != null) ...[
@@ -611,7 +611,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       ),
       body: Column(
         children: [
-          if (_loading) LinearProgressIndicator(value: _recalcProgress),
+          if (_loading) const LinearProgressIndicator(),
           if (_statusMessage != null)
             Container(
               width: double.infinity,
@@ -779,7 +779,7 @@ class _CitiesPageState extends State<CitiesPage> {
       ),
       body: Column(
         children: [
-          if (_loading) LinearProgressIndicator(value: _recalcProgress),
+          if (_loading) const LinearProgressIndicator(),
           if (_statusMessage != null)
             Container(
               width: double.infinity,
