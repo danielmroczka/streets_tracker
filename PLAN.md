@@ -24,5 +24,5 @@
 
 ## Phase 4: Optimal Route Planning & Strava API
 - [ ] Implement route optimizer (maximize new street coverage, minimize repetition, target km, start/end points).
-- [ ] Add Strava OAuth2 API sync for incremental activity updates.
+- [ ] Add Strava OAuth2 API sync (Web-only, Walk/Run filter, resumable progress bar + retry + auto-sync config).
 - [ ] Evaluate GraalVM Native Image compilation for the backend.

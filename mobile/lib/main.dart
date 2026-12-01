@@ -1,12 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 import 'activity_map_page.dart';
+import 'city_map_page.dart';
 import 'models/activity_summary.dart';
 import 'models/city_coverage.dart';
 import 'models/street_coverage.dart';
+import 'strava_sync_page.dart';
 
 const String apiBaseUrl = 'http://localhost:8080/api/v1';
 
@@ -44,6 +50,7 @@ class _HomeShellState extends State<HomeShell> {
     ActivitiesPage(),
     StreetCheckPage(),
     CitiesPage(),
+    if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
   ];
 
   @override
@@ -66,6 +73,11 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.location_city),
             label: 'Cities',
           ),
+          if (kIsWeb)
+            NavigationDestination(
+              icon: Icon(Icons.sync),
+              label: 'Strava Sync',
+            ),
         ],
       ),
     );
@@ -80,6 +92,7 @@ class StreetCheckPage extends StatefulWidget {
 }
 
 class _StreetCheckPageState extends State<StreetCheckPage> {
+  final _addressController = TextEditingController();
   final _latController = TextEditingController(text: '52.224522');
   final _lonController = TextEditingController(text: '20.961315');
 
@@ -87,12 +100,89 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   String? _error;
   StreetCoverage? _currentStreet;
   List<StreetCoverage> _nearbyStreets = const [];
+  List<List<LatLng>> _streetSegments = const [];
+  List<List<LatLng>> _coveredSegments = const [];
 
   @override
   void dispose() {
+    _addressController.dispose();
     _latController.dispose();
     _lonController.dispose();
     super.dispose();
+  }
+
+  Future<void> _searchAddress() async {
+    final query = _addressController.text.trim();
+    if (query.isEmpty) return;
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final res = await http.get(
+        Uri.parse('$apiBaseUrl/geocode?q=${Uri.encodeQueryComponent(query)}'),
+      );
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        _latController.text = (data['lat'] as num).toDouble().toStringAsFixed(6);
+        _lonController.text = (data['lon'] as num).toDouble().toStringAsFixed(6);
+        await _checkStreets();
+      } else {
+        setState(() {
+          _error = 'Address not found';
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _error = 'Geocode error: $e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _pickOnMap() async {
+    final initialLat = double.tryParse(_latController.text.trim()) ?? 52.224522;
+    final initialLon = double.tryParse(_lonController.text.trim()) ?? 20.961315;
+
+    final picked = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(title: const Text('Tap on map to pick point')),
+          body: FlutterMap(
+            options: MapOptions(
+              initialCenter: LatLng(initialLat, initialLon),
+              initialZoom: 14,
+              onTap: (_, latLng) => Navigator.of(ctx).pop(latLng),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.streetstracker.app',
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: LatLng(initialLat, initialLon),
+                    width: 40,
+                    height: 40,
+                    child: const Icon(Icons.location_on, color: Colors.red, size: 36),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (picked != null) {
+      _latController.text = picked.latitude.toStringAsFixed(6);
+      _lonController.text = picked.longitude.toStringAsFixed(6);
+      await _checkStreets();
+    }
   }
 
   Future<void> _useLiveGps() async {
@@ -141,10 +231,28 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
       ]);
 
       StreetCoverage? current;
+      List<List<LatLng>> streetSegs = const [];
+      List<List<LatLng>> coveredSegs = const [];
       if (responses[0].statusCode == 200) {
         current = StreetCoverage.fromJson(
           jsonDecode(responses[0].body) as Map<String, dynamic>,
         );
+        final geomRes = await http.get(
+          Uri.parse('$apiBaseUrl/streets/${current.streetId}/geometry'),
+        );
+        if (geomRes.statusCode == 200) {
+          final geomJson = jsonDecode(geomRes.body) as Map<String, dynamic>;
+          List<List<LatLng>> parseLines(dynamic raw) => (raw as List<dynamic>)
+              .map((line) => (line as List<dynamic>)
+                  .map((p) => LatLng(
+                        (p['lat'] as num).toDouble(),
+                        (p['lon'] as num).toDouble(),
+                      ))
+                  .toList())
+              .toList();
+          streetSegs = parseLines(geomJson['segments']);
+          coveredSegs = parseLines(geomJson['coveredSegments']);
+        }
       }
 
       List<StreetCoverage> nearby = const [];
@@ -157,6 +265,8 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
 
       setState(() {
         _currentStreet = current;
+        _streetSegments = streetSegs;
+        _coveredSegments = coveredSegs;
         _nearbyStreets = nearby;
         _loading = false;
       });
@@ -177,6 +287,26 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _addressController,
+                    decoration: const InputDecoration(
+                      labelText: 'Address (e.g. Marszałkowska 1, Warszawa)',
+                    ),
+                    onSubmitted: (_) => _loading ? null : _searchAddress(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  onPressed: _loading ? null : _searchAddress,
+                  icon: const Icon(Icons.location_searching),
+                  tooltip: 'Find address',
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
@@ -210,6 +340,12 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                   icon: const Icon(Icons.my_location),
                   label: const Text('Use GPS'),
                 ),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : _pickOnMap,
+                  icon: const Icon(Icons.pin_drop_outlined),
+                  label: const Text('Pick on Map'),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -236,6 +372,46 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                         '${_currentStreet!.totalLengthM.round()}m) — '
                         '${_currentStreet!.remainingLengthM.round()}m left',
                       ),
+                      if (_streetSegments.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 200,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: FlutterMap(
+                              options: MapOptions(
+                                initialCenter: LatLng(
+                                  double.tryParse(_latController.text) ?? 52.224522,
+                                  double.tryParse(_lonController.text) ?? 20.961315,
+                                ),
+                                initialZoom: 15,
+                              ),
+                              children: [
+                                TileLayer(
+                                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                  userAgentPackageName: 'com.streetstracker.app',
+                                ),
+                                PolylineLayer(
+                                  polylines: [
+                                    for (final seg in _streetSegments)
+                                      Polyline(
+                                        points: seg,
+                                        strokeWidth: 4,
+                                        color: Colors.red.shade600,
+                                      ),
+                                    for (final cov in _coveredSegments)
+                                      Polyline(
+                                        points: cov,
+                                        strokeWidth: 5,
+                                        color: Colors.green,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -280,6 +456,8 @@ class ActivitiesPage extends StatefulWidget {
 class _ActivitiesPageState extends State<ActivitiesPage> {
   bool _loading = false;
   String? _statusMessage;
+  bool _isError = false;
+  Timer? _statusTimer;
   List<ActivitySummary> _activities = const [];
   final Set<int> _selectedIds = {};
 
@@ -287,6 +465,25 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   void initState() {
     super.initState();
     _loadActivities();
+  }
+
+  @override
+  void dispose() {
+    _statusTimer?.cancel();
+    super.dispose();
+  }
+
+  void _showStatus(String message, {bool isError = false}) {
+    _statusTimer?.cancel();
+    setState(() {
+      _statusMessage = message;
+      _isError = isError;
+    });
+    _statusTimer = Timer(const Duration(seconds: 7), () {
+      if (mounted) {
+        setState(() => _statusMessage = null);
+      }
+    });
   }
 
   Future<void> _loadActivities() async {
@@ -341,13 +538,17 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       final body = await streamed.stream.bytesToString();
       if (streamed.statusCode == 200) {
         final summary = jsonDecode(body) as Map<String, dynamic>;
-        setState(() {
-          _statusMessage =
-              'Imported: ${summary['imported']}, Duplicates: ${summary['skippedDuplicates']}, Invalid: ${summary['skippedInvalid']}';
-        });
+        _showStatus(
+          'Imported: ${summary['imported']}, Duplicates: ${summary['skippedDuplicates']}, Invalid: ${summary['skippedInvalid']}',
+        );
         await _loadActivities();
+      } else if (streamed.statusCode == 409) {
+        _showStatus(
+          'Warning: All selected files were already uploaded (duplicates).',
+          isError: true,
+        );
       } else {
-        setState(() => _statusMessage = 'Upload failed (${streamed.statusCode})');
+        _showStatus('Upload failed (${streamed.statusCode})', isError: true);
       }
     } catch (e) {
       setState(() => _statusMessage = 'Upload error: $e');
@@ -402,9 +603,17 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         children: [
           if (_loading) const LinearProgressIndicator(),
           if (_statusMessage != null)
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(_statusMessage!),
+            Container(
+              width: double.infinity,
+              color: _isError ? Colors.red.shade50 : Colors.teal.shade50,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Text(
+                _statusMessage!,
+                style: TextStyle(
+                  color: _isError ? Colors.red.shade800 : Colors.teal.shade900,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
           Expanded(
             child: ListView.builder(
@@ -461,6 +670,7 @@ class CitiesPage extends StatefulWidget {
 class _CitiesPageState extends State<CitiesPage> {
   bool _loading = false;
   String? _statusMessage;
+  final bool _isError = false;
   List<CityCoverage> _cities = const [];
 
   @override
@@ -531,9 +741,17 @@ class _CitiesPageState extends State<CitiesPage> {
         children: [
           if (_loading) const LinearProgressIndicator(),
           if (_statusMessage != null)
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(_statusMessage!),
+            Container(
+              width: double.infinity,
+              color: _isError ? Colors.red.shade50 : Colors.teal.shade50,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Text(
+                _statusMessage!,
+                style: TextStyle(
+                  color: _isError ? Colors.red.shade800 : Colors.teal.shade900,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
           Expanded(
             child: _cities.isEmpty
@@ -546,22 +764,40 @@ class _CitiesPageState extends State<CitiesPage> {
                       final coveredKm = (c.coveredLengthM / 1000).toStringAsFixed(1);
                       return Card(
                         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
-                                style: Theme.of(context).textTheme.titleMedium,
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => CityMapPage(
+                                  city: c,
+                                  apiBaseUrl: apiBaseUrl,
+                                ),
                               ),
-                              const SizedBox(height: 8),
-                              LinearProgressIndicator(value: c.coveredRatio),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${c.coveredPercent}% • $coveredKm / $totalKm km • ${c.totalStreets} streets',
-                              ),
-                            ],
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      '${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
+                                      style: Theme.of(context).textTheme.titleMedium,
+                                    ),
+                                    const Icon(Icons.map_outlined),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                LinearProgressIndicator(value: c.coveredRatio),
+                                const SizedBox(height: 8),
+                                Text(
+                                  '${c.coveredPercent}% • $coveredKm / $totalKm km • ${c.totalStreets} streets',
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       );

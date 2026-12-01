@@ -148,7 +148,7 @@ class ActivityService(
                             COALESCE(
                                 ST_Length(
                                     ST_CollectionExtract(
-                                        ST_Intersection(seg.geom, ST_Buffer(act.geom::geography, 20.0)::geometry),
+                                        ST_Intersection(seg.geom, ST_Buffer(act.geom::geography, 35.0)::geometry),
                                         2
                                     )::geography
                                 ),
@@ -157,7 +157,7 @@ class ActivityService(
                         )
                     ) AS covered_length_m
                 FROM act
-                JOIN street_segments seg ON ST_DWithin(seg.geom::geography, act.geom::geography, 20.0)
+                JOIN street_segments seg ON ST_DWithin(seg.geom::geography, act.geom::geography, 35.0)
                 JOIN streets s ON s.id = seg.street_id
                 GROUP BY s.id, s.name, s.highway, s.total_length_m
             )

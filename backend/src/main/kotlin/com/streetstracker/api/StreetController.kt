@@ -1,11 +1,15 @@
 package com.streetstracker.api
 
 import com.streetstracker.coverage.CityCoverageDto
+import com.streetstracker.coverage.GeocodeResultDto
 import com.streetstracker.coverage.RecalculateSummary
 import com.streetstracker.coverage.StreetCoverageDto
 import com.streetstracker.coverage.StreetCoverageService
+import com.streetstracker.coverage.StreetGeometryDto
+import com.streetstracker.gpx.TrackPoint
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -42,4 +46,19 @@ class StreetController(
     @GetMapping("/cities/coverage")
     fun cityCoverage(): List<CityCoverageDto> =
         streetCoverageService.getCityCoverageSummaries()
+
+    @GetMapping("/cities/{cityId}/tracks")
+    fun cityTracks(@PathVariable cityId: Long): List<List<TrackPoint>> =
+        streetCoverageService.getCityActivityTracks(cityId)
+
+    @GetMapping("/geocode")
+    fun geocode(@RequestParam q: String): ResponseEntity<GeocodeResultDto> {
+        val result = streetCoverageService.geocodeAddress(q)
+            ?: return ResponseEntity.notFound().build()
+        return ResponseEntity.ok(result)
+    }
+
+    @GetMapping("/streets/{streetId}/geometry")
+    fun streetGeometry(@PathVariable streetId: Long): StreetGeometryDto =
+        streetCoverageService.getStreetGeometry(streetId)
 }

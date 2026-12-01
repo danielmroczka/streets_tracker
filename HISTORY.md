@@ -32,3 +32,33 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-11-30 — Streets Completed Per Activity
 - **Origin:** User requirement update.
 - **Added:** `GET /api/v1/activities/{id}/streets` and a streets summary panel in `ActivityMapPage` showing which streets were completed (100%) or partially covered during that activity.
+
+## 2026-12-01 — Address Geocoding & City Activities Map
+- **Origin:** User requirement update.
+- **Added:**
+  - `GET /api/v1/geocode?q=...` (Nominatim proxy) and address search field in `StreetCheckPage`.
+  - `GET /api/v1/cities/{cityId}/tracks` and `CityMapPage` to display all activities in a selected city on OpenStreetMap.
+
+## 2026-12-01 — Interactive Map Point Picker for Street Check
+- **Origin:** User requirement update.
+- **Added:** "Pick on Map" button in `StreetCheckPage` opening an interactive `FlutterMap` where tapping any point populates `lat`/`lon` and checks street coverage.
+
+## 2026-12-01 — Street Coverage Map Visualization in Street Check
+- **Origin:** User requirement update.
+- **Added:** `GET /api/v1/streets/{streetId}/geometry` and an embedded OpenStreetMap view in `StreetCheckPage` highlighting walked segments in green vs. uncovered segments in grey.
+
+## 2026-12-01 — Valhalla HMM Map Matching Integration
+- **Origin:** User decision to use Valhalla `/trace_attributes` for accurate street-intent matching.
+- **Added:**
+  - `valhalla` service in `docker-compose.yml` (port `8002`, persistent `valhalla_tiles` volume).
+  - `ValhallaMapMatchingService` calling `/trace_attributes` (`costing: "pedestrian"`, `shape_match: "map_snap"`) to resolve matched OSM `way_id`s.
+
+## 2026-12-01 — Browser-Only Resumable Strava Sync (Walk & Run)
+- **Origin:** User requirement update.
+- **Added to `SPEC.md` & `PLAN.md`:**
+  - Strava sync restricted to browser (`kIsWeb`), filtering only `Walk` and `Run` activities.
+  - Resumable/restartable sync state with progress bar (exported vs. remaining), retry button, and auto-sync configuration toggle.
+
+## 2026-12-01 — Strava API Rate Limiting
+- **Origin:** User requirement update.
+- **Added:** Rate limiter in `StravaSyncService` enforcing Strava's Read Rate Limits (100 requests / 15 minutes, 1,000 requests / day) with automatic pause and clear status message.

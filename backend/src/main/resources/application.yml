@@ -1,6 +1,10 @@
 spring:
   application:
     name: streets-tracker
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 200MB
   datasource:
     url: jdbc:postgresql://localhost:5432/streets_tracker
     username: streets

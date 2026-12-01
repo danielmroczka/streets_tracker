@@ -5,6 +5,8 @@ import com.streetstracker.gpx.ActivityDto
 import com.streetstracker.gpx.ActivityService
 import com.streetstracker.gpx.ImportSummary
 import com.streetstracker.gpx.TrackPoint
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -37,8 +39,14 @@ class ActivityController(
         activityService.getActivityStreets(id)
 
     @PostMapping("/upload")
-    fun upload(@RequestParam("files") files: List<MultipartFile>): ImportSummary =
-        activityService.uploadFiles(files)
+    fun upload(@RequestParam("files") files: List<MultipartFile>): ResponseEntity<ImportSummary> {
+        val summary = activityService.uploadFiles(files)
+        return if (summary.imported == 0 && summary.skippedDuplicates > 0) {
+            ResponseEntity.status(HttpStatus.CONFLICT).body(summary)
+        } else {
+            ResponseEntity.ok(summary)
+        }
+    }
 
     @DeleteMapping
     fun deleteBatch(@RequestBody request: BatchDeleteRequest): Map<String, Int> =

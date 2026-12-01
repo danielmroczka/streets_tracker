@@ -7,7 +7,12 @@ Track which streets a user has walked across multiple cities, visualize exact se
 
 ### 2.1 Activity Ingestion & Storage
 - **Batch GPX Import:** Support importing ~6,000+ local `.gpx` files (from Strava export or local folders) with deduplication (e.g., by file hash or activity timestamp/ID).
-- **Strava API Integration (Future Phase):** OAuth2 sync for incremental activity fetching.
+- **Strava API Integration (Browser-Only, Resumable):**
+  - Available **only in the browser (Flutter Web)**, hidden on mobile devices.
+  - Filters activities to **Walk and Run only** (`Walk`, `Run`).
+  - Resumable, restartable batch sync with a live **progress bar** (exported vs. remaining) and **retry** support for failed batches.
+  - Enforces Strava API read rate limits (**100 requests / 15 min**, **1,000 requests / day**) by automatically pausing when limits are approached.
+  - Configuration option to **automatically sync** new activities as they are recorded.
 - **Disk-Optimal Storage:**
   - Store raw GPX files compressed (e.g., `.gpx.gz`) or discard raw XML after extracting simplified/compressed geometries (`LineString` / `MultiLineString` in PostGIS) while retaining essential metadata (activity ID, timestamp, city, distance).
 
@@ -21,17 +26,17 @@ Track which streets a user has walked across multiple cities, visualize exact se
   - Handle bidirectional streets and sidewalks uniformly.
 
 ### 2.3 Mobile & Web App (Dart + Flutter)
-- **Live GPS Street Check:**
-  - Determine the current street from live GPS (or manually entered coordinates/parameters).
+- **Live GPS, Address & Map Street Check:**
+  - Determine the current street from live GPS, manually entered coordinates, an address search (geocoding), or by picking a point directly on an interactive OpenStreetMap map.
   - Display:
     - Whether the street is fully covered, partially covered, or uncovered.
-    - Which specific sections are covered and how many meters/percentage remain.
+    - Which specific sections are covered and how many meters/percentage remain, visualized on an OpenStreetMap map.
 - **Nearby Streets Overview:**
   - Show coverage status of adjacent/nearby streets within a configurable radius.
 - **Browser-Based Activity & Coverage Management (Flutter Web):**
   - View and manage already-imported activities (list, inspect metadata, view route on OpenStreetMap, see which streets were completed/covered in a given activity, delete).
   - Multi-file GPX upload and batch deletion directly from the browser.
-  - View city-level street coverage results and summaries based on imported activities.
+  - View city-level street coverage results and summaries based on imported activities, and click any city to view all its activities on an OpenStreetMap map.
 - **Optimal Route Planning:**
   - Generate walking routes based on parameters:
     - Target distance (km)
