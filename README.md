@@ -30,6 +30,7 @@ The mobile companion app uses live GPS (or manual coordinates/parameters) to tel
 | [PLAN.md](PLAN.md) | Phased implementation roadmap and milestones. |
 | [HISTORY.md](HISTORY.md) | Chronological log of requirement changes and architectural decisions. |
 | [LEARNING_DART.md](LEARNING_DART.md) | Dart & Flutter learning guide tailored to this project. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Remote Linux backend deployment, local Flutter Web setup, and test commands. |
 
 ## Getting Started
 

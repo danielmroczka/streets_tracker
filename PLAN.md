@@ -18,11 +18,11 @@
   - `GET /api/v1/streets/nearby?lat=...&lon=...&radius=...`
 
 ## Phase 3: Mobile & Web App (Dart + Flutter)
-- [ ] Build live GPS listener (`Stream<Position>`) and manual coordinate input.
-- [ ] Display current street coverage, remaining distance, and nearby streets on `flutter_map`.
-- [ ] Add browser-based activity management (multi-file GPX upload, list, batch delete) and city-level coverage dashboard.
+- [x] Build live GPS (`Geolocator`) and manual coordinate, address, and map-picker input.
+- [x] Display current street coverage, remaining distance, and nearby streets on `flutter_map`.
+- [x] Add browser-based activity management (multi-file GPX/TCX/ZIP upload, list, batch delete, route map) and city-level coverage dashboard.
 
 ## Phase 4: Optimal Route Planning & Strava API
 - [ ] Implement route optimizer (maximize new street coverage, minimize repetition, target km, start/end points).
-- [ ] Add Strava OAuth2 API sync (Web-only, Walk/Run filter, resumable progress bar + retry + auto-sync config).
+- [x] Add Strava OAuth2 API sync (Web-only, Walk/Run filter, resumable progress bar + retry + auto-sync config).
 - [ ] Evaluate GraalVM Native Image compilation for the backend.
