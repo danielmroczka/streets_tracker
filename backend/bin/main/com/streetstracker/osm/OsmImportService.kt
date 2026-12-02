@@ -5,7 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
+import java.net.URI
+import java.net.URLEncoder
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.charset.StandardCharsets
+import java.time.Duration
 
 data class OsmImportSummary(
     val cityId: Long,
@@ -53,6 +59,11 @@ class OsmImportService(
                     el.path("lat").asDouble() to el.path("lon").asDouble()
                 "way" -> ways.add(el)
             }
+        }
+
+        if (ways.isEmpty()) {
+            log.info("No streets found in OSM for '{}', skipping city insert", cityName)
+            return OsmImportSummary(0L, cityName, 0, 0)
         }
 
         val cityId = jdbcTemplate.queryForObject(
@@ -120,19 +131,28 @@ class OsmImportService(
         return OsmImportSummary(cityId, cityName, streetIds.size, segmentsCount)
     }
 
+    private val httpClient = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(10))
+        .build()
+
     private fun fetchFromOverpassWithFallback(cityName: String, query: String): String {
         val errors = mutableListOf<String>()
+        val formBody = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
         for (baseUrl in overpassEndpoints) {
             log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
             val result = runCatching {
-                RestClient.create(baseUrl)
-                    .post()
-                    .uri("/interpreter")
+                val req = HttpRequest.newBuilder()
+                    .uri(URI.create("$baseUrl/interpreter"))
+                    .timeout(Duration.ofSeconds(45))
                     .header("User-Agent", "StreetsTracker/0.1 (local-first)")
-                    .body("data=$query")
-                    .retrieve()
-                    .body(String::class.java)
-                    ?: error("Empty response")
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(formBody))
+                    .build()
+                val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                if (resp.statusCode() !in 200..299) {
+                    error("HTTP ${resp.statusCode()}")
+                }
+                resp.body()
             }
             if (result.isSuccess) {
                 return result.getOrThrow()

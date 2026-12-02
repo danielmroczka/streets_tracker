@@ -98,6 +98,7 @@ class StreetCoverageService(
                         jdbcTemplate.queryForList("SELECT id FROM street_segments ORDER BY id", Long::class.java)
                     }
                     totalSegments.set(ids.size)
+                    log.info("Starting async coverage recalculation for cityId={} ({} segments)", cityId, ids.size)
 
                     val batchSize = 500
                     for (chunk in ids.chunked(batchSize)) {
@@ -127,6 +128,7 @@ class StreetCoverageService(
                         updatedSegments.addAndGet(updated)
                         processedSegments.addAndGet(chunk.size)
                     }
+                    log.info("Finished async coverage recalculation: processed={}, updated={}", processedSegments.get(), updatedSegments.get())
                 } catch (ex: Exception) {
                     lastRecalcError = ex.message
                     log.error("Async coverage recalculation failed: {}", ex.message)
