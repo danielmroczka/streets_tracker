@@ -41,3 +41,10 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-01 — Interactive Map Point Picker for Street Check
 - **Origin:** User requirement update.
 - **Added:** "Pick on Map" button in `StreetCheckPage` opening an interactive `FlutterMap` where tapping any point populates `lat`/`lon` and checks street coverage.
+
+## 2026-12-05 — Phase 4 Completion: Route Optimizer & GraalVM Evaluation
+- **Route Optimizer:**
+  - Implemented `RouteOptimizerService` and `GET /api/v1/routes/optimize` in `backend/` using a graph-based orienteering heuristic over PostGIS `street_segments` and `street_coverage` (maximizing unwalked street length, penalizing repetition, supporting loop or point-to-point routes with target km).
+  - Added `RoutePlannerPage` in `mobile/` with start/end coordinate inputs, target distance slider, coverage summary, and `flutter_map` route visualization.
+- **GraalVM Native Image Evaluation:**
+  - Evaluated `org.graalvm.buildtools.native` (`0.10.4`) in `backend/build.gradle`: stack (`spring-boot-starter-jdbc`, Flyway, Jackson) is AOT-compatible, while `springdoc-openapi-starter-webmvc-ui` and `kotlin-reflect` may need reflection hints. Local/CI environments currently use Temurin/HotSpot JDK rather than GraalVM JDK 21, so `nativeCompile` is not yet exercised in CI.

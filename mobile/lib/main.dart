@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'activity_map_page.dart';
 import 'batch_upload_page.dart';
+import 'route_planner_page.dart';
 import 'city_map_page.dart';
 import 'models/activity_summary.dart';
 import 'models/city_coverage.dart';
@@ -54,6 +55,7 @@ class _HomeShellState extends State<HomeShell> {
     ActivitiesPage(),
     StreetCheckPage(),
     CitiesPage(),
+    RoutePlannerPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) BatchUploadPage(apiBaseUrl: apiBaseUrl),
   ];
@@ -77,6 +79,10 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.location_city),
             label: 'Cities',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.route),
+            label: 'Routes',
           ),
           if (kIsWeb)
             NavigationDestination(
