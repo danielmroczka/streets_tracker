@@ -416,6 +416,15 @@ class StreetCoverageService(
     }
 
     fun getCityDetails(cityId: Long): CityDetailsDto {
+        val hasBoundary = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM cities WHERE id = ? AND boundary IS NOT NULL",
+            Long::class.java,
+            cityId
+        ) ?: 0L
+        if (hasBoundary == 0L) {
+            backfillCityBoundaryFromNominatim(cityId)
+        }
+
         val boundarySql = """
             WITH city_poly AS (
                 SELECT COALESCE(
@@ -488,6 +497,45 @@ class StreetCoverageService(
         }, cityId, cityId)
 
         return CityDetailsDto(boundary, completed, inProgress, activities)
+    }
+
+    private fun backfillCityBoundaryFromNominatim(cityId: Long) {
+        runCatching {
+            val row = jdbcTemplate.query(
+                "SELECT name, country FROM cities WHERE id = ?",
+                { rs, _ -> rs.getString("name") to rs.getString("country") },
+                cityId
+            ).firstOrNull() ?: return
+            val (cityName, country) = row
+            val q = java.net.URLEncoder.encode(
+                if (!country.isNullOrBlank()) "$cityName, $country" else cityName,
+                java.nio.charset.StandardCharsets.UTF_8
+            )
+            val url = "https://nominatim.openstreetmap.org/search?q=$q&polygon_geojson=1&format=json&limit=1"
+            val client = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(10))
+                .build()
+            val req = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(url))
+                .timeout(java.time.Duration.ofSeconds(15))
+                .header("User-Agent", "StreetsTracker/0.1 (local-first)")
+                .GET()
+                .build()
+            val resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+            if (resp.statusCode() !in 200..299) return
+            val arr = objectMapper.readTree(resp.body())
+            if (!arr.isArray || arr.isEmpty) return
+            val geojson = arr[0].get("geojson") ?: return
+            val type = geojson.path("type").asText()
+            if (type != "Polygon" && type != "MultiPolygon") return
+            jdbcTemplate.update(
+                "UPDATE cities SET boundary = ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)) WHERE id = ?",
+                geojson.toString(),
+                cityId
+            )
+        }.onFailure { ex ->
+            log.warn("Could not backfill boundary for cityId={}: {}", cityId, ex.message)
+        }
     }
 
     fun geocodeAddress(query: String): GeocodeResultDto? {
