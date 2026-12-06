@@ -26,6 +26,9 @@ class ActivityService(
     private val tcxParser: TcxParser
 ) {
 
+    fun countActivities(): Long =
+        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities", Long::class.java) ?: 0L
+
     fun listActivities(limit: Int = 200, offset: Int = 0): List<ActivityDto> {
         val safeLimit = limit.coerceIn(1, 1000)
         val safeOffset = offset.coerceAtLeast(0)

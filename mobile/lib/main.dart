@@ -475,6 +475,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   bool _isError = false;
   Timer? _statusTimer;
   List<ActivitySummary> _activities = const [];
+  int? _totalCount;
   final Set<int> _selectedIds = {};
 
   @override
@@ -508,13 +509,24 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       _statusMessage = null;
     });
     try {
-      final res = await http.get(Uri.parse('$apiBaseUrl/activities'));
+      final responses = await Future.wait([
+        http.get(Uri.parse('$apiBaseUrl/activities')),
+        http.get(Uri.parse('$apiBaseUrl/activities/count')),
+      ]);
+      final res = responses[0];
+      final countRes = responses[1];
       if (res.statusCode == 200) {
         final list = jsonDecode(res.body) as List<dynamic>;
+        int? totalCount;
+        if (countRes.statusCode == 200) {
+          final countJson = jsonDecode(countRes.body) as Map<String, dynamic>;
+          totalCount = (countJson['count'] as num?)?.toInt();
+        }
         setState(() {
           _activities = list
               .map((e) => ActivitySummary.fromJson(e as Map<String, dynamic>))
               .toList();
+          _totalCount = totalCount;
           _selectedIds.clear();
         });
       }
@@ -596,7 +608,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Activities (${_activities.length})'),
+        title: Text('Activities (${_totalCount ?? _activities.length})'),
         actions: [
           if (_selectedIds.isNotEmpty)
             IconButton(

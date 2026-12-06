@@ -27,6 +27,9 @@ class ActivityController(
     private val activityService: ActivityService
 ) {
 
+    @GetMapping("/count")
+    fun count(): Map<String, Long> = mapOf("count" to activityService.countActivities())
+
     @GetMapping
     fun list(
         @RequestParam(defaultValue = "200") limit: Int,
