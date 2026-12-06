@@ -113,9 +113,14 @@ class StreetCoverageService(
                                 NOW()
                             FROM street_segments seg
                             JOIN LATERAL (
-                                SELECT ST_Union(ST_Buffer(act.geom::geography, 25.0)::geometry) AS union_geom
+                                SELECT ST_Union(
+                                    ST_Buffer(
+                                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004))::geography,
+                                        25.0
+                                    )::geometry
+                                ) AS union_geom
                                 FROM activities act
-                                WHERE ST_DWithin(seg.geom, act.geom, 0.0004)
+                                WHERE seg.geom && ST_Expand(act.geom, 0.0004)
                                   AND ST_DWithin(seg.geom::geography, act.geom::geography, 25.0)
                             ) buffered ON buffered.union_geom IS NOT NULL
                             WHERE seg.id IN ($placeholders)
