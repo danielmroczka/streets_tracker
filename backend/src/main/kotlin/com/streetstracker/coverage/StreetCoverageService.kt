@@ -125,7 +125,11 @@ class StreetCoverageService(
         return getRecalculateStatus()
     }
 
-    fun startRecalculateAsync(cityId: Long? = null, resume: Boolean = false): RecalculateStatusDto {
+    fun startRecalculateAsync(
+        cityId: Long? = null,
+        resume: Boolean = false,
+        onlyMissing: Boolean = false
+    ): RecalculateStatusDto {
         if (recalculating.compareAndSet(false, true)) {
             Thread.startVirtualThread {
                 try {
@@ -141,6 +145,12 @@ class StreetCoverageService(
                             "SELECT seg.id FROM street_segments seg JOIN streets s ON s.id = seg.street_id WHERE s.city_id = ? AND seg.id > ? ORDER BY seg.id",
                             Long::class.java,
                             cityId,
+                            resumeFromId
+                        )
+                    } else if (onlyMissing) {
+                        jdbcTemplate.queryForList(
+                            "SELECT seg.id FROM street_segments seg LEFT JOIN street_coverage cov ON cov.segment_id = seg.id WHERE cov.segment_id IS NULL AND seg.id > ? ORDER BY seg.id",
+                            Long::class.java,
                             resumeFromId
                         )
                     } else {

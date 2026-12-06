@@ -214,6 +214,24 @@ class _AdminPageState extends State<AdminPage> {
                         Wrap(
                           spacing: 8,
                           children: [
+                            if (!_recalcRunning) ...[
+                              FilledButton.tonalIcon(
+                                onPressed: () async {
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?onlyMissing=true'));
+                                  await _loadTasks();
+                                },
+                                icon: const Icon(Icons.playlist_add_check),
+                                label: const Text('Recalculate Missing'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?onlyMissing=false'));
+                                  await _loadTasks();
+                                },
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Force All'),
+                              ),
+                            ],
                             if (_recalcRunning && !_recalcPaused)
                               OutlinedButton.icon(
                                 onPressed: () => _controlRecalc('pause'),
