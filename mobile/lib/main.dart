@@ -571,16 +571,27 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                               itemBuilder: (context, index) {
                                 final s = _nearbyStreets[index];
                                 final isSelected = _selectedStreetIds.contains(s.streetId);
-                                return CheckboxListTile(
+                                return ListTile(
                                   dense: true,
-                                  value: isSelected,
-                                  onChanged: (_) => _toggleStreetSelection(s.streetId),
+                                  selected: isSelected,
+                                  selectedTileColor: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer
+                                      .withValues(alpha: 0.45),
+                                  onTap: () => _toggleStreetSelection(s.streetId),
+                                  leading: Icon(
+                                    isSelected ? Icons.visibility : Icons.visibility_off_outlined,
+                                    size: 18,
+                                    color: isSelected
+                                        ? Theme.of(context).colorScheme.primary
+                                        : null,
+                                  ),
                                   title: Text(s.streetName, style: const TextStyle(fontSize: 13)),
                                   subtitle: Text(
                                     '${s.coveredPercent}% covered • ${s.remainingLengthM.round()}m left',
                                     style: const TextStyle(fontSize: 12),
                                   ),
-                                  secondary: Text('${s.distanceToUserM?.round() ?? 0}m'),
+                                  trailing: Text('${s.distanceToUserM?.round() ?? 0}m'),
                                 );
                               },
                             ),
