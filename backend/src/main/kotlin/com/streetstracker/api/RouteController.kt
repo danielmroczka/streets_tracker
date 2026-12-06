@@ -25,14 +25,16 @@ class RouteController(
         @RequestParam startLon: Double,
         @RequestParam(defaultValue = "5.0") targetKm: Double,
         @RequestParam(required = false) endLat: Double?,
-        @RequestParam(required = false) endLon: Double?
+        @RequestParam(required = false) endLon: Double?,
+        @RequestParam(defaultValue = "0") variant: Int
     ): OptimalRouteDto =
         routeOptimizerService.optimizeRoute(
             startLat = startLat,
             startLon = startLon,
             targetKm = targetKm,
             endLat = endLat,
-            endLon = endLon
+            endLon = endLon,
+            variant = variant
         )
 
     @GetMapping("/optimize/gpx")

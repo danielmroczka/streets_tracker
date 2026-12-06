@@ -24,10 +24,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _endLonController = TextEditingController();
 
   double _targetKm = 5.0;
+  int _variant = 0;
   String _pickMode = 'start';
   bool _showCoords = false;
   bool _loading = false;
   String? _error;
+
+  final List<Map<String, dynamic>> _routeHistory = [];
+  int _historyIndex = -1;
 
   double? _totalDistanceKm;
   double? _newCoverageKm;
@@ -72,6 +76,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         'startLat': startLat.toString(),
         'startLon': startLon.toString(),
         'targetKm': _targetKm.toStringAsFixed(1),
+        'variant': _variant.toString(),
         if (endLat != null && endLon != null) ...{
           'endLat': endLat.toString(),
           'endLon': endLon.toString(),
@@ -87,46 +92,57 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final rawPoints = (data['points'] as List<dynamic>? ?? []);
-      final points = rawPoints
-          .map((p) => LatLng(
-                (p['lat'] as num).toDouble(),
-                (p['lon'] as num).toDouble(),
-              ))
-          .toList();
-
-      setState(() {
-        _totalDistanceKm = (data['totalDistanceKm'] as num?)?.toDouble();
-        _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
-        _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
-        _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
-        _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
-            .map((e) => e.toString())
-            .toList();
-        _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
-            .map((e) {
-              final before = (e['beforePct'] as num?)?.toInt() ?? 0;
-              final after = (e['afterPct'] as num?)?.toInt() ?? 0;
-              final delta = (after - before).clamp(0, 100);
-              return '${e['name']}||+$delta%';
-            })
-            .toList();
-        _routeSegments = (data['segments'] as List<dynamic>? ?? [])
-            .map((seg) => (
-                  points: (seg['points'] as List<dynamic>? ?? [])
-                      .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
-                      .toList(),
-                  isRepetition: seg['isRepetition'] == true,
-                ))
-            .where((seg) => seg.points.length >= 2)
-            .toList();
-        _routePoints = points;
-      });
+      _applyRouteData(data, pushHistory: true);
     } catch (e) {
       setState(() => _error = 'Failed to optimize route: $e');
     } finally {
       setState(() => _loading = false);
     }
+  }
+
+  void _applyRouteData(Map<String, dynamic> data, {required bool pushHistory}) {
+    final rawPoints = (data['points'] as List<dynamic>? ?? []);
+    final points = rawPoints
+        .map((p) => LatLng(
+              (p['lat'] as num).toDouble(),
+              (p['lon'] as num).toDouble(),
+            ))
+        .toList();
+
+    setState(() {
+      if (pushHistory) {
+        if (_historyIndex < _routeHistory.length - 1) {
+          _routeHistory.removeRange(_historyIndex + 1, _routeHistory.length);
+        }
+        _routeHistory.add(data);
+        _historyIndex = _routeHistory.length - 1;
+      }
+      _totalDistanceKm = (data['totalDistanceKm'] as num?)?.toDouble();
+      _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
+      _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
+      _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
+      _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList();
+      _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
+          .map((e) {
+            final before = (e['beforePct'] as num?)?.toInt() ?? 0;
+            final after = (e['afterPct'] as num?)?.toInt() ?? 0;
+            final delta = (after - before).clamp(0, 100);
+            return '${e['name']}||+$delta%';
+          })
+          .toList();
+      _routeSegments = (data['segments'] as List<dynamic>? ?? [])
+          .map((seg) => (
+                points: (seg['points'] as List<dynamic>? ?? [])
+                    .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                    .toList(),
+                isRepetition: seg['isRepetition'] == true,
+              ))
+          .where((seg) => seg.points.length >= 2)
+          .toList();
+      _routePoints = points;
+    });
   }
 
   Future<void> _evaluateCustomRoute() async {
@@ -302,8 +318,47 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       ),
                     ),
                     const Spacer(),
+                    if (_routeHistory.length > 1) ...[
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back, size: 18),
+                        tooltip: 'Previous route',
+                        onPressed: _historyIndex > 0
+                            ? () {
+                                _historyIndex--;
+                                _applyRouteData(_routeHistory[_historyIndex], pushHistory: false);
+                              }
+                            : null,
+                      ),
+                      Text('${_historyIndex + 1}/${_routeHistory.length}', style: const TextStyle(fontSize: 12)),
+                      IconButton(
+                        icon: const Icon(Icons.arrow_forward, size: 18),
+                        tooltip: 'Next route',
+                        onPressed: _historyIndex < _routeHistory.length - 1
+                            ? () {
+                                _historyIndex++;
+                                _applyRouteData(_routeHistory[_historyIndex], pushHistory: false);
+                              }
+                            : null,
+                      ),
+                    ],
+                    if (_totalDistanceKm != null)
+                      IconButton(
+                        icon: const Icon(Icons.shuffle, size: 20),
+                        tooltip: 'Try another variant',
+                        onPressed: _loading
+                            ? null
+                            : () {
+                                _variant++;
+                                _optimizeRoute();
+                              },
+                      ),
                     FilledButton.icon(
-                      onPressed: _loading ? null : _optimizeRoute,
+                      onPressed: _loading
+                          ? null
+                          : () {
+                              _variant = 0;
+                              _optimizeRoute();
+                            },
                       icon: _loading
                           ? const SizedBox(
                               width: 16,

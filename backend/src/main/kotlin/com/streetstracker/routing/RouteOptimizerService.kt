@@ -76,7 +76,8 @@ class RouteOptimizerService(
         startLon: Double,
         targetKm: Double,
         endLat: Double? = null,
-        endLon: Double? = null
+        endLon: Double? = null,
+        variant: Int = 0
     ): OptimalRouteDto {
         val clampedTargetKm = targetKm.coerceIn(0.5, 50.0)
         val searchRadiusM = max(1500.0, clampedTargetKm * 650.0)
@@ -91,7 +92,8 @@ class RouteOptimizerService(
             startLon = startLon,
             targetKm = clampedTargetKm,
             endLat = endLat,
-            endLon = endLon
+            endLon = endLon,
+            variant = variant
         )
     }
 
@@ -101,7 +103,8 @@ class RouteOptimizerService(
         startLon: Double,
         targetKm: Double,
         endLat: Double? = null,
-        endLon: Double? = null
+        endLon: Double? = null,
+        variant: Int = 0
     ): OptimalRouteDto {
         if (segments.isEmpty()) {
             return OptimalRouteDto(
@@ -140,6 +143,8 @@ class RouteOptimizerService(
         var currentDistM = 0.0
         var lastSegmentId: Long? = null
 
+        val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
+
         // Phase 1: Explore high-reward (unwalked) edges while keeping enough budget to reach targetKey
         val maxSteps = 500
         for (step in 0 until maxSteps) {
@@ -164,8 +169,9 @@ class RouteOptimizerService(
                 val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * 5.0 else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
                 val deadEndPenalty = if (isDeadEnd) edge.lengthM * 3.0 else 0.0
+                val jitter = if (rng != null) rng.nextDouble() * 120.0 else 0.0
 
-                val score = newReward * 3.0 - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1)
+                val score = newReward * 3.0 - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1) + jitter
                 if (score > bestScore) {
                     bestScore = score
                     bestEdge = edge
