@@ -24,6 +24,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _startLonController = TextEditingController(text: '21.0122');
   final _endLatController = TextEditingController();
   final _endLonController = TextEditingController();
+  final _mapController = MapController();
 
   double _targetKm = 5.0;
   int _variant = 0;
@@ -76,6 +77,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         _error = null;
         _resetRouteHistory();
       });
+      _mapController.move(LatLng(pos.latitude, pos.longitude), 14);
     } catch (e) {
       setState(() => _error = 'Failed to get GPS position: $e');
     }
@@ -446,6 +448,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   child: Stack(
                     children: [
                       FlutterMap(
+              mapController: _mapController,
               options: MapOptions(
                 initialCenter: center,
                 initialZoom: 14,
