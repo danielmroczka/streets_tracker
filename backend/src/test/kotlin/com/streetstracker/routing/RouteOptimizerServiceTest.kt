@@ -86,4 +86,30 @@ class RouteOptimizerServiceTest {
         assertEquals(p2, result.points.last())
         assertEquals(listOf("First Ave", "Second Ave"), result.streetNames)
     }
+
+    @Test
+    fun `optimizeFromSegments avoids backtracking when alternative return path exists`() {
+        val p0 = TrackPoint(52.23000, 21.01000)
+        val p1 = TrackPoint(52.23200, 21.01000)
+        val p2 = TrackPoint(52.23200, 21.01200)
+        val p3 = TrackPoint(52.23000, 21.01200)
+
+        val segments = listOf(
+            GraphSegment(1L, "North St", 220.0, 0.0, listOf(p0, p1)),
+            GraphSegment(2L, "East St", 150.0, 0.0, listOf(p1, p2)),
+            GraphSegment(3L, "South St", 220.0, 0.0, listOf(p2, p3)),
+            GraphSegment(4L, "West St", 150.0, 0.0, listOf(p3, p0))
+        )
+
+        val result = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.23000,
+            startLon = 21.01000,
+            targetKm = 0.8
+        )
+
+        assertTrue(result.totalDistanceKm <= 0.85)
+        assertEquals(0.0, result.repetitionKm)
+        assertEquals(4, result.streetNames.size)
+    }
 }
