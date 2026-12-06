@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
@@ -56,6 +57,28 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _endLatController.dispose();
     _endLonController.dispose();
     super.dispose();
+  }
+
+  Future<void> _useCurrentGps() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        setState(() => _error = 'Location permission denied.');
+        return;
+      }
+      final pos = await Geolocator.getCurrentPosition();
+      setState(() {
+        _startLatController.text = pos.latitude.toStringAsFixed(5);
+        _startLonController.text = pos.longitude.toStringAsFixed(5);
+        _error = null;
+        _resetRouteHistory();
+      });
+    } catch (e) {
+      setState(() => _error = 'Failed to get GPS position: $e');
+    }
   }
 
   Future<void> _optimizeRoute() async {
@@ -278,6 +301,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       selected: _pickMode == 'start',
                       onSelected: (_) => setState(() => _pickMode = 'start'),
                       visualDensity: VisualDensity.compact,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.my_location, size: 18),
+                      tooltip: 'Use current GPS as Start',
+                      onPressed: _useCurrentGps,
                     ),
                     const SizedBox(width: 6),
                     ChoiceChip(
