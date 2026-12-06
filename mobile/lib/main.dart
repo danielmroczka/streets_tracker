@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 import 'activity_map_page.dart';
 import 'admin_page.dart';
 import 'batch_upload_page.dart';
+import 'lifemap_page.dart';
 import 'route_planner_page.dart';
 import 'city_map_page.dart';
 import 'models/activity_summary.dart';
@@ -85,6 +86,7 @@ class _HomeShellState extends State<HomeShell> {
     'cities',
     'streets',
     'routes',
+    'lifemap',
     if (kIsWeb) 'strava',
     if (kIsWeb) 'upload',
     'admin',
@@ -105,6 +107,7 @@ class _HomeShellState extends State<HomeShell> {
     CitiesPage(),
     StreetCheckPage(),
     RoutePlannerPage(apiBaseUrl: apiBaseUrl),
+    LifeMapPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) BatchUploadPage(apiBaseUrl: apiBaseUrl),
     AdminPage(apiBaseUrl: apiBaseUrl),
@@ -139,6 +142,10 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.route),
             label: 'Routes',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.public),
+            label: 'LifeMap',
           ),
           if (kIsWeb)
             NavigationDestination(

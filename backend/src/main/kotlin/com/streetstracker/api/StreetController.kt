@@ -83,6 +83,9 @@ class StreetController(
     fun cityDetails(@PathVariable cityId: Long): CityDetailsDto =
         streetCoverageService.getCityDetails(cityId)
 
+    @GetMapping("/streets/almost-finished")
+    fun almostFinishedStreets() = streetCoverageService.getAlmostFinishedStreets()
+
     @GetMapping("/geocode")
     fun geocode(@RequestParam q: String): ResponseEntity<GeocodeResultDto> {
         val result = streetCoverageService.geocodeAddress(q)

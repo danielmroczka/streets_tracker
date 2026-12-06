@@ -122,6 +122,24 @@ class ActivityService(
         )
     }
 
+    fun getLifeMapTracks(): List<List<TrackPoint>> {
+        val sql = """
+            SELECT act.id AS activity_id, ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
+            FROM activities act
+            CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(act.geom, 0.0005)) AS dp
+            WHERE LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+            ORDER BY act.id, (dp).path
+        """.trimIndent()
+
+        val grouped = LinkedHashMap<Long, MutableList<TrackPoint>>()
+        jdbcTemplate.query(sql) { rs ->
+            val actId = rs.getLong("activity_id")
+            val point = TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
+            grouped.computeIfAbsent(actId) { mutableListOf() }.add(point)
+        }
+        return grouped.values.toList()
+    }
+
     fun getActivityTrack(id: Long, tolerance: Double = 0.00005): List<TrackPoint> {
         val safeTolerance = tolerance.coerceIn(0.00001, 0.005)
         val sql = """

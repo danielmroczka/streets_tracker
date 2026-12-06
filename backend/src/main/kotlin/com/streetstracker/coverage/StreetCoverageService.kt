@@ -415,6 +415,29 @@ class StreetCoverageService(
         return grouped.values.toList()
     }
 
+    fun getAlmostFinishedStreets(): List<CityStreetProgressDto> {
+        val sql = """
+            SELECT
+                s.name,
+                ROUND((SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / NULLIF(SUM(seg.length_m), 0.0)) * 100)::int AS pct
+            FROM streets s
+            JOIN street_segments seg ON seg.street_id = s.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            GROUP BY s.id, s.name
+            HAVING SUM(seg.length_m) > 0
+               AND (SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) >= 0.80
+               AND (SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) < 0.99
+            ORDER BY pct DESC, s.name ASC
+            LIMIT 100
+        """.trimIndent()
+        return jdbcTemplate.query(sql) { rs, _ ->
+            CityStreetProgressDto(
+                name = rs.getString("name") ?: "",
+                coveredPercent = rs.getInt("pct")
+            )
+        }
+    }
+
     fun getCityDetails(cityId: Long): CityDetailsDto {
         val hasBoundary = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM cities WHERE id = ? AND boundary IS NOT NULL",

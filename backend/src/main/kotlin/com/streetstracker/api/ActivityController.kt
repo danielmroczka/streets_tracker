@@ -36,6 +36,9 @@ class ActivityController(
         @RequestParam(defaultValue = "0") offset: Int
     ): List<ActivityDto> = activityService.listActivities(limit, offset)
 
+    @GetMapping("/lifemap")
+    fun lifeMap(): List<List<TrackPoint>> = activityService.getLifeMapTracks()
+
     @GetMapping("/{id}/track")
     fun track(
         @PathVariable id: Long,
