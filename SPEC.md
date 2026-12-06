@@ -38,7 +38,7 @@ Track which streets a user has walked across multiple cities, visualize exact se
 - **Browser-Based Activity & Coverage Management (Flutter Web):**
   - View and manage already-imported activities (list, inspect metadata, view route on OpenStreetMap, see which streets were completed/covered in a given activity, delete).
   - Multi-file GPX upload and batch deletion directly from the browser.
-  - View city-level street coverage results and summaries based on imported activities, and click any city to view all its activities on an OpenStreetMap map.
+  - View city-level street coverage results and summaries based on imported activities, and click any city to view its boundary, all its activities (with single-activity filter) on an OpenStreetMap map, and completed/in-progress streets.
 - **Optimal Route Planning:**
   - Generate walking routes based on parameters:
     - Target distance (km)

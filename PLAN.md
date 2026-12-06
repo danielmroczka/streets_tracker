@@ -19,8 +19,8 @@
 
 ## Phase 3: Mobile & Web App (Dart + Flutter)
 - [x] Build live GPS (`Geolocator`) and manual coordinate, address, and map-picker input.
-- [x] Display current street coverage, remaining distance, and nearby streets on `flutter_map` (with configurable search radius, toggle-style multi-select street list, and green/red segment rendering).
-- [x] Add browser-based activity management (paginated list, multi-file GPX/TCX/ZIP upload, batch delete, two-stage progressive route map with details) and city-level coverage dashboard (sorting, 25/50/100 pagination, `ST_Extent` fallback).
+- [x] Display current street coverage, remaining distance, and nearby streets on `flutter_map` (with configurable search radius, GPS camera pan, toggle-style multi-select street list, and green/red segment rendering).
+- [x] Add browser-based activity management (paginated list, multi-file GPX/TCX/ZIP upload, batch delete, two-stage progressive route map with details) and city-level coverage dashboard (sorting by coverage %/name, 25/50/100 pagination, `ST_ConcaveHull` boundary, 100%/in-progress street list, and city activities filter).
 
 ## Phase 4: Optimal Route Planning & Strava API
 - [x] Implement route optimizer (maximize new street coverage, minimize repetition, target km, start/end points, map-tap selection, route variants & history, custom waypoint editing, street completion breakdown, color-coded segments + direction arrows, and GPX export).

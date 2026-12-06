@@ -75,3 +75,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Street Check (`mobile/`):** Enlarged map, moved Nearby Streets to right-side toggle list with green/red geometry rendering, and added configurable search radius (default `500m`).
 - **Cities & Activities:** Added sorting (name, coverage %) and `25/50/100` pagination in `CitiesPage`, `ST_Extent` fallback in `getCityActivityTracks`, unlimited `CityAutoDiscoveryService` grid (`0.01°`), and right-side details panel in `ActivityMapPage`.
 - **Admin:** Added `batchImport` status and live `currentCity` + `currentSegmentId` tracking during coverage recalculation.
+
+## 2026-12-06 — City Boundary & Street/Activity Panels, Recalculation Resume & GPS Pan
+- **City Map (`CityMapPage`):** Added `ST_ConcaveHull` city boundary polygon, right-side `Streets` (100% completed + in-progress %) / `Activities` (date-sorted, single/all filter) panels, and two-stage progressive track loading.
+- **Coverage Recalculation:** Added `resume=true` support (`lastCompletedSegmentId`) in `StreetCoverageService` and `StreetController`.
+- **GPS Camera Pan:** Added `MapController.move` on GPS location lookup in both `RoutePlannerPage` and `StreetCheckPage`.
