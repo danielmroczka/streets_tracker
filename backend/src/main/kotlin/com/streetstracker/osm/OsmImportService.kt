@@ -152,7 +152,11 @@ class OsmImportService(
                 if (resp.statusCode() !in 200..299) {
                     error("HTTP ${resp.statusCode()}")
                 }
-                resp.body()
+                val body = resp.body()
+                if (body.trimStart().startsWith("<")) {
+                    error("HTML error response (not JSON)")
+                }
+                body
             }
             if (result.isSuccess) {
                 return result.getOrThrow()
