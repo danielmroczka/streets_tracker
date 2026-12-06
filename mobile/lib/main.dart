@@ -871,6 +871,31 @@ class _CitiesPageState extends State<CitiesPage> {
   int _pageSize = 25;
   int _currentPage = 0;
 
+  String _countryFlag(String? country) {
+    final c = (country ?? '').toLowerCase();
+    if (c.contains('polska') || c.contains('poland')) return '🇵🇱 ';
+    if (c.contains('österreich') || c.contains('austria')) return '🇦🇹 ';
+    if (c.contains('deutschland') || c.contains('germany')) return '🇩🇪 ';
+    if (c.contains('schweiz') || c.contains('suisse') || c.contains('svizzera') || c.contains('switzerland')) return '🇨🇭 ';
+    if (c.contains('italia') || c.contains('italy')) return '🇮🇹 ';
+    if (c.contains('česko') || c.contains('czech')) return '🇨🇿 ';
+    if (c.contains('slovensko') || c.contains('slovakia')) return '🇸🇰 ';
+    if (c.contains('france')) return '🇫🇷 ';
+    if (c.contains('españa') || c.contains('spain')) return '🇪🇸 ';
+    if (c.contains('portugal')) return '🇵🇹 ';
+    if (c.contains('united kingdom') || c.contains('uk')) return '🇬🇧 ';
+    if (c.contains('united states') || c.contains('usa')) return '🇺🇸 ';
+    if (c.contains('nederland') || c.contains('netherlands')) return '🇳🇱 ';
+    if (c.contains('belg')) return '🇧🇪 ';
+    if (c.contains('sverige') || c.contains('sweden')) return '🇸🇪 ';
+    if (c.contains('norge') || c.contains('norway')) return '🇳🇴 ';
+    if (c.contains('danmark') || c.contains('denmark')) return '🇩🇰 ';
+    if (c.contains('hrvatska') || c.contains('croatia')) return '🇭🇷 ';
+    if (c.contains('slovenija') || c.contains('slovenia')) return '🇸🇮 ';
+    if (c.contains('magyarország') || c.contains('hungary')) return '🇭🇺 ';
+    return '';
+  }
+
   List<CityCoverage> get _sortedCities {
     final q = _searchQuery.trim().toLowerCase();
     final copy = q.isEmpty
@@ -1202,7 +1227,7 @@ class _CitiesPageState extends State<CitiesPage> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      '${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
+                                      '${_countryFlag(c.country)}${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
                                       style: Theme.of(context).textTheme.titleMedium,
                                     ),
                                     Row(
