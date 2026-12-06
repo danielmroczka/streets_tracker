@@ -32,9 +32,9 @@ class _CityMapPageState extends State<CityMapPage> {
 
   Future<void> _loadTracks() async {
     try {
-      final res = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0005'),
-      );
+      final res = await http
+          .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0005'))
+          .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         final rawTracks = jsonDecode(res.body) as List<dynamic>;
         if (!mounted) return;

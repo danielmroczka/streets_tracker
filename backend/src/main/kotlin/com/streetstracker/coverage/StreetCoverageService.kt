@@ -294,7 +294,15 @@ class StreetCoverageService(
         }, lon, lat, lon, lat, radiusMeters)
     }
 
+    @Volatile private var cachedCitySummaries: List<CityCoverageDto>? = null
+    @Volatile private var cachedCitySummariesExpiresAtMs: Long = 0L
+
     fun getCityCoverageSummaries(): List<CityCoverageDto> {
+        val now = System.currentTimeMillis()
+        val cached = cachedCitySummaries
+        if (cached != null && now < cachedCitySummariesExpiresAtMs) {
+            return cached
+        }
         val sql = """
             SELECT
                 c.id AS city_id,
@@ -325,6 +333,9 @@ class StreetCoverageService(
                 coveredLengthM = covered,
                 coveredRatio = if (total > 0) covered / total else 0.0
             )
+        }.also { result ->
+            cachedCitySummaries = result
+            cachedCitySummariesExpiresAtMs = System.currentTimeMillis() + 30_000L
         }
     }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class RoutePlannerPage extends StatefulWidget {
   const RoutePlannerPage({super.key, required this.apiBaseUrl});
@@ -21,6 +22,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _endLonController = TextEditingController();
 
   double _targetKm = 5.0;
+  String _pickMode = 'start';
+  bool _showCoords = false;
   bool _loading = false;
   String? _error;
 
@@ -29,6 +32,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   double? _repetitionKm;
   double? _newCoverageRatio;
   List<String> _streetNames = [];
+  List<String> _completedStreets = [];
+  List<String> _progressedStreets = [];
   List<LatLng> _routePoints = [];
 
   @override
@@ -96,6 +101,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         _streetNames = (data['streetNames'] as List<dynamic>? ?? [])
             .map((e) => e.toString())
             .toList();
+        _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
+            .map((e) => e.toString())
+            .toList();
+        _progressedStreets = (data['progressedStreets'] as List<dynamic>? ?? [])
+            .map((e) => e.toString())
+            .toList();
         _routePoints = points;
       });
     } catch (e) {
@@ -103,6 +114,39 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     } finally {
       setState(() => _loading = false);
     }
+  }
+
+  Future<void> _evaluateCustomRoute() async {
+    if (_routePoints.length < 2) return;
+    try {
+      final res = await http.post(
+        Uri.parse('${widget.apiBaseUrl}/routes/evaluate'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'points': _routePoints
+              .map((p) => {'lat': p.latitude, 'lon': p.longitude})
+              .toList(),
+        }),
+      );
+      if (res.statusCode == 200 && mounted) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        setState(() {
+          _totalDistanceKm = (data['totalDistanceKm'] as num?)?.toDouble();
+          _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
+          _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
+          _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
+          _streetNames = (data['streetNames'] as List<dynamic>? ?? [])
+              .map((e) => e.toString())
+              .toList();
+          _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
+              .map((e) => e.toString())
+              .toList();
+          _progressedStreets = (data['progressedStreets'] as List<dynamic>? ?? [])
+              .map((e) => e.toString())
+              .toList();
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -115,73 +159,124 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Route Optimizer')),
+      appBar: AppBar(
+        title: const Text('Route Optimizer'),
+        actions: [
+          IconButton(
+            icon: Icon(_showCoords ? Icons.expand_less : Icons.tune),
+            tooltip: _showCoords ? 'Hide coordinates' : 'Edit coordinates',
+            onPressed: () => setState(() => _showCoords = !_showCoords),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Column(
               children: [
+                if (_showCoords) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _startLatController,
+                          decoration: const InputDecoration(
+                            labelText: 'Start Lat',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _startLonController,
+                          decoration: const InputDecoration(
+                            labelText: 'Start Lon',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _endLatController,
+                          decoration: const InputDecoration(
+                            labelText: 'End Lat (optional)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _endLonController,
+                          decoration: const InputDecoration(
+                            labelText: 'End Lon (optional)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 Row(
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _startLatController,
-                        decoration: const InputDecoration(
-                          labelText: 'Start Lat',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        keyboardType: TextInputType.number,
-                      ),
+                    ChoiceChip(
+                      label: const Text('Start'),
+                      selected: _pickMode == 'start',
+                      onSelected: (_) => setState(() => _pickMode = 'start'),
+                      visualDensity: VisualDensity.compact,
                     ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('End'),
+                      selected: _pickMode == 'end',
+                      onSelected: (_) => setState(() => _pickMode = 'end'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('Edit'),
+                      selected: _pickMode == 'edit',
+                      onSelected: (_) => setState(() => _pickMode = 'edit'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    if (_pickMode == 'edit' && _routePoints.length > 2)
+                      IconButton(
+                        icon: const Icon(Icons.undo, size: 18),
+                        tooltip: 'Undo last point',
+                        onPressed: () {
+                          setState(() => _routePoints.removeLast());
+                          _evaluateCustomRoute();
+                        },
+                      ),
+                    if (_endLatController.text.isNotEmpty || _endLonController.text.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        tooltip: 'Clear End',
+                        onPressed: () => setState(() {
+                          _endLatController.clear();
+                          _endLonController.clear();
+                        }),
+                      ),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _startLonController,
-                        decoration: const InputDecoration(
-                          labelText: 'Start Lon',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _endLatController,
-                        decoration: const InputDecoration(
-                          labelText: 'End Lat (optional)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _endLonController,
-                        decoration: const InputDecoration(
-                          labelText: 'End Lon (optional)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Text('Target: ${_targetKm.toStringAsFixed(1)} km'),
-                    Expanded(
+                    Text('${_targetKm.toStringAsFixed(1)} km'),
+                    SizedBox(
+                      width: 180,
                       child: Slider(
                         value: _targetKm,
                         min: 1.0,
@@ -191,6 +286,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         onChanged: (v) => setState(() => _targetKm = v),
                       ),
                     ),
+                    const Spacer(),
                     FilledButton.icon(
                       onPressed: _loading ? null : _optimizeRoute,
                       icon: _loading
@@ -212,40 +308,32 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       style: TextStyle(color: Theme.of(context).colorScheme.error),
                     ),
                   ),
-                if (_totalDistanceKm != null)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Distance: ${_totalDistanceKm!.toStringAsFixed(2)} km  |  '
-                            'New: ${_newCoverageKm!.toStringAsFixed(2)} km  |  '
-                            'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  |  '
-                            'New ratio: ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}%',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          if (_streetNames.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              'Streets (${_streetNames.length}): ${_streetNames.take(6).join(', ')}'
-                              '${_streetNames.length > 6 ? '...' : ''}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
           Expanded(
-            child: FlutterMap(
+            child: Stack(
+              children: [
+                FlutterMap(
               options: MapOptions(
                 initialCenter: center,
                 initialZoom: 14,
+                onTap: (_, point) {
+                  if (_pickMode == 'edit') {
+                    setState(() => _routePoints = [..._routePoints, point]);
+                    _evaluateCustomRoute();
+                    return;
+                  }
+                  setState(() {
+                    if (_pickMode == 'start') {
+                      _startLatController.text = point.latitude.toStringAsFixed(5);
+                      _startLonController.text = point.longitude.toStringAsFixed(5);
+                    } else {
+                      _endLatController.text = point.latitude.toStringAsFixed(5);
+                      _endLonController.text = point.longitude.toStringAsFixed(5);
+                    }
+                  });
+                },
               ),
               children: [
                 TileLayer(
@@ -262,26 +350,106 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       ),
                     ],
                   ),
-                if (_routePoints.isNotEmpty)
-                  MarkerLayer(
-                    markers: [
+                MarkerLayer(
+                  markers: [
+                    if (double.tryParse(_startLatController.text) != null &&
+                        double.tryParse(_startLonController.text) != null)
                       Marker(
-                        point: _routePoints.first,
-                        width: 32,
-                        height: 32,
-                        child: const Icon(Icons.play_arrow, color: Colors.green, size: 28),
+                        point: LatLng(
+                          double.parse(_startLatController.text),
+                          double.parse(_startLonController.text),
+                        ),
+                        width: 34,
+                        height: 34,
+                        child: const Icon(Icons.play_arrow, color: Colors.green, size: 30),
                       ),
+                    if (double.tryParse(_endLatController.text) != null &&
+                        double.tryParse(_endLonController.text) != null)
                       Marker(
-                        point: _routePoints.last,
-                        width: 32,
-                        height: 32,
-                        child: const Icon(Icons.flag, color: Colors.red, size: 26),
+                        point: LatLng(
+                          double.parse(_endLatController.text),
+                          double.parse(_endLonController.text),
+                        ),
+                        width: 34,
+                        height: 34,
+                        child: const Icon(Icons.flag, color: Colors.red, size: 28),
                       ),
-                    ],
-                  ),
+                  ],
+                ),
               ],
             ),
-          ),
+            if (_totalDistanceKm != null)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 12,
+                child: Card(
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Distance: ${_totalDistanceKm!.toStringAsFixed(2)} km  |  '
+                                'New: ${_newCoverageKm!.toStringAsFixed(2)} km  |  '
+                                'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  |  '
+                                'New: ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}%',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () {
+                                final startLat = double.tryParse(_startLatController.text.trim());
+                                final startLon = double.tryParse(_startLonController.text.trim());
+                                if (startLat == null || startLon == null) return;
+                                final endLat = _endLatController.text.trim().isEmpty
+                                    ? null
+                                    : double.tryParse(_endLatController.text.trim());
+                                final endLon = _endLonController.text.trim().isEmpty
+                                    ? null
+                                    : double.tryParse(_endLonController.text.trim());
+                                final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize/gpx')
+                                    .replace(queryParameters: {
+                                  'startLat': startLat.toString(),
+                                  'startLon': startLon.toString(),
+                                  'targetKm': _targetKm.toStringAsFixed(1),
+                                  if (endLat != null && endLon != null) ...{
+                                    'endLat': endLat.toString(),
+                                    'endLon': endLon.toString(),
+                                  },
+                                });
+                                launchUrl(uri, mode: LaunchMode.externalApplication);
+                              },
+                              icon: const Icon(Icons.download, size: 16),
+                              label: const Text('GPX'),
+                            ),
+                          ],
+                        ),
+                        if (_completedStreets.isNotEmpty)
+                          Text(
+                            'Completed (${_completedStreets.length}): ${_completedStreets.take(4).join(', ')}'
+                            '${_completedStreets.length > 4 ? '...' : ''}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        if (_progressedStreets.isNotEmpty)
+                          Text(
+                            'Progressed (${_progressedStreets.length}): ${_progressedStreets.take(4).join(', ')}'
+                            '${_progressedStreets.length > 4 ? '...' : ''}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
         ],
       ),
     );

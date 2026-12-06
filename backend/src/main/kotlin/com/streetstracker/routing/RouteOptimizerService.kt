@@ -20,6 +20,8 @@ data class OptimalRouteDto(
     val repetitionKm: Double,
     val newCoverageRatio: Double,
     val streetNames: List<String>,
+    val completedStreets: List<String> = emptyList(),
+    val progressedStreets: List<String> = emptyList(),
     val points: List<TrackPoint>
 )
 
@@ -140,8 +142,10 @@ class RouteOptimizerService(
                 val newReward = if (alreadyInRoute) 0.0 else edge.uncoveredLengthM
                 val repetitionPenalty = if (alreadyInRoute) edge.lengthM * 2.5 else edge.lengthM * edge.coveredRatio * 0.8
                 val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * 5.0 else 0.0
+                val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
+                val deadEndPenalty = if (isDeadEnd) edge.lengthM * 3.0 else 0.0
 
-                val score = newReward * 3.0 - repetitionPenalty - uTurnPenalty + (edge.lengthM * 0.1)
+                val score = newReward * 3.0 - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1)
                 if (score > bestScore) {
                     bestScore = score
                     bestEdge = edge
@@ -183,6 +187,8 @@ class RouteOptimizerService(
         var repM = 0.0
         val streetNames = mutableListOf<String>()
         val seenStreets = mutableSetOf<String>()
+        val streetUncoveredM = mutableMapOf<String, Double>()
+        val streetTotalM = mutableMapOf<String, Double>()
         val points = mutableListOf<TrackPoint>()
 
         for (edge in edges) {
@@ -191,6 +197,10 @@ class RouteOptimizerService(
                 val uncovered = edge.uncoveredLengthM
                 newM += uncovered
                 repM += (edge.lengthM - uncovered)
+                if (edge.streetName.isNotBlank() && uncovered > 0.0) {
+                    streetUncoveredM[edge.streetName] = (streetUncoveredM[edge.streetName] ?: 0.0) + uncovered
+                    streetTotalM[edge.streetName] = (streetTotalM[edge.streetName] ?: 0.0) + edge.lengthM
+                }
             } else {
                 repM += edge.lengthM
             }
@@ -206,6 +216,19 @@ class RouteOptimizerService(
             }
         }
 
+        val completedStreets = mutableListOf<String>()
+        val progressedStreets = mutableListOf<String>()
+        for (name in streetNames) {
+            val uncovered = streetUncoveredM[name] ?: 0.0
+            if (uncovered <= 0.0) continue
+            val total = streetTotalM[name] ?: 0.0
+            if (total > 0.0 && uncovered / total >= 0.9) {
+                completedStreets.add(name)
+            } else {
+                progressedStreets.add(name)
+            }
+        }
+
         val totalKm = totalM / 1000.0
         val newKm = newM / 1000.0
         val repKm = repM / 1000.0
@@ -217,8 +240,102 @@ class RouteOptimizerService(
             repetitionKm = (repKm * 100.0).roundToLong() / 100.0,
             newCoverageRatio = (ratio * 1000.0).roundToLong() / 1000.0,
             streetNames = streetNames,
+            completedStreets = completedStreets,
+            progressedStreets = progressedStreets,
             points = points
         )
+    }
+
+    fun evaluateRoute(points: List<TrackPoint>): OptimalRouteDto {
+        if (points.size < 2) {
+            return OptimalRouteDto(0.0, 0.0, 0.0, 0.0, emptyList(), emptyList(), emptyList(), points)
+        }
+
+        var totalM = 0.0
+        for (i in 0 until points.size - 1) {
+            totalM += haversineMeters(points[i].lat, points[i].lon, points[i + 1].lat, points[i + 1].lon)
+        }
+
+        val lineWkt = points.joinToString(",") { "${it.lon} ${it.lat}" }
+        val sql = """
+            SELECT
+                s.name,
+                ss.length_m,
+                COALESCE(sc.covered_ratio, 0.0) AS covered_ratio
+            FROM street_segments ss
+            JOIN streets s ON s.id = ss.street_id
+            LEFT JOIN street_coverage sc ON sc.segment_id = ss.id
+            WHERE ss.geom && ST_Expand(ST_GeomFromText('LINESTRING($lineWkt)', 4326), 0.0003)
+              AND ST_DWithin(ss.geom, ST_GeomFromText('LINESTRING($lineWkt)', 4326), 0.00025)
+        """.trimIndent()
+
+        var newM = 0.0
+        var repM = 0.0
+        val streetNames = mutableListOf<String>()
+        val seenStreets = mutableSetOf<String>()
+        val streetUncoveredM = mutableMapOf<String, Double>()
+        val streetTotalM = mutableMapOf<String, Double>()
+
+        jdbcTemplate.query(sql) { rs ->
+            val name = rs.getString("name") ?: ""
+            val lengthM = rs.getDouble("length_m")
+            val coveredRatio = rs.getDouble("covered_ratio").coerceIn(0.0, 1.0)
+            val uncovered = lengthM * (1.0 - coveredRatio)
+            newM += uncovered
+            repM += (lengthM - uncovered)
+            if (name.isNotBlank()) {
+                if (seenStreets.add(name)) streetNames.add(name)
+                if (uncovered > 0.0) {
+                    streetUncoveredM[name] = (streetUncoveredM[name] ?: 0.0) + uncovered
+                    streetTotalM[name] = (streetTotalM[name] ?: 0.0) + lengthM
+                }
+            }
+        }
+
+        val completedStreets = mutableListOf<String>()
+        val progressedStreets = mutableListOf<String>()
+        for (name in streetNames) {
+            val uncovered = streetUncoveredM[name] ?: 0.0
+            if (uncovered <= 0.0) continue
+            val total = streetTotalM[name] ?: 0.0
+            if (total > 0.0 && uncovered / total >= 0.9) {
+                completedStreets.add(name)
+            } else {
+                progressedStreets.add(name)
+            }
+        }
+
+        val totalKm = totalM / 1000.0
+        val newKm = newM / 1000.0
+        val repKm = repM / 1000.0
+        val ratio = if (totalM > 0) (newM / totalM).coerceIn(0.0, 1.0) else 0.0
+
+        return OptimalRouteDto(
+            totalDistanceKm = (totalKm * 100.0).roundToLong() / 100.0,
+            newCoverageKm = (newKm * 100.0).roundToLong() / 100.0,
+            repetitionKm = (repKm * 100.0).roundToLong() / 100.0,
+            newCoverageRatio = (ratio * 1000.0).roundToLong() / 1000.0,
+            streetNames = streetNames,
+            completedStreets = completedStreets,
+            progressedStreets = progressedStreets,
+            points = points
+        )
+    }
+
+    fun toGpx(route: OptimalRouteDto): String {
+        val sb = StringBuilder()
+        sb.appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
+        sb.appendLine("""<gpx version="1.1" creator="Streets Tracker" xmlns="http://www.topografix.com/GPX/1/1">""")
+        sb.appendLine("""  <trk>""")
+        sb.appendLine("""    <name>Streets Tracker Optimized Route (${route.totalDistanceKm} km)</name>""")
+        sb.appendLine("""    <trkseg>""")
+        for (pt in route.points) {
+            sb.appendLine("""      <trkpt lat="${pt.lat}" lon="${pt.lon}"/>""")
+        }
+        sb.appendLine("""    </trkseg>""")
+        sb.appendLine("""  </trk>""")
+        sb.appendLine("""</gpx>""")
+        return sb.toString()
     }
 
     private fun buildGraph(segments: List<GraphSegment>): Pair<Map<String, GraphNode>, Map<String, List<GraphEdge>>> {
@@ -292,11 +409,11 @@ class RouteOptimizerService(
             if (c > (costMap[u] ?: Double.POSITIVE_INFINITY)) continue
 
             for (edge in adjacency[u].orEmpty()) {
-                // Slightly prefer unwalked edges on return path
-                val weight = if (edge.segmentId in visitedSegmentIds || edge.coveredRatio >= 0.9) {
-                    edge.lengthM * 1.4
-                } else {
-                    edge.lengthM
+                // Strongly prefer unwalked/unvisited edges on return path to avoid backtracking
+                val weight = when {
+                    edge.segmentId in visitedSegmentIds -> edge.lengthM * 4.0
+                    edge.coveredRatio >= 0.9 -> edge.lengthM * 1.8
+                    else -> edge.lengthM
                 }
                 val nc = c + weight
                 if (nc < (costMap[edge.to] ?: Double.POSITIVE_INFINITY)) {

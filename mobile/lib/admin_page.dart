@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'main.dart' show appBuildTime, appVersion;
+
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.apiBaseUrl});
 
@@ -256,6 +258,13 @@ class _AdminPageState extends State<AdminPage> {
                   onPressed: _saveConfig,
                   icon: const Icon(Icons.save),
                   label: const Text('Save Runtime Parameters'),
+                ),
+                const SizedBox(height: 24),
+                Center(
+                  child: Text(
+                    'App Version: $appVersion  •  Build: $appBuildTime',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
               ],
             ),

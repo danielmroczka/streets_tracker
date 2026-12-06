@@ -54,3 +54,9 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Added to `SPEC.md` & `PLAN.md`:**
   - Admin Panel to monitor active background tasks with **Pause**, **Resume**, and **Stop** controls.
   - Runtime-modifiable configuration parameters (recalculation batch size, worker count, spatial tolerances, default list limits) that take effect immediately without restarting the backend.
+
+## 2026-12-06 — Route Optimizer GPX Export & Street Progress Breakdown
+- **Added:**
+  - `GET /api/v1/routes/optimize/gpx` endpoint to export the optimized route as a `.gpx` file.
+  - Per-route street breakdown (`completedStreets` and `progressedStreets`) in `OptimalRouteDto` and `RoutePlannerPage`.
+  - Map-tap start/end selection and compact collapsible UI in `RoutePlannerPage`.

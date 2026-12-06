@@ -1,8 +1,14 @@
 package com.streetstracker.api
 
+import com.streetstracker.gpx.TrackPoint
 import com.streetstracker.routing.OptimalRouteDto
 import com.streetstracker.routing.RouteOptimizerService
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -28,4 +34,32 @@ class RouteController(
             endLat = endLat,
             endLon = endLon
         )
+
+    @GetMapping("/optimize/gpx")
+    fun exportGpx(
+        @RequestParam startLat: Double,
+        @RequestParam startLon: Double,
+        @RequestParam(defaultValue = "5.0") targetKm: Double,
+        @RequestParam(required = false) endLat: Double?,
+        @RequestParam(required = false) endLon: Double?
+    ): ResponseEntity<String> {
+        val route = routeOptimizerService.optimizeRoute(
+            startLat = startLat,
+            startLon = startLon,
+            targetKm = targetKm,
+            endLat = endLat,
+            endLon = endLon
+        )
+        val gpx = routeOptimizerService.toGpx(route)
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"optimized-route.gpx\"")
+            .contentType(MediaType.parseMediaType("application/gpx+xml"))
+            .body(gpx)
+    }
+
+    data class EvaluateRouteRequest(val points: List<TrackPoint>)
+
+    @PostMapping("/evaluate")
+    fun evaluateRoute(@RequestBody request: EvaluateRouteRequest): OptimalRouteDto =
+        routeOptimizerService.evaluateRoute(request.points)
 }

@@ -23,6 +23,16 @@ const String apiBaseUrl = String.fromEnvironment(
   defaultValue: 'http://localhost:8080/api/v1',
 );
 
+const String appVersion = String.fromEnvironment(
+  'APP_VERSION',
+  defaultValue: '0.1.0+1',
+);
+
+const String appBuildTime = String.fromEnvironment(
+  'BUILD_TIME',
+  defaultValue: '2026-12-06 11:49',
+);
+
 void main() {
   runApp(const StreetsTrackerApp());
 }
