@@ -176,6 +176,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   String? _error;
   StreetCoverage? _currentStreet;
   List<StreetCoverage> _nearbyStreets = const [];
+  int _radiusM = 500;
   final Set<int> _selectedStreetIds = {};
   final Map<int, ({List<List<LatLng>> segments, List<List<LatLng>> covered})> _streetGeoms = {};
 
@@ -337,7 +338,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
     try {
       final responses = await Future.wait([
         http.get(Uri.parse('$apiBaseUrl/streets/current?lat=$lat&lon=$lon')),
-        http.get(Uri.parse('$apiBaseUrl/streets/nearby?lat=$lat&lon=$lon&radius=300')),
+        http.get(Uri.parse('$apiBaseUrl/streets/nearby?lat=$lat&lon=$lon&radius=$_radiusM')),
       ]);
 
       StreetCoverage? current;
@@ -455,6 +456,16 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                   onPressed: _loading ? null : _pickOnMap,
                   icon: const Icon(Icons.pin_drop_outlined),
                   label: const Text('Pick on Map'),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<int>(
+                  value: _radiusM,
+                  items: const [200, 500, 1000, 2000]
+                      .map((r) => DropdownMenuItem(value: r, child: Text('${r}m')))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _radiusM = v);
+                  },
                 ),
               ],
             ),
