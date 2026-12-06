@@ -8,6 +8,9 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -74,9 +77,29 @@ class CityAutoDiscoveryService(
             currentCity = null
 
             var importedAny = false
+            val retryQueue = LinkedBlockingQueue<Pair<String, String?>>()
+            val mainDone = AtomicBoolean(false)
+            val retryExecutor = Executors.newFixedThreadPool(2)
+            val retryFutures = (1..2).map {
+                retryExecutor.submit {
+                    while (!mainDone.get() || retryQueue.isNotEmpty()) {
+                        val item = retryQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
+                        val (rCity, rCountry) = item
+                        runCatching {
+                            osmImportService.importCityStreets(rCity, rCountry, fastOnly = false)
+                        }.onSuccess {
+                            importedAny = true
+                            importedCities.incrementAndGet()
+                        }.onFailure { ex ->
+                            log.warn("Retry import failed for '{}': {}", rCity, ex.message)
+                        }
+                    }
+                }
+            }
+
             for ((lat, lon) in points) {
                 processedCandidates.incrementAndGet()
-                val cellKey = "${"%.1f".format(lat)},${"%.1f".format(lon)}"
+                val cellKey = "${"%.2f".format(lat)},${"%.2f".format(lon)}"
                 if (!attemptedCells.add(cellKey)) continue
 
                 runCatching {
@@ -91,13 +114,22 @@ class CityAutoDiscoveryService(
                     if (exists > 0) return@runCatching
 
                     log.info("Auto-discovered new city '{}' ({}) from ({}, {})", cityName, country, lat, lon)
-                    osmImportService.importCityStreets(cityName, country)
-                    importedCities.incrementAndGet()
-                    importedAny = true
+                    val fastRes = runCatching {
+                        osmImportService.importCityStreets(cityName, country, fastOnly = true)
+                    }
+                    if (fastRes.isSuccess) {
+                        importedCities.incrementAndGet()
+                        importedAny = true
+                    } else {
+                        retryQueue.offer(cityName to country)
+                    }
                 }.onFailure { ex ->
                     log.warn("Auto-discovery failed for ({}, {}): {}", lat, lon, ex.message)
                 }
             }
+            mainDone.set(true)
+            retryFutures.forEach { runCatching { it.get() } }
+            retryExecutor.shutdownNow()
             currentCity = null
 
             if (importedAny) {
