@@ -900,6 +900,8 @@ class _CitiesPageState extends State<CitiesPage> {
     if (c.contains('hrvatska') || c.contains('croatia')) return '🇭🇷 ';
     if (c.contains('slovenija') || c.contains('slovenia')) return '🇸🇮 ';
     if (c.contains('magyarország') || c.contains('hungary')) return '🇭🇺 ';
+    if (c.contains('românia') || c.contains('romania')) return '🇷🇴 ';
+    if (c.contains('liechtenstein')) return '🇱🇮 ';
     return '';
   }
 
