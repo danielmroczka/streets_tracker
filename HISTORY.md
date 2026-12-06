@@ -80,3 +80,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **City Map (`CityMapPage`):** Added `ST_ConcaveHull` city boundary polygon, right-side `Streets` (100% completed + in-progress %) / `Activities` (date-sorted, single/all filter) panels, and two-stage progressive track loading.
 - **Coverage Recalculation:** Added `resume=true` support (`lastCompletedSegmentId`) in `StreetCoverageService` and `StreetController`.
 - **GPS Camera Pan:** Added `MapController.move` on GPS location lookup in both `RoutePlannerPage` and `StreetCheckPage`.
+
+## 2026-12-06 — Foot-Only Activity Filter in Coverage Recalculation
+- **Updated `StreetCoverageService` & `SPEC.md`:** Filtered coverage recalculation to only analyze foot-based activities (`walk`, `walking`, `run`, `running`, `hike`, `hiking`, `trail_run`, `trail run`, `trailrun`, `virtualrun`), ignoring cycling activities.

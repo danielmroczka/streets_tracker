@@ -187,6 +187,7 @@ class StreetCoverageService(
                                         FROM activities act
                                         WHERE seg.geom && ST_Expand(act.geom, 0.0004)
                                           AND ST_DWithin(seg.geom, act.geom, ?)
+                                          AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
                                     ) buffered ON buffered.union_geom IS NOT NULL
                                     WHERE seg.id IN ($placeholders)
                                     ON CONFLICT (segment_id) DO UPDATE SET
