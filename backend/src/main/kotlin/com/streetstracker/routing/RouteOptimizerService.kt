@@ -528,7 +528,11 @@ class RouteOptimizerService(
                 bestConnectedKey = key
             }
         }
-        return bestConnectedKey ?: bestAnyKey
+        return if (bestConnectedKey != null && bestConnectedDist <= bestAnyDist + 50.0) {
+            bestConnectedKey
+        } else {
+            bestAnyKey
+        }
     }
 
     private fun nodeKey(lat: Double, lon: Double): String {
