@@ -176,6 +176,40 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   String? _error;
   StreetCoverage? _currentStreet;
   List<StreetCoverage> _nearbyStreets = const [];
+  final Set<int> _selectedStreetIds = {};
+  final Map<int, ({List<List<LatLng>> segments, List<List<LatLng>> covered})> _streetGeoms = {};
+
+  Future<void> _toggleStreetSelection(int streetId) async {
+    setState(() {
+      if (_selectedStreetIds.contains(streetId)) {
+        _selectedStreetIds.remove(streetId);
+      } else {
+        _selectedStreetIds.add(streetId);
+      }
+    });
+
+    if (_selectedStreetIds.contains(streetId) && !_streetGeoms.containsKey(streetId)) {
+      try {
+        final res = await http.get(Uri.parse('$apiBaseUrl/streets/$streetId/geometry'));
+        if (res.statusCode == 200 && mounted) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          List<List<LatLng>> parseList(String key) =>
+              (data[key] as List<dynamic>? ?? [])
+                  .map((seg) => (seg as List<dynamic>)
+                      .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                      .toList())
+                  .where((seg) => seg.length >= 2)
+                  .toList();
+          setState(() {
+            _streetGeoms[streetId] = (
+              segments: parseList('segments'),
+              covered: parseList('coveredSegments'),
+            );
+          });
+        }
+      } catch (_) {}
+    }
+  }
   List<List<LatLng>> _streetSegments = const [];
   List<List<LatLng>> _coveredSegments = const [];
 
@@ -494,25 +528,104 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
               ),
               const SizedBox(height: 12),
             ],
-            Text(
-              'Nearby Streets (${_nearbyStreets.length})',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 8),
             Expanded(
-              child: ListView.builder(
-                itemCount: _nearbyStreets.length,
-                itemBuilder: (context, index) {
-                  final s = _nearbyStreets[index];
-                  return ListTile(
-                    title: Text(s.streetName),
-                    subtitle: Text(
-                      '${s.coveredPercent}% covered • '
-                      '${s.remainingLengthM.round()}m left',
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FlutterMap(
+                      options: MapOptions(
+                        initialCenter: LatLng(_selectedLat ?? 52.2297, _selectedLon ?? 21.0122),
+                        initialZoom: 15,
+                        onTap: (_, point) {
+                          setState(() {
+                            _selectedLat = point.latitude;
+                            _selectedLon = point.longitude;
+                            _latController.text = point.latitude.toStringAsFixed(5);
+                            _lonController.text = point.longitude.toStringAsFixed(5);
+                          });
+                          _lookup(_selectedLat!, _selectedLon!);
+                        },
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'com.streetstracker.mobile',
+                        ),
+                        PolylineLayer(
+                          polylines: [
+                            for (final id in _selectedStreetIds)
+                              if (_streetGeoms[id] != null) ...[
+                                for (final seg in _streetGeoms[id]!.segments)
+                                  Polyline(points: seg, strokeWidth: 5.0, color: Colors.redAccent),
+                                for (final cov in _streetGeoms[id]!.covered)
+                                  Polyline(points: cov, strokeWidth: 5.5, color: Colors.green),
+                              ],
+                          ],
+                        ),
+                        if (_selectedLat != null && _selectedLon != null)
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: LatLng(_selectedLat!, _selectedLon!),
+                                width: 32,
+                                height: 32,
+                                child: const Icon(Icons.my_location, color: Colors.blueAccent, size: 28),
+                              ),
+                            ],
+                          ),
+                      ],
                     ),
-                    trailing: Text('${s.distanceToUserM?.round() ?? 0}m'),
-                  );
-                },
+                  ),
+                  SizedBox(
+                    width: 320,
+                    child: Card(
+                      margin: const EdgeInsets.only(left: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Nearby Streets (${_nearbyStreets.length})',
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                if (_selectedStreetIds.isNotEmpty)
+                                  TextButton(
+                                    onPressed: () => setState(() => _selectedStreetIds.clear()),
+                                    child: const Text('Clear'),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          Expanded(
+                            child: ListView.builder(
+                              itemCount: _nearbyStreets.length,
+                              itemBuilder: (context, index) {
+                                final s = _nearbyStreets[index];
+                                final isSelected = _selectedStreetIds.contains(s.streetId);
+                                return CheckboxListTile(
+                                  dense: true,
+                                  value: isSelected,
+                                  onChanged: (_) => _toggleStreetSelection(s.streetId),
+                                  title: Text(s.streetName, style: const TextStyle(fontSize: 13)),
+                                  subtitle: Text(
+                                    '${s.coveredPercent}% covered • ${s.remainingLengthM.round()}m left',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  secondary: Text('${s.distanceToUserM?.round() ?? 0}m'),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
