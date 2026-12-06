@@ -521,9 +521,16 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           double.parse(_startLatController.text),
                           double.parse(_startLonController.text),
                         ),
-                        width: 34,
-                        height: 34,
-                        child: const Icon(Icons.play_arrow, color: Colors.green, size: 30),
+                        width: 36,
+                        height: 36,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.green,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(Icons.play_arrow, color: Colors.white, size: 22),
+                        ),
                       ),
                     if (_routePoints.isNotEmpty)
                       Marker(
