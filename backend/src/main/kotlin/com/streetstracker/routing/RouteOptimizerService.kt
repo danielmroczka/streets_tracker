@@ -166,7 +166,11 @@ class RouteOptimizerService(
                 val alreadyInRoute = edge.segmentId in visitedSegmentIds
                 val isImmediateUTurn = edge.segmentId == lastSegmentId
                 val newReward = if (alreadyInRoute) 0.0 else edge.uncoveredLengthM
-                val repetitionPenalty = if (alreadyInRoute) edge.lengthM * 4.0 else edge.lengthM * edge.coveredRatio * 1.5
+                val repetitionPenalty = when {
+                    alreadyInRoute -> edge.lengthM * 10.0
+                    edge.coveredRatio >= 0.9 -> edge.lengthM * 10.0
+                    else -> edge.lengthM * edge.coveredRatio * 2.0
+                }
                 val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * 5.0 else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
                 val deadEndPenalty = if (isDeadEnd) edge.lengthM * 3.0 else 0.0
