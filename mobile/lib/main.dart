@@ -176,6 +176,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   String? _error;
   StreetCoverage? _currentStreet;
   List<StreetCoverage> _nearbyStreets = const [];
+  final _streetMapController = MapController();
   int _radiusM = 500;
   final Set<int> _selectedStreetIds = {};
   final Map<int, ({List<List<LatLng>> segments, List<List<LatLng>> covered})> _streetGeoms = {};
@@ -313,6 +314,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
       final pos = await Geolocator.getCurrentPosition();
       _latController.text = pos.latitude.toStringAsFixed(6);
       _lonController.text = pos.longitude.toStringAsFixed(6);
+      _streetMapController.move(LatLng(pos.latitude, pos.longitude), 15);
       await _checkStreets();
     } catch (e) {
       setState(() {
@@ -504,6 +506,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                 children: [
                   Expanded(
                     child: FlutterMap(
+                      mapController: _streetMapController,
                       options: MapOptions(
                         initialCenter: LatLng(
                           double.tryParse(_latController.text) ?? 52.2297,
