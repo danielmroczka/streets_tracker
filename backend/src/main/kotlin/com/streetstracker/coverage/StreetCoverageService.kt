@@ -120,10 +120,10 @@ class StreetCoverageService(
                                     JOIN LATERAL (
                                         SELECT ST_Union(
                                             ST_Buffer(
-                                                ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004))::geography,
-                                                25.0,
-                                                4
-                                            )::geometry
+                                                ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                                0.00028,
+                                                2
+                                            )
                                         ) AS union_geom
                                         FROM activities act
                                         WHERE seg.geom && ST_Expand(act.geom, 0.0004)

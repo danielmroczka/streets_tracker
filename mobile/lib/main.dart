@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -51,6 +52,25 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
+  static const _tabSlugs = [
+    'activities',
+    'streets',
+    'cities',
+    'routes',
+    if (kIsWeb) 'strava',
+    if (kIsWeb) 'upload',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final fragment = Uri.base.fragment.replaceFirst(RegExp(r'^/'), '');
+    final idx = _tabSlugs.indexOf(fragment);
+    if (idx != -1) {
+      _selectedIndex = idx;
+    }
+  }
+
   static const _pages = [
     ActivitiesPage(),
     StreetCheckPage(),
@@ -66,7 +86,12 @@ class _HomeShellState extends State<HomeShell> {
       body: _pages[_selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+        onDestinationSelected: (index) {
+          setState(() => _selectedIndex = index);
+          SystemNavigator.routeInformationUpdated(
+            uri: Uri(path: '/', fragment: _tabSlugs[index]),
+          );
+        },
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.directions_walk),
