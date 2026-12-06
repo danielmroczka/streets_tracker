@@ -35,7 +35,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   double? _newCoverageRatio;
   List<String> _completedStreets = [];
   List<String> _progressedStreets = [];
+  List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
+  List<({List<LatLng> points, bool isRepetition})> _routeSegments = [];
 
   @override
   void dispose() {
@@ -104,6 +106,18 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             .toList();
         _progressedStreets = (data['progressedStreets'] as List<dynamic>? ?? [])
             .map((e) => e.toString())
+            .toList();
+        _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
+            .map((e) => '${e['name']} (${e['beforePct']}% → ${e['afterPct']}%)')
+            .toList();
+        _routeSegments = (data['segments'] as List<dynamic>? ?? [])
+            .map((seg) => (
+                  points: (seg['points'] as List<dynamic>? ?? [])
+                      .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                      .toList(),
+                  isRepetition: seg['isRepetition'] == true,
+                ))
+            .where((seg) => seg.points.length >= 2)
             .toList();
         _routePoints = points;
       });
@@ -350,7 +364,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.streetstracker.mobile',
                 ),
-                if (_routePoints.isNotEmpty)
+                if (_routeSegments.isNotEmpty)
+                  PolylineLayer(
+                    polylines: _routeSegments
+                        .map((seg) => Polyline(
+                              points: seg.points,
+                              strokeWidth: 4.5,
+                              color: seg.isRepetition ? Colors.redAccent : Colors.green,
+                            ))
+                        .toList(),
+                  )
+                else if (_routePoints.isNotEmpty)
                   PolylineLayer(
                     polylines: [
                       Polyline(
@@ -456,7 +480,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         ),
                         Text(
                           'Progressed streets: ${_progressedStreets.length} (+${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new)'
-                          '${_progressedStreets.isNotEmpty ? ' (${_progressedStreets.take(4).join(', ')}${_progressedStreets.length > 4 ? '...' : ''})' : ''}',
+                          '${_progressedStreetDetails.isNotEmpty ? ' — ${_progressedStreetDetails.take(4).join(', ')}${_progressedStreetDetails.length > 4 ? '...' : ''}' : ''}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],

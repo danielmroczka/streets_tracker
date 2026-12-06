@@ -14,6 +14,17 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+data class StreetProgressDto(
+    val name: String,
+    val beforePct: Int,
+    val afterPct: Int
+)
+
+data class RouteSegmentDto(
+    val points: List<TrackPoint>,
+    val isRepetition: Boolean
+)
+
 data class OptimalRouteDto(
     val totalDistanceKm: Double,
     val newCoverageKm: Double,
@@ -22,6 +33,8 @@ data class OptimalRouteDto(
     val streetNames: List<String>,
     val completedStreets: List<String> = emptyList(),
     val progressedStreets: List<String> = emptyList(),
+    val progressedStreetDetails: List<StreetProgressDto> = emptyList(),
+    val segments: List<RouteSegmentDto> = emptyList(),
     val points: List<TrackPoint>
 )
 
@@ -202,18 +215,30 @@ class RouteOptimizerService(
         val streetNames = mutableListOf<String>()
         val seenStreets = mutableSetOf<String>()
         val streetUncoveredM = mutableMapOf<String, Double>()
+        val streetCoveredM = mutableMapOf<String, Double>()
         val streetTotalM = mutableMapOf<String, Double>()
+        val routeSegments = mutableListOf<RouteSegmentDto>()
         val points = mutableListOf<TrackPoint>()
 
         for (edge in edges) {
             totalM += edge.lengthM
-            if (seenSegments.add(edge.segmentId)) {
+            val isFirstVisit = seenSegments.add(edge.segmentId)
+            val isRepetition = !isFirstVisit || edge.coveredRatio >= 0.9
+            if (edge.points.size >= 2) {
+                routeSegments.add(RouteSegmentDto(edge.points, isRepetition))
+            }
+
+            if (isFirstVisit) {
                 val uncovered = edge.uncoveredLengthM
+                val covered = edge.lengthM - uncovered
                 newM += uncovered
-                repM += (edge.lengthM - uncovered)
-                if (edge.streetName.isNotBlank() && uncovered > 0.0) {
-                    streetUncoveredM[edge.streetName] = (streetUncoveredM[edge.streetName] ?: 0.0) + uncovered
+                repM += covered
+                if (edge.streetName.isNotBlank()) {
+                    streetCoveredM[edge.streetName] = (streetCoveredM[edge.streetName] ?: 0.0) + covered
                     streetTotalM[edge.streetName] = (streetTotalM[edge.streetName] ?: 0.0) + edge.lengthM
+                    if (uncovered > 0.0) {
+                        streetUncoveredM[edge.streetName] = (streetUncoveredM[edge.streetName] ?: 0.0) + uncovered
+                    }
                 }
             } else {
                 repM += edge.lengthM
@@ -232,14 +257,19 @@ class RouteOptimizerService(
 
         val completedStreets = mutableListOf<String>()
         val progressedStreets = mutableListOf<String>()
+        val progressedStreetDetails = mutableListOf<StreetProgressDto>()
         for (name in streetNames) {
             val uncovered = streetUncoveredM[name] ?: 0.0
             if (uncovered <= 0.0) continue
             val total = streetTotalM[name] ?: 0.0
+            val covered = streetCoveredM[name] ?: 0.0
             if (total > 0.0 && uncovered / total >= 0.9) {
                 completedStreets.add(name)
             } else {
                 progressedStreets.add(name)
+                val beforePct = if (total > 0.0) ((covered / total) * 100.0).roundToLong().toInt().coerceIn(0, 99) else 0
+                val afterPct = if (total > 0.0) (((covered + uncovered) / total) * 100.0).roundToLong().toInt().coerceIn(beforePct, 100) else 100
+                progressedStreetDetails.add(StreetProgressDto(name, beforePct, afterPct))
             }
         }
 
@@ -256,6 +286,8 @@ class RouteOptimizerService(
             streetNames = streetNames,
             completedStreets = completedStreets,
             progressedStreets = progressedStreets,
+            progressedStreetDetails = progressedStreetDetails,
+            segments = routeSegments,
             points = points
         )
     }
