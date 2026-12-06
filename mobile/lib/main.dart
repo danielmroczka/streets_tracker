@@ -185,6 +185,8 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   List<StreetCoverage> _nearbyStreets = const [];
   final _streetMapController = MapController();
   int _radiusM = 500;
+  bool _liveHunt = false;
+  Timer? _liveHuntTimer;
   final Set<int> _selectedStreetIds = {};
   final Map<int, ({List<List<LatLng>> segments, List<List<LatLng>> covered})> _streetGeoms = {};
 
@@ -224,6 +226,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
 
   @override
   void dispose() {
+    _liveHuntTimer?.cancel();
     _addressController.dispose();
     _latController.dispose();
     _lonController.dispose();
@@ -459,6 +462,22 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                   onPressed: _loading ? null : _useLiveGps,
                   icon: const Icon(Icons.my_location),
                   label: const Text('Use GPS'),
+                ),
+                const SizedBox(width: 6),
+                FilterChip(
+                  label: const Text('Live Hunt'),
+                  selected: _liveHunt,
+                  onSelected: (enabled) {
+                    _liveHuntTimer?.cancel();
+                    setState(() => _liveHunt = enabled);
+                    if (enabled) {
+                      _useLiveGps();
+                      _liveHuntTimer = Timer.periodic(
+                        const Duration(seconds: 10),
+                        (_) => _useLiveGps(),
+                      );
+                    }
+                  },
                 ),
                 const SizedBox(width: 12),
                 OutlinedButton.icon(
