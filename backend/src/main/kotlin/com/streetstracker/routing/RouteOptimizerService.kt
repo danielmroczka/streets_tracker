@@ -5,6 +5,7 @@ import com.streetstracker.gpx.TrackPoint
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import java.util.PriorityQueue
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -344,7 +345,20 @@ class RouteOptimizerService(
         return r * 2 * atan2(sqrt(a), sqrt(1 - a))
     }
 
+    private data class CachedSegments(
+        val segments: List<GraphSegment>,
+        val expiresAtMs: Long
+    )
+
+    private val segmentCache = ConcurrentHashMap<String, CachedSegments>()
+
     private fun loadSegmentsNear(lat: Double, lon: Double, radiusMeters: Double): List<GraphSegment> {
+        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()}"
+        val now = System.currentTimeMillis()
+        segmentCache[cacheKey]?.let { cached ->
+            if (cached.expiresAtMs > now) return cached.segments
+        }
+
         val sql = """
             SELECT
                 ss.id,
@@ -363,7 +377,7 @@ class RouteOptimizerService(
             LIMIT 4000
         """.trimIndent()
 
-        return jdbcTemplate.query(sql, { rs, _ ->
+        val segments = jdbcTemplate.query(sql, { rs, _ ->
             val id = rs.getLong("id")
             val name = rs.getString("name") ?: ""
             val lengthM = rs.getDouble("length_m")
@@ -372,6 +386,9 @@ class RouteOptimizerService(
             val points = parseLineStringGeoJson(geoJson)
             GraphSegment(id, name, lengthM, coveredRatio, points)
         }, lon, lat, radiusMeters)
+
+        segmentCache[cacheKey] = CachedSegments(segments, now + 60_000L)
+        return segments
     }
 
     private fun parseLineStringGeoJson(geoJson: String?): List<TrackPoint> {

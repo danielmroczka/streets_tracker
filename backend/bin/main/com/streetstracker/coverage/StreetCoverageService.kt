@@ -305,7 +305,7 @@ class StreetCoverageService(
             jdbcTemplate.query(
                 """
                 SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
-                FROM (SELECT ST_DumpPoints(geom) AS dp FROM activities WHERE id = ?) pts
+                FROM (SELECT ST_DumpPoints(ST_SimplifyPreserveTopology(geom, 0.0001)) AS dp FROM activities WHERE id = ?) pts
                 """.trimIndent(),
                 { rs, _ -> TrackPoint(rs.getDouble("lat"), rs.getDouble("lon")) },
                 actId
