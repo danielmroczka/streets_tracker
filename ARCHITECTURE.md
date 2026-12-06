@@ -42,9 +42,9 @@
   - Phase 2+: Optional local **Valhalla** or **GraphHopper** instance for HMM-based map matching and turn-by-turn routing.
 - **Optimal Route Planning (Chinese Postman / Orienteering Variant):**
   - Model street network as a weighted graph where:
-    - Unwalked edges have high reward / low traversal cost.
-    - Already-walked edges have a repetition penalty.
-  - Solve for a bounded-length path/loop matching target km and start/end points.
+    - Unwalked edges have high reward / low traversal cost, with bonuses for continuing/completing partially walked streets.
+    - Already-walked edges have a strong repetition penalty (10x on return leg).
+  - Solve for a bounded-length path/loop matching target km, start/end points, and variant seed, with custom waypoint re-evaluation and GPX export.
 
 ### 2.4 Mobile: Dart + Flutter
 - **State Management:** Riverpod (compile-safe, testable, idiomatic Dart).

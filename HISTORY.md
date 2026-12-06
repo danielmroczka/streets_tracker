@@ -70,3 +70,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Performance & Build:**
   - Added Gradle 9.9.2 wrapper (`gradlew`, `gradlew.bat`) and `backend/gradle.properties` (build cache, configuration cache, parallel builds).
   - Optimized `getCityActivityTracks` using `cities.boundary` spatial intersection and planar `ST_Buffer` in coverage recalculation.
+
+## 2026-12-06 — Street Check Redesign, Cities Pagination/Sorting & Admin Task Details
+- **Street Check (`mobile/`):** Enlarged map, moved Nearby Streets to right-side toggle list with green/red geometry rendering, and added configurable search radius (default `500m`).
+- **Cities & Activities:** Added sorting (name, coverage %) and `25/50/100` pagination in `CitiesPage`, `ST_Extent` fallback in `getCityActivityTracks`, unlimited `CityAutoDiscoveryService` grid (`0.01°`), and right-side details panel in `ActivityMapPage`.
+- **Admin:** Added `batchImport` status and live `currentCity` + `currentSegmentId` tracking during coverage recalculation.

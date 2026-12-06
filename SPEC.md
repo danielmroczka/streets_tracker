@@ -46,7 +46,7 @@ Track which streets a user has walked across multiple cities, visualize exact se
   - **Optimization goals:** Maximize *new* street coverage, minimize total time/distance, and minimize repetition of already-walked streets.
   - **Route Output & Export:** Display a right-side street report (completed streets and progressed streets with `+%` gain), color-code new vs. repeated segments with direction arrows, support route variants/history and manual waypoint editing, and export the route as a `<city>-<timestamp>.gpx` file.
 - **Admin Panel & Runtime Configuration:**
-  - View currently running background tasks (e.g., coverage recalculation, city auto-discovery) with live progress.
+  - View currently running background tasks (coverage recalculation with current city and segment ID, city auto-discovery, batch import) with live progress.
   - Control running tasks: **Pause**, **Resume**, and **Stop**.
   - View and modify runtime parameters (batch size, worker count, spatial buffer/distance tolerances, default pagination limits) without restarting the backend server.
 
