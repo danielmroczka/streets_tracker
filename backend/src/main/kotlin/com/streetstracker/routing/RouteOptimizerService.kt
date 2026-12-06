@@ -135,7 +135,7 @@ class RouteOptimizerService(
         }
 
         val targetM = targetKm * 1000.0
-        val maxBudgetM = targetM * 1.15
+        val maxBudgetM = targetM
 
         val traversedEdges = mutableListOf<GraphEdge>()
         val visitedSegmentIds = mutableSetOf<Long>()
@@ -166,12 +166,12 @@ class RouteOptimizerService(
                 val alreadyInRoute = edge.segmentId in visitedSegmentIds
                 val isImmediateUTurn = edge.segmentId == lastSegmentId
                 val newReward = if (alreadyInRoute) 0.0 else edge.uncoveredLengthM
-                val repetitionPenalty = if (alreadyInRoute) edge.lengthM * 2.5 else edge.lengthM * edge.coveredRatio * 0.8
+                val repetitionPenalty = if (alreadyInRoute) edge.lengthM * 4.0 else edge.lengthM * edge.coveredRatio * 1.5
                 val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * 5.0 else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
                 val deadEndPenalty = if (isDeadEnd) edge.lengthM * 3.0 else 0.0
-                val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) 300.0 else 0.0
-                val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.2..0.95) 150.0 else 0.0
+                val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) 350.0 else 0.0
+                val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.5..0.98) 500.0 else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) 200.0 else 0.0
                 val jitter = if (rng != null) rng.nextDouble() * 120.0 else 0.0
 
                 val score = newReward * 3.0 + sameStreetBonus + nearCompletionBonus - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1) + jitter
