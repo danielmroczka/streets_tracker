@@ -123,7 +123,10 @@
       },
       {
         "name": "list",
-        "parameterTypes": [ ]
+        "parameterTypes": [
+          "int",
+          "int"
+        ]
       },
       {
         "name": "streets",
@@ -1496,6 +1499,10 @@
     ]
   },
   {
+    "name": "com.streetstracker.routing.GraphSegment",
+    "allDeclaredFields": true
+  },
+  {
     "name": "com.streetstracker.routing.OptimalRouteDto",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
@@ -1578,6 +1585,7 @@
   },
   {
     "name": "com.streetstracker.routing.RouteOptimizerService",
+    "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
     "queriedMethods": [
@@ -1589,6 +1597,10 @@
         ]
       }
     ]
+  },
+  {
+    "name": "com.streetstracker.routing.RouteOptimizerService$CachedSegments",
+    "allDeclaredFields": true
   },
   {
     "name": "com.streetstracker.strava.StravaSyncService",

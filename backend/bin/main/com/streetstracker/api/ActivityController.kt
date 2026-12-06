@@ -28,7 +28,10 @@ class ActivityController(
 ) {
 
     @GetMapping
-    fun list(): List<ActivityDto> = activityService.listActivities()
+    fun list(
+        @RequestParam(defaultValue = "200") limit: Int,
+        @RequestParam(defaultValue = "0") offset: Int
+    ): List<ActivityDto> = activityService.listActivities(limit, offset)
 
     @GetMapping("/{id}/track")
     fun track(@PathVariable id: Long): List<TrackPoint> =

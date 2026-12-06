@@ -26,14 +26,17 @@ class ActivityService(
     private val tcxParser: TcxParser
 ) {
 
-    fun listActivities(): List<ActivityDto> {
+    fun listActivities(limit: Int = 200, offset: Int = 0): List<ActivityDto> {
+        val safeLimit = limit.coerceIn(1, 1000)
+        val safeOffset = offset.coerceAtLeast(0)
         val sql = """
             SELECT id, name, activity_type, started_at, distance_m, imported_at
             FROM activities
             ORDER BY started_at DESC NULLS LAST, id DESC
+            LIMIT ? OFFSET ?
         """.trimIndent()
 
-        return jdbcTemplate.query(sql) { rs, _ ->
+        return jdbcTemplate.query(sql, { rs, _ ->
             ActivityDto(
                 id = rs.getLong("id"),
                 name = rs.getString("name"),
@@ -42,7 +45,7 @@ class ActivityService(
                 distanceM = rs.getObject("distance_m")?.let { (it as Number).toDouble() },
                 importedAt = rs.getTimestamp("imported_at").toInstant()
             )
-        }
+        }, safeLimit, safeOffset)
     }
 
     fun uploadFiles(files: List<MultipartFile>): ImportSummary {

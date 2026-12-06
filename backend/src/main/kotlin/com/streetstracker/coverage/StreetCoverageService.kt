@@ -285,10 +285,10 @@ class StreetCoverageService(
     }
 
     fun getCityActivityTracks(cityId: Long): List<List<TrackPoint>> {
-        val activityIds = jdbcTemplate.queryForList(
-            """
-            SELECT DISTINCT act.id
+        val sql = """
+            SELECT act.id AS activity_id, ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
             FROM activities act
+            CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(act.geom, 0.0001)) AS dp
             WHERE EXISTS (
                 SELECT 1
                 FROM street_segments seg
@@ -296,21 +296,17 @@ class StreetCoverageService(
                 WHERE s.city_id = ?
                   AND ST_DWithin(seg.geom::geography, act.geom::geography, 50.0)
             )
-            """.trimIndent(),
-            Long::class.java,
-            cityId
-        )
+            ORDER BY act.id, (dp).path
+        """.trimIndent()
 
-        return activityIds.map { actId ->
-            jdbcTemplate.query(
-                """
-                SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
-                FROM (SELECT ST_DumpPoints(ST_SimplifyPreserveTopology(geom, 0.0001)) AS dp FROM activities WHERE id = ?) pts
-                """.trimIndent(),
-                { rs, _ -> TrackPoint(rs.getDouble("lat"), rs.getDouble("lon")) },
-                actId
-            )
-        }.filter { it.isNotEmpty() }
+        val grouped = LinkedHashMap<Long, MutableList<TrackPoint>>()
+        jdbcTemplate.query(sql, { rs ->
+            val actId = rs.getLong("activity_id")
+            val point = TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
+            grouped.computeIfAbsent(actId) { mutableListOf() }.add(point)
+        }, cityId)
+
+        return grouped.values.toList()
     }
 
     fun geocodeAddress(query: String): GeocodeResultDto? {
