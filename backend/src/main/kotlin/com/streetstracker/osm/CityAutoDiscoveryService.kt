@@ -62,7 +62,8 @@ class CityAutoDiscoveryService(
                 FROM activities act
                 WHERE NOT EXISTS (
                     SELECT 1 FROM street_segments seg
-                    WHERE ST_DWithin(seg.geom::geography, ST_StartPoint(act.geom)::geography, 5000.0)
+                    WHERE seg.geom && ST_Expand(ST_StartPoint(act.geom), 0.05)
+                  AND ST_DWithin(seg.geom, ST_StartPoint(act.geom), 0.05)
                 )
                 LIMIT 25
                 """.trimIndent()

@@ -53,7 +53,7 @@ class _CityMapPageState extends State<CityMapPage> {
 
         // Stage 2: refine city tracks in the background
         http
-            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0001'))
+            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0002'))
             .then((fineRes) {
           if (!mounted || fineRes.statusCode != 200) return;
           final rawFine = jsonDecode(fineRes.body) as List<dynamic>;

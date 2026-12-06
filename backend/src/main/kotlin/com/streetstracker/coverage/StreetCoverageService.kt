@@ -339,7 +339,8 @@ class StreetCoverageService(
                 FROM street_segments seg
                 JOIN streets s ON s.id = seg.street_id
                 WHERE s.city_id = ?
-                  AND ST_DWithin(seg.geom::geography, act.geom::geography, 50.0)
+                  AND act.geom && ST_Expand(seg.geom, 0.0005)
+                  AND ST_DWithin(seg.geom, act.geom, 0.0005)
             )
             ORDER BY act.id, (dp).path
         """.trimIndent()
