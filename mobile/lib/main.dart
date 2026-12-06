@@ -1179,26 +1179,6 @@ class _CitiesPageState extends State<CitiesPage> {
                     }),
                   ),
                   const SizedBox(width: 8),
-                  DropdownButton<String?>(
-                    value: _availableCountries.contains(_selectedCountry) ? _selectedCountry : null,
-                    hint: const Text('All countries'),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('All countries'),
-                      ),
-                      for (final country in _availableCountries)
-                        DropdownMenuItem<String?>(
-                          value: country,
-                          child: Text('${_countryFlag(country)}$country'),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() {
-                      _selectedCountry = v;
-                      _currentPage = 0;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
                   ChoiceChip(
                     label: Text('Coverage % ${_sortBy == 'pct' ? (_sortAsc ? '↑' : '↓') : ''}'),
                     selected: _sortBy == 'pct',
