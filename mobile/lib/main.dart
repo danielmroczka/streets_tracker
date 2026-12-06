@@ -534,16 +534,16 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                   Expanded(
                     child: FlutterMap(
                       options: MapOptions(
-                        initialCenter: LatLng(_selectedLat ?? 52.2297, _selectedLon ?? 21.0122),
+                        initialCenter: LatLng(
+                          double.tryParse(_latController.text) ?? 52.2297,
+                          double.tryParse(_lonController.text) ?? 21.0122,
+                        ),
                         initialZoom: 15,
                         onTap: (_, point) {
                           setState(() {
-                            _selectedLat = point.latitude;
-                            _selectedLon = point.longitude;
                             _latController.text = point.latitude.toStringAsFixed(5);
                             _lonController.text = point.longitude.toStringAsFixed(5);
                           });
-                          _lookup(_selectedLat!, _selectedLon!);
                         },
                       ),
                       children: [
@@ -562,11 +562,15 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                               ],
                           ],
                         ),
-                        if (_selectedLat != null && _selectedLon != null)
+                        if (double.tryParse(_latController.text) != null &&
+                            double.tryParse(_lonController.text) != null)
                           MarkerLayer(
                             markers: [
                               Marker(
-                                point: LatLng(_selectedLat!, _selectedLon!),
+                                point: LatLng(
+                                  double.parse(_latController.text),
+                                  double.parse(_lonController.text),
+                                ),
                                 width: 32,
                                 height: 32,
                                 child: const Icon(Icons.my_location, color: Colors.blueAccent, size: 28),
@@ -1205,8 +1209,9 @@ class _CitiesPageState extends State<CitiesPage> {
                         ),
                       );
                     },
-                          ),
-                          if (totalPages > 1)
+                  ),
+                ),
+                if (totalPages > 1)
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                               child: Row(
