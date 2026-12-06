@@ -23,6 +23,9 @@ class _CityMapPageState extends State<CityMapPage> {
   bool _loading = true;
   String? _error;
   List<List<LatLng>> _tracks = const [];
+  List<LatLng> _boundary = const [];
+  List<String> _completedStreets = const [];
+  List<({String name, int pct})> _inProgressStreets = const [];
 
   @override
   void initState() {
@@ -51,9 +54,9 @@ class _CityMapPageState extends State<CityMapPage> {
           _loading = false;
         });
 
-        // Stage 2: refine city tracks in the background
+        // Stage 2: refine city tracks and load boundary + street breakdown in the background
         http
-            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0002'))
+            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.00008'))
             .then((fineRes) {
           if (!mounted || fineRes.statusCode != 200) return;
           final rawFine = jsonDecode(fineRes.body) as List<dynamic>;
@@ -69,6 +72,30 @@ class _CityMapPageState extends State<CityMapPage> {
           if (fineTracks.isNotEmpty) {
             setState(() => _tracks = fineTracks);
           }
+        }).catchError((_) {});
+
+        http
+            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/details'))
+            .then((detailsRes) {
+          if (!mounted || detailsRes.statusCode != 200) return;
+          final data = jsonDecode(detailsRes.body) as Map<String, dynamic>;
+          final boundary = (data['boundary'] as List<dynamic>? ?? [])
+              .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+              .toList();
+          final completed = (data['completedStreets'] as List<dynamic>? ?? [])
+              .map((e) => e.toString())
+              .toList();
+          final inProgress = (data['inProgressStreets'] as List<dynamic>? ?? [])
+              .map((e) => (
+                    name: e['name'].toString(),
+                    pct: (e['coveredPercent'] as num?)?.toInt() ?? 0,
+                  ))
+              .toList();
+          setState(() {
+            _boundary = boundary;
+            _completedStreets = completed;
+            _inProgressStreets = inProgress;
+          });
         }).catchError((_) {});
       } else {
         setState(() {
@@ -96,25 +123,84 @@ class _CityMapPageState extends State<CityMapPage> {
               ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
               : _tracks.isEmpty
                   ? const Center(child: Text('No activities found in this city.'))
-                  : FlutterMap(
-                      options: MapOptions(
-                        initialCenter: _tracks.first.first,
-                        initialZoom: 12,
-                      ),
+                  : Row(
                       children: [
-                        TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.streetstracker.app',
+                        Expanded(
+                          child: FlutterMap(
+                            options: MapOptions(
+                              initialCenter: _tracks.first.first,
+                              initialZoom: 12,
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                userAgentPackageName: 'com.streetstracker.app',
+                              ),
+                              if (_boundary.length >= 3)
+                                PolygonLayer(
+                                  polygons: [
+                                    Polygon(
+                                      points: _boundary,
+                                      color: Colors.blueAccent.withValues(alpha: 0.08),
+                                      borderColor: Colors.blueAccent,
+                                      borderStrokeWidth: 2.5,
+                                    ),
+                                  ],
+                                ),
+                              PolylineLayer(
+                                polylines: _tracks
+                                    .map((pts) => Polyline(
+                                          points: pts,
+                                          strokeWidth: 3.5,
+                                          color: Colors.teal,
+                                        ))
+                                    .toList(),
+                              ),
+                            ],
+                          ),
                         ),
-                        PolylineLayer(
-                          polylines: _tracks
-                              .map((pts) => Polyline(
-                                    points: pts,
-                                    strokeWidth: 3.5,
-                                    color: Colors.teal,
-                                  ))
-                              .toList(),
-                        ),
+                        if (_completedStreets.isNotEmpty || _inProgressStreets.isNotEmpty)
+                          SizedBox(
+                            width: 280,
+                            child: Card(
+                              margin: const EdgeInsets.all(8),
+                              child: ListView(
+                                padding: const EdgeInsets.all(12),
+                                children: [
+                                  Text(
+                                    'Completed (100%): ${_completedStreets.length}',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  for (final name in _completedStreets)
+                                    Text('- $name', style: const TextStyle(fontSize: 12)),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'In progress: ${_inProgressStreets.length}',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  for (final s in _inProgressStreets)
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text('- ${s.name}', style: const TextStyle(fontSize: 12)),
+                                        ),
+                                        Text(
+                                          '${s.pct}%',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.blueAccent,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
                     ),
     );
