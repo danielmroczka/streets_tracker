@@ -146,8 +146,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
               .map((e) => e.toString())
               .toList();
-          _progressedStreets = (data['progressedStreets'] as List<dynamic>? ?? [])
-              .map((e) => e.toString())
+          _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
+              .map((e) => '${e['name']} (${e['beforePct']}% → ${e['afterPct']}%)')
               .toList();
         });
       }
