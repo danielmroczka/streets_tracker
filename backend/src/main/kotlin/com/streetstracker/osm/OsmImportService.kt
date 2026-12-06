@@ -30,6 +30,9 @@ class OsmImportService(
     private val overpassEndpoints = listOf(
         "https://overpass.kumi.systems/api",
         "https://overpass-api.de/api",
+        "https://lz4.overpass-api.de/api",
+        "https://z.overpass-api.de/api",
+        "https://overpass.private.coffee/api",
         "https://maps.mail.ru/osm/tools/overpass/api"
     )
 
@@ -143,7 +146,7 @@ class OsmImportService(
             val result = runCatching {
                 val req = HttpRequest.newBuilder()
                     .uri(URI.create("$baseUrl/interpreter"))
-                    .timeout(Duration.ofSeconds(45))
+                    .timeout(Duration.ofSeconds(60))
                     .header("User-Agent", "StreetsTracker/0.1 (local-first)")
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(formBody))
