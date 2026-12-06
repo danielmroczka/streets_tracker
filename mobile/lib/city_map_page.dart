@@ -33,10 +33,11 @@ class _CityMapPageState extends State<CityMapPage> {
   Future<void> _loadTracks() async {
     try {
       final res = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks'),
+        Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0005'),
       );
       if (res.statusCode == 200) {
         final rawTracks = jsonDecode(res.body) as List<dynamic>;
+        if (!mounted) return;
         setState(() {
           _tracks = rawTracks
               .map((track) => (track as List<dynamic>)
@@ -49,6 +50,26 @@ class _CityMapPageState extends State<CityMapPage> {
               .toList();
           _loading = false;
         });
+
+        // Stage 2: refine city tracks in the background
+        http
+            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0001'))
+            .then((fineRes) {
+          if (!mounted || fineRes.statusCode != 200) return;
+          final rawFine = jsonDecode(fineRes.body) as List<dynamic>;
+          final fineTracks = rawFine
+              .map((track) => (track as List<dynamic>)
+                  .map((p) => LatLng(
+                        (p['lat'] as num).toDouble(),
+                        (p['lon'] as num).toDouble(),
+                      ))
+                  .toList())
+              .where((t) => t.isNotEmpty)
+              .toList();
+          if (fineTracks.isNotEmpty) {
+            setState(() => _tracks = fineTracks);
+          }
+        }).catchError((_) {});
       } else {
         setState(() {
           _error = 'Failed to load city tracks (${res.statusCode})';

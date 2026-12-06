@@ -35,7 +35,7 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
   Future<void> _loadData() async {
     try {
       final responses = await Future.wait([
-        http.get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track')),
+        http.get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track?tolerance=0.0005')),
         http.get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/streets')),
       ]);
 
@@ -61,7 +61,25 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
             .toList();
       }
 
+      if (!mounted) return;
       setState(() => _loading = false);
+
+      // Stage 2: refine track in the background
+      http
+          .get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track?tolerance=0.00005'))
+          .then((fineRes) {
+        if (!mounted || fineRes.statusCode != 200) return;
+        final list = jsonDecode(fineRes.body) as List<dynamic>;
+        final finePoints = list
+            .map((p) => LatLng(
+                  (p['lat'] as num).toDouble(),
+                  (p['lon'] as num).toDouble(),
+                ))
+            .toList();
+        if (finePoints.isNotEmpty) {
+          setState(() => _points = finePoints);
+        }
+      }).catchError((_) {});
     } catch (e) {
       setState(() {
         _error = 'Error: $e';

@@ -746,6 +746,7 @@ class _CitiesPageState extends State<CitiesPage> {
     try {
       await http.post(Uri.parse('$apiBaseUrl/cities/discover'));
       _pollTimer?.cancel();
+      final recalcStartedAt = DateTime.now();
       _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
         try {
           final res = await http.get(Uri.parse('$apiBaseUrl/cities/discover/status'));
@@ -802,6 +803,7 @@ class _CitiesPageState extends State<CitiesPage> {
           : '$apiBaseUrl/coverage/recalculate';
       await http.post(Uri.parse(url));
       _pollTimer?.cancel();
+      final recalcStartedAt = DateTime.now();
       _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
         try {
           final res = await http.get(Uri.parse('$apiBaseUrl/coverage/status'));
@@ -814,9 +816,24 @@ class _CitiesPageState extends State<CitiesPage> {
             if (!mounted) return;
             setState(() {
               _recalcProgress = total > 0 ? processed / total : null;
-              _statusMessage = running
-                  ? 'Recalculating: $processed / $total segments ($updated updated)...'
-                  : 'Done! Updated $updated segments.';
+              if (!running) {
+                _statusMessage = 'Done! Updated $updated of $total segments.';
+              } else if (processed == 0) {
+                final elapsedSec = DateTime.now().difference(recalcStartedAt).inSeconds;
+                _statusMessage =
+                    'Matching GPS tracks to street segments ($total total, ${elapsedSec}s elapsed, calculating ETA...)';
+              } else {
+                final elapsedSec =
+                    DateTime.now().difference(recalcStartedAt).inMilliseconds / 1000.0;
+                final rate = elapsedSec > 0 ? processed / elapsedSec : 0.0;
+                final remainingSec = rate > 0 ? ((total - processed) / rate).round() : 0;
+                final etaText = remainingSec >= 60
+                    ? '${remainingSec ~/ 60}m ${remainingSec % 60}s'
+                    : '${remainingSec}s';
+                final pct = total > 0 ? (processed * 100 / total).toStringAsFixed(1) : '0.0';
+                _statusMessage =
+                    'Matching GPS tracks: $processed/$total ($pct%, $updated updated) • ${rate.toStringAsFixed(0)} seg/s • ETA ~$etaText';
+              }
             });
             if (!running) {
               _pollTimer?.cancel();

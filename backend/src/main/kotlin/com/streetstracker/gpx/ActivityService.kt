@@ -122,11 +122,12 @@ class ActivityService(
         )
     }
 
-    fun getActivityTrack(id: Long): List<TrackPoint> {
+    fun getActivityTrack(id: Long, tolerance: Double = 0.00005): List<TrackPoint> {
+        val safeTolerance = tolerance.coerceIn(0.00001, 0.005)
         val sql = """
             SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
             FROM (
-                SELECT ST_DumpPoints(geom) AS dp
+                SELECT ST_DumpPoints(ST_SimplifyPreserveTopology(geom, ?)) AS dp
                 FROM activities
                 WHERE id = ?
             ) pts
@@ -137,7 +138,7 @@ class ActivityService(
                 lat = rs.getDouble("lat"),
                 lon = rs.getDouble("lon")
             )
-        }, id)
+        }, safeTolerance, id)
     }
 
     fun getActivityStreets(id: Long): List<StreetCoverageDto> {

@@ -69,8 +69,11 @@ class StreetController(
         cityAutoDiscoveryService.getStatus()
 
     @GetMapping("/cities/{cityId}/tracks")
-    fun cityTracks(@PathVariable cityId: Long): List<List<TrackPoint>> =
-        streetCoverageService.getCityActivityTracks(cityId)
+    fun cityTracks(
+        @PathVariable cityId: Long,
+        @RequestParam(defaultValue = "0.0001") tolerance: Double
+    ): List<List<TrackPoint>> =
+        streetCoverageService.getCityActivityTracks(cityId, tolerance)
 
     @GetMapping("/geocode")
     fun geocode(@RequestParam q: String): ResponseEntity<GeocodeResultDto> {
