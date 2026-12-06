@@ -2,6 +2,7 @@ package com.streetstracker.coverage
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.gpx.TrackPoint
+import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
@@ -75,6 +76,11 @@ class StreetCoverageService(
         updatedSegments = updatedSegments.get(),
         lastError = lastRecalcError
     )
+
+    @PreDestroy
+    fun onShutdown() {
+        recalculating.set(false)
+    }
 
     fun stopRecalculate(): RecalculateStatusDto {
         recalculating.set(false)
