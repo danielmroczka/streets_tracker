@@ -406,7 +406,7 @@ class StreetCoverageService(
             WITH city_poly AS (
                 SELECT COALESCE(
                     (SELECT ST_GeometryN(boundary, 1) FROM cities WHERE id = ? AND boundary IS NOT NULL),
-                    (SELECT ST_Envelope(ST_Extent(seg.geom))
+                    (SELECT ST_ConcaveHull(ST_Collect(seg.geom), 0.15, false)
                      FROM street_segments seg
                      JOIN streets s ON s.id = seg.street_id
                      WHERE s.city_id = ?)
