@@ -336,6 +336,16 @@ class RouteOptimizerService(
         )
     }
 
+    fun findNearestCityName(lat: Double, lon: Double): String? {
+        val sql = """
+            SELECT name FROM cities
+            WHERE boundary IS NOT NULL
+              AND ST_Contains(boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+            LIMIT 1
+        """.trimIndent()
+        return jdbcTemplate.query(sql, { rs, _ -> rs.getString("name") }, lon, lat).firstOrNull()
+    }
+
     fun toGpx(route: OptimalRouteDto): String {
         val sb = StringBuilder()
         sb.appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")

@@ -51,8 +51,13 @@ class RouteController(
             endLon = endLon
         )
         val gpx = routeOptimizerService.toGpx(route)
+        val rawCity = routeOptimizerService.findNearestCityName(startLat, startLon) ?: "route"
+        val citySlug = rawCity.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "route" }
+        val timestamp = java.time.LocalDateTime.now()
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))
+        val filename = "$citySlug-$timestamp.gpx"
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"optimized-route.gpx\"")
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"$filename\"")
             .contentType(MediaType.parseMediaType("application/gpx+xml"))
             .body(gpx)
     }
