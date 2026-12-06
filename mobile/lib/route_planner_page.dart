@@ -34,6 +34,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final List<Map<String, dynamic>> _routeHistory = [];
   int _historyIndex = -1;
 
+  void _resetRouteHistory() {
+    _routeHistory.clear();
+    _historyIndex = -1;
+    _variant = 0;
+  }
+
   double? _totalDistanceKm;
   double? _newCoverageKm;
   double? _repetitionKm;
@@ -303,6 +309,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         onPressed: () => setState(() {
                           _endLatController.clear();
                           _endLonController.clear();
+                          _resetRouteHistory();
                         }),
                       ),
                     const SizedBox(width: 8),
@@ -315,7 +322,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         max: 25.0,
                         divisions: 48,
                         label: '${_targetKm.toStringAsFixed(1)} km',
-                        onChanged: (v) => setState(() => _targetKm = v),
+                        onChanged: (v) => setState(() {
+                          _targetKm = v;
+                          _resetRouteHistory();
+                        }),
                       ),
                     ),
                     const Spacer(),
@@ -418,6 +428,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     return;
                   }
                   setState(() {
+                    _resetRouteHistory();
                     if (_pickMode == 'start') {
                       _startLatController.text = point.latitude.toStringAsFixed(5);
                       _startLonController.text = point.longitude.toStringAsFixed(5);
