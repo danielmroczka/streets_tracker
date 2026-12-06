@@ -146,7 +146,7 @@ class OsmImportService(
             val result = runCatching {
                 val req = HttpRequest.newBuilder()
                     .uri(URI.create("$baseUrl/interpreter"))
-                    .timeout(Duration.ofSeconds(60))
+                    .timeout(Duration.ofSeconds(20))
                     .header("User-Agent", "StreetsTracker/0.1 (local-first)")
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(formBody))
