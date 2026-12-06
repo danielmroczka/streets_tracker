@@ -535,7 +535,25 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           child: const Icon(Icons.play_arrow, color: Colors.white, size: 22),
                         ),
                       ),
-                    if (_routePoints.isNotEmpty)
+                    if (double.tryParse(_endLatController.text) != null &&
+                        double.tryParse(_endLonController.text) != null)
+                      Marker(
+                        point: LatLng(
+                          double.parse(_endLatController.text),
+                          double.parse(_endLonController.text),
+                        ),
+                        width: 36,
+                        height: 36,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(Icons.flag, color: Colors.white, size: 20),
+                        ),
+                      )
+                    else if (_routePoints.isNotEmpty)
                       Marker(
                         point: _routePoints.last,
                         width: 36,
@@ -548,17 +566,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           ),
                           child: const Icon(Icons.flag, color: Colors.white, size: 20),
                         ),
-                      )
-                    else if (double.tryParse(_endLatController.text) != null &&
-                        double.tryParse(_endLonController.text) != null)
-                      Marker(
-                        point: LatLng(
-                          double.parse(_endLatController.text),
-                          double.parse(_endLonController.text),
-                        ),
-                        width: 34,
-                        height: 34,
-                        child: const Icon(Icons.flag, color: Colors.red, size: 28),
                       ),
                   ],
                 ),
