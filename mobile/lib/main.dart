@@ -762,6 +762,24 @@ class _CitiesPageState extends State<CitiesPage> {
   double? _recalcProgress;
   Timer? _pollTimer;
   List<CityCoverage> _cities = const [];
+  String _sortBy = 'name';
+  bool _sortAsc = true;
+  int _pageSize = 25;
+  int _currentPage = 0;
+
+  List<CityCoverage> get _sortedCities {
+    final copy = List<CityCoverage>.from(_cities);
+    copy.sort((a, b) {
+      int cmp;
+      if (_sortBy == 'pct') {
+        cmp = a.coveredRatio.compareTo(b.coveredRatio);
+      } else {
+        cmp = a.cityName.toLowerCase().compareTo(b.cityName.toLowerCase());
+      }
+      return _sortAsc ? cmp : -cmp;
+    });
+    return copy;
+  }
 
   @override
   void initState() {
@@ -954,13 +972,75 @@ class _CitiesPageState extends State<CitiesPage> {
                 ),
               ),
             ),
+          if (_cities.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: Text('Name ${_sortBy == 'name' ? (_sortAsc ? '↑' : '↓') : ''}'),
+                    selected: _sortBy == 'name',
+                    onSelected: (_) => setState(() {
+                      if (_sortBy == 'name') {
+                        _sortAsc = !_sortAsc;
+                      } else {
+                        _sortBy = 'name';
+                        _sortAsc = true;
+                      }
+                      _currentPage = 0;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Text('Coverage % ${_sortBy == 'pct' ? (_sortAsc ? '↑' : '↓') : ''}'),
+                    selected: _sortBy == 'pct',
+                    onSelected: (_) => setState(() {
+                      if (_sortBy == 'pct') {
+                        _sortAsc = !_sortAsc;
+                      } else {
+                        _sortBy = 'pct';
+                        _sortAsc = false;
+                      }
+                      _currentPage = 0;
+                    }),
+                  ),
+                  const Spacer(),
+                  const Text('Per page: '),
+                  DropdownButton<int>(
+                    value: _pageSize,
+                    items: const [25, 50, 100]
+                        .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setState(() {
+                          _pageSize = v;
+                          _currentPage = 0;
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: _cities.isEmpty
                 ? const Center(child: Text('No cities imported yet.'))
-                : ListView.builder(
-                    itemCount: _cities.length,
-                    itemBuilder: (context, index) {
-                      final c = _cities[index];
+                : Builder(
+                    builder: (context) {
+                      final sorted = _sortedCities;
+                      final totalPages = (sorted.length / _pageSize).ceil().clamp(1, 9999);
+                      final page = _currentPage.clamp(0, totalPages - 1);
+                      final start = page * _pageSize;
+                      final end = (start + _pageSize).clamp(0, sorted.length);
+                      final pageItems = sorted.sublist(start, end);
+                      return Column(
+                        children: [
+                          Expanded(
+                            child: ListView.builder(
+                              itemCount: pageItems.length,
+                              itemBuilder: (context, index) {
+                                final c = pageItems[index];
                       final totalKm = (c.totalLengthM / 1000).toStringAsFixed(1);
                       final coveredKm = (c.coveredLengthM / 1000).toStringAsFixed(1);
                       return Card(
