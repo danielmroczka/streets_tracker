@@ -146,7 +146,7 @@ class RouteOptimizerService(
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
 
         // Phase 1: Explore high-reward (unwalked) edges while keeping enough budget to reach targetKey
-        val maxSteps = 500
+        val maxSteps = 1500
         for (step in 0 until maxSteps) {
             val candidates = adjacency[currentKey].orEmpty()
             if (candidates.isEmpty()) break
@@ -179,8 +179,8 @@ class RouteOptimizerService(
             }
 
             if (bestEdge == null) break
-            // Stop exploring if we're only adding repeated/already-walked streets
-            if (currentDistM >= targetM * 0.35 && bestScore <= 0.0) break
+            // Stop exploring once we've covered most of target distance and no new streets remain
+            if (currentDistM >= targetM * 0.75 && bestScore <= 0.0) break
 
             traversedEdges.add(bestEdge)
             visitedSegmentIds.add(bestEdge.segmentId)
