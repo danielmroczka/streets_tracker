@@ -1092,6 +1092,28 @@ class _CitiesPageState extends State<CitiesPage> {
                         ),
                       );
                     },
+                          ),
+                          if (totalPages > 1)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.chevron_left),
+                                    onPressed: page > 0 ? () => setState(() => _currentPage = page - 1) : null,
+                                  ),
+                                  Text('Page ${page + 1} / $totalPages (${sorted.length} cities)'),
+                                  IconButton(
+                                    icon: const Icon(Icons.chevron_right),
+                                    onPressed: page < totalPages - 1 ? () => setState(() => _currentPage = page + 1) : null,
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
           ),
         ],
