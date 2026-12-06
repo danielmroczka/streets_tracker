@@ -188,22 +188,29 @@ class _CityMapPageState extends State<CityMapPage> {
                                 children: [
                                   Padding(
                                     padding: const EdgeInsets.all(8),
-                                    child: Row(
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
                                       children: [
                                         ChoiceChip(
                                           label: const Text('Streets'),
                                           selected: !_showActivitiesTab,
+                                          visualDensity: VisualDensity.compact,
                                           onSelected: (_) => setState(() => _showActivitiesTab = false),
                                         ),
-                                        const SizedBox(width: 6),
                                         ChoiceChip(
                                           label: Text('Activities (${_activities.length})'),
                                           selected: _showActivitiesTab,
+                                          visualDensity: VisualDensity.compact,
                                           onSelected: (_) => setState(() => _showActivitiesTab = true),
                                         ),
-                                        const Spacer(),
                                         if (_selectedActivityIndex != null)
                                           TextButton(
+                                            style: TextButton.styleFrom(
+                                              visualDensity: VisualDensity.compact,
+                                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                                            ),
                                             onPressed: () => setState(() => _selectedActivityIndex = null),
                                             child: const Text('All'),
                                           ),
