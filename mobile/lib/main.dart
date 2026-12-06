@@ -82,8 +82,8 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _tabSlugs = [
     'activities',
-    'streets',
     'cities',
+    'streets',
     'routes',
     if (kIsWeb) 'strava',
     if (kIsWeb) 'upload',
@@ -102,8 +102,8 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _pages = [
     ActivitiesPage(),
-    StreetCheckPage(),
     CitiesPage(),
+    StreetCheckPage(),
     RoutePlannerPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) BatchUploadPage(apiBaseUrl: apiBaseUrl),
@@ -129,12 +129,12 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Activities',
           ),
           NavigationDestination(
-            icon: Icon(Icons.my_location),
-            label: 'Street Check',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.location_city),
             label: 'Cities',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.my_location),
+            label: 'Street Check',
           ),
           NavigationDestination(
             icon: Icon(Icons.route),
