@@ -867,9 +867,16 @@ class _CitiesPageState extends State<CitiesPage> {
   String _sortBy = 'pct';
   bool _sortAsc = false;
   String _searchQuery = '';
+  String? _selectedCountry;
   final _citySearchCtrl = TextEditingController();
   int _pageSize = 25;
   int _currentPage = 0;
+
+  List<String> get _availableCountries {
+    final set = _cities.map((c) => c.country).whereType<String>().where((c) => c.isNotEmpty).toSet().toList();
+    set.sort();
+    return set;
+  }
 
   String _countryFlag(String? country) {
     final c = (country ?? '').toLowerCase();
@@ -898,13 +905,12 @@ class _CitiesPageState extends State<CitiesPage> {
 
   List<CityCoverage> get _sortedCities {
     final q = _searchQuery.trim().toLowerCase();
-    final copy = q.isEmpty
-        ? List<CityCoverage>.from(_cities)
-        : _cities
-            .where((c) =>
-                c.cityName.toLowerCase().contains(q) ||
-                (c.country?.toLowerCase().contains(q) ?? false))
-            .toList();
+    final copy = _cities.where((c) {
+      if (_selectedCountry != null && c.country != _selectedCountry) return false;
+      if (q.isEmpty) return true;
+      return c.cityName.toLowerCase().contains(q) ||
+          (c.country?.toLowerCase().contains(q) ?? false);
+    }).toList();
     copy.sort((a, b) {
       int cmp;
       if (_sortBy == 'pct') {
@@ -1139,6 +1145,26 @@ class _CitiesPageState extends State<CitiesPage> {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  DropdownButton<String?>(
+                    value: _availableCountries.contains(_selectedCountry) ? _selectedCountry : null,
+                    hint: const Text('All countries'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('All countries'),
+                      ),
+                      for (final country in _availableCountries)
+                        DropdownMenuItem<String?>(
+                          value: country,
+                          child: Text('${_countryFlag(country)}$country'),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _selectedCountry = v;
+                      _currentPage = 0;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
                   ChoiceChip(
                     label: Text('Name ${_sortBy == 'name' ? (_sortAsc ? '↑' : '↓') : ''}'),
                     selected: _sortBy == 'name',
@@ -1149,6 +1175,26 @@ class _CitiesPageState extends State<CitiesPage> {
                         _sortBy = 'name';
                         _sortAsc = true;
                       }
+                      _currentPage = 0;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
+                  DropdownButton<String?>(
+                    value: _availableCountries.contains(_selectedCountry) ? _selectedCountry : null,
+                    hint: const Text('All countries'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('All countries'),
+                      ),
+                      for (final country in _availableCountries)
+                        DropdownMenuItem<String?>(
+                          value: country,
+                          child: Text('${_countryFlag(country)}$country'),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _selectedCountry = v;
                       _currentPage = 0;
                     }),
                   ),
