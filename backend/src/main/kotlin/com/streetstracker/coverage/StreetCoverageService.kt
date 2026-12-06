@@ -175,7 +175,7 @@ class StreetCoverageService(
                     log.info("Finished async coverage recalculation: processed={}, updated={}", processedSegments.get(), updatedSegments.get())
                 } catch (ex: Exception) {
                     lastRecalcError = ex.message
-                    log.error("Async coverage recalculation failed: {}", ex.message)
+                    log.error("Async coverage recalculation failed: {}", ex.message, ex)
                 } finally {
                     recalculating.set(false)
                 }
