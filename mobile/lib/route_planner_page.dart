@@ -71,7 +71,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         },
       };
 
-      final uri = Uri.parse('${widget.apiBaseUrl}/api/v1/routes/optimize')
+      final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize')
           .replace(queryParameters: queryParams);
       final response = await http.get(uri);
 

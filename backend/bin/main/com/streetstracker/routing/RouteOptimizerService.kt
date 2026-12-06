@@ -55,7 +55,7 @@ class RouteOptimizerService(
     private val objectMapper: ObjectMapper
 ) {
 
-    fun optimizeRoute(
+    open fun optimizeRoute(
         startLat: Double,
         startLon: Double,
         targetKm: Double,

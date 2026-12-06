@@ -29,18 +29,113 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>streets_tracker_mobile</title>
+  <title>Streets Tracker</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #loading-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background: radial-gradient(circle at top, #1e293b, #0f172a);
+      color: #f8fafc;
+      z-index: 9999;
+      transition: opacity 0.25s ease-out;
+    }
+    #loading-splash.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .logo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid rgba(56, 189, 248, 0.22);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    #loading-status {
+      font-size: 14px;
+      color: #94a3b8;
+      letter-spacing: 0.2px;
+      text-align: center;
+      min-height: 20px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="loading-splash" aria-label="Loading Streets Tracker">
+    <div class="logo-wrap">
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="44" height="44" rx="11" fill="#0284c7"/>
+        <!-- Sidewalk / street dashed centerline -->
+        <path d="M22 6V11M22 19V25M22 33V38" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 2"/>
+        <!-- Left shoe / footprint -->
+        <g transform="translate(9, 18) rotate(-14)">
+          <ellipse cx="4.5" cy="5.5" rx="3.4" ry="5.2" fill="#ffffff"/>
+          <ellipse cx="4.5" cy="12.5" rx="2.7" ry="2.2" fill="#e0f2fe"/>
+        </g>
+        <!-- Right shoe / footprint (stepped forward) -->
+        <g transform="translate(25, 8) rotate(12)">
+          <ellipse cx="4.5" cy="5.5" rx="3.4" ry="5.2" fill="#ffffff"/>
+          <ellipse cx="4.5" cy="12.5" rx="2.7" ry="2.2" fill="#e0f2fe"/>
+        </g>
+      </svg>
+      <span class="logo-title">Streets Tracker</span>
+    </div>
+    <div class="spinner"></div>
+    <div id="loading-status">Loading application assets...</div>
+  </div>
+  <script>
+    (function () {
+      var statusEl = document.getElementById('loading-status');
+      var splash = document.getElementById('loading-splash');
+      var timers = [
+        setTimeout(function () {
+          if (statusEl) statusEl.textContent = 'Downloading Flutter Web engine...';
+        }, 1200),
+        setTimeout(function () {
+          if (statusEl) statusEl.textContent = 'Starting app and initializing map...';
+        }, 3500),
+        setTimeout(function () {
+          if (statusEl) statusEl.textContent = 'Waiting for first UI frame...';
+        }, 7000)
+      ];
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+      window.addEventListener('flutter-first-frame', function () {
+        timers.forEach(clearTimeout);
+        if (statusEl) statusEl.textContent = 'Ready!';
+        if (splash) {
+          splash.classList.add('hidden');
+          setTimeout(function () { splash.remove(); }, 300);
+        }
+      });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -4,7 +4,8 @@ This repository is designed as a **model project for human–AI software collabo
 
 ## 1. Core Principles
 
-1. **All repository files, code, comments, and documentation MUST be written in English.**
+1. **All repository files, code, UI text, comments, and documentation MUST be written in English.**
+   - Unless the user explicitly requests otherwise, always use English exclusively for all repository artifacts regardless of the prompt language.
    - The user may prompt in Polish or English; always respond in the user's language, but keep all committed artifacts in English.
 2. **Automatic Documentation Synchronization (Mandatory):**
    - Whenever requirements, scope, or architecture change during a conversation, **automatically update** `SPEC.md`, `ARCHITECTURE.md`, `PLAN.md`, and `README.md` as needed.
