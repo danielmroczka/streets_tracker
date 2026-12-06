@@ -173,8 +173,8 @@ class RouteOptimizerService(
             }
 
             if (bestEdge == null) break
-            // Stop exploring once we've used ~60% of target distance and have a good return path
-            if (currentDistM >= targetM * 0.65 && bestScore <= 0.0) break
+            // Stop exploring if we're only adding repeated/already-walked streets
+            if (currentDistM >= targetM * 0.35 && bestScore <= 0.0) break
 
             traversedEdges.add(bestEdge)
             visitedSegmentIds.add(bestEdge.segmentId)
@@ -554,7 +554,7 @@ class RouteOptimizerService(
                 ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
                 ?
             )
-            LIMIT 4000
+            LIMIT 8000
         """.trimIndent()
 
         val segments = jdbcTemplate.query(sql, { rs, _ ->

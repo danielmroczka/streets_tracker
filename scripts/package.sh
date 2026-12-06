@@ -8,7 +8,8 @@ STATIC_DIR="$BACKEND_DIR/src/main/resources/static"
 
 echo "1. Building Flutter Web (release) with API_URL=/api/v1..."
 cd "$MOBILE_DIR"
-flutter build web --release --dart-define=API_URL=/api/v1
+BUILD_TIME="$(date '+%Y-%m-%d %H:%M')"
+flutter build web --release --dart-define=API_URL=/api/v1 --dart-define=BUILD_TIME="$BUILD_TIME"
 
 echo "2. Copying web build into backend static resources..."
 rm -rf "$STATIC_DIR"
