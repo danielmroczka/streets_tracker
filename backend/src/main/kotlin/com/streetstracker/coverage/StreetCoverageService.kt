@@ -63,10 +63,17 @@ data class CityStreetProgressDto(
     val coveredPercent: Int
 )
 
+data class CityActivitySummaryDto(
+    val id: Long,
+    val name: String?,
+    val startedAt: String?
+)
+
 data class CityDetailsDto(
     val boundary: List<TrackPoint>,
     val completedStreets: List<String>,
-    val inProgressStreets: List<CityStreetProgressDto>
+    val inProgressStreets: List<CityStreetProgressDto>,
+    val activities: List<CityActivitySummaryDto> = emptyList()
 )
 
 @Service
@@ -440,7 +447,33 @@ class StreetCoverageService(
             }
         }, cityId)
 
-        return CityDetailsDto(boundary, completed, inProgress)
+        val activitiesSql = """
+            WITH city_box AS (
+                SELECT COALESCE(
+                    (SELECT boundary FROM cities WHERE id = ?),
+                    (SELECT ST_SetSRID(ST_Extent(seg.geom), 4326)
+                     FROM street_segments seg
+                     JOIN streets s ON s.id = seg.street_id
+                     WHERE s.city_id = ?)
+                ) AS geom
+            )
+            SELECT act.id, act.name, act.started_at
+            FROM activities act, city_box
+            WHERE city_box.geom IS NOT NULL
+              AND act.geom && city_box.geom
+            ORDER BY act.started_at DESC NULLS LAST, act.id DESC
+            LIMIT 200
+        """.trimIndent()
+
+        val activities = jdbcTemplate.query(activitiesSql, { rs, _ ->
+            CityActivitySummaryDto(
+                id = rs.getLong("id"),
+                name = rs.getString("name"),
+                startedAt = rs.getTimestamp("started_at")?.toInstant()?.toString()
+            )
+        }, cityId, cityId)
+
+        return CityDetailsDto(boundary, completed, inProgress, activities)
     }
 
     fun geocodeAddress(query: String): GeocodeResultDto? {

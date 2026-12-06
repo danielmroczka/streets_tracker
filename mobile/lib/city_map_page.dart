@@ -26,6 +26,9 @@ class _CityMapPageState extends State<CityMapPage> {
   List<LatLng> _boundary = const [];
   List<String> _completedStreets = const [];
   List<({String name, int pct})> _inProgressStreets = const [];
+  List<({int id, String name, String? date})> _activities = const [];
+  int? _selectedActivityIndex;
+  bool _showActivitiesTab = false;
 
   @override
   void initState() {
@@ -91,10 +94,18 @@ class _CityMapPageState extends State<CityMapPage> {
                     pct: (e['coveredPercent'] as num?)?.toInt() ?? 0,
                   ))
               .toList();
+          final activities = (data['activities'] as List<dynamic>? ?? [])
+              .map((a) => (
+                    id: (a['id'] as num).toInt(),
+                    name: (a['name'] as String?) ?? 'Activity #${a['id']}',
+                    date: (a['startedAt'] as String?)?.substring(0, 10),
+                  ))
+              .toList();
           setState(() {
             _boundary = boundary;
             _completedStreets = completed;
             _inProgressStreets = inProgress;
+            _activities = activities;
           });
         }).catchError((_) {});
       } else {
@@ -148,55 +159,114 @@ class _CityMapPageState extends State<CityMapPage> {
                                   ],
                                 ),
                               PolylineLayer(
-                                polylines: _tracks
-                                    .map((pts) => Polyline(
-                                          points: pts,
-                                          strokeWidth: 3.5,
-                                          color: Colors.teal,
-                                        ))
-                                    .toList(),
+                                polylines: _selectedActivityIndex != null &&
+                                        _selectedActivityIndex! < _tracks.length
+                                    ? [
+                                        Polyline(
+                                          points: _tracks[_selectedActivityIndex!],
+                                          strokeWidth: 4.5,
+                                          color: Colors.deepOrange,
+                                        ),
+                                      ]
+                                    : _tracks
+                                        .map((pts) => Polyline(
+                                              points: pts,
+                                              strokeWidth: 3.5,
+                                              color: Colors.teal,
+                                            ))
+                                        .toList(),
                               ),
                             ],
                           ),
                         ),
-                        if (_completedStreets.isNotEmpty || _inProgressStreets.isNotEmpty)
+                        if (_completedStreets.isNotEmpty || _inProgressStreets.isNotEmpty || _activities.isNotEmpty)
                           SizedBox(
                             width: 280,
                             child: Card(
                               margin: const EdgeInsets.all(8),
-                              child: ListView(
-                                padding: const EdgeInsets.all(12),
+                              child: Column(
                                 children: [
-                                  Text(
-                                    'Completed (100%): ${_completedStreets.length}',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  for (final name in _completedStreets)
-                                    Text('- $name', style: const TextStyle(fontSize: 12)),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'In progress: ${_inProgressStreets.length}',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  for (final s in _inProgressStreets)
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Row(
                                       children: [
-                                        Expanded(
-                                          child: Text('- ${s.name}', style: const TextStyle(fontSize: 12)),
+                                        ChoiceChip(
+                                          label: const Text('Streets'),
+                                          selected: !_showActivitiesTab,
+                                          onSelected: (_) => setState(() => _showActivitiesTab = false),
                                         ),
-                                        Text(
-                                          '${s.pct}%',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.blueAccent,
+                                        const SizedBox(width: 6),
+                                        ChoiceChip(
+                                          label: Text('Activities (${_activities.length})'),
+                                          selected: _showActivitiesTab,
+                                          onSelected: (_) => setState(() => _showActivitiesTab = true),
+                                        ),
+                                        const Spacer(),
+                                        if (_selectedActivityIndex != null)
+                                          TextButton(
+                                            onPressed: () => setState(() => _selectedActivityIndex = null),
+                                            child: const Text('All'),
                                           ),
-                                        ),
                                       ],
                                     ),
+                                  ),
+                                  const Divider(height: 1),
+                                  Expanded(
+                                    child: _showActivitiesTab
+                                        ? ListView.builder(
+                                            itemCount: _activities.length,
+                                            itemBuilder: (context, index) {
+                                              final act = _activities[index];
+                                              final selected = _selectedActivityIndex == index;
+                                              return ListTile(
+                                                dense: true,
+                                                selected: selected,
+                                                onTap: () => setState(() {
+                                                  _selectedActivityIndex = selected ? null : index;
+                                                }),
+                                                title: Text(act.name, style: const TextStyle(fontSize: 12)),
+                                                subtitle: act.date != null
+                                                    ? Text(act.date!, style: const TextStyle(fontSize: 11))
+                                                    : null,
+                                              );
+                                            },
+                                          )
+                                        : ListView(
+                                            padding: const EdgeInsets.all(12),
+                                            children: [
+                                              Text(
+                                                'Completed (100%): ${_completedStreets.length}',
+                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              for (final name in _completedStreets)
+                                                Text('- $name', style: const TextStyle(fontSize: 12)),
+                                              const SizedBox(height: 12),
+                                              Text(
+                                                'In progress: ${_inProgressStreets.length}',
+                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              for (final s in _inProgressStreets)
+                                                Row(
+                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text('- ${s.name}', style: const TextStyle(fontSize: 12)),
+                                                    ),
+                                                    Text(
+                                                      '${s.pct}%',
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w600,
+                                                        color: Colors.blueAccent,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                            ],
+                                          ),
+                                  ),
                                 ],
                               ),
                             ),
