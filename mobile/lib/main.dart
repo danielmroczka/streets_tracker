@@ -788,7 +788,6 @@ class _CitiesPageState extends State<CitiesPage> {
     try {
       await http.post(Uri.parse('$apiBaseUrl/cities/discover'));
       _pollTimer?.cancel();
-      final recalcStartedAt = DateTime.now();
       _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
         try {
           final res = await http.get(Uri.parse('$apiBaseUrl/cities/discover/status'));
