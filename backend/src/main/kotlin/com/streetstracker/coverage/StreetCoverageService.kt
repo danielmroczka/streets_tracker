@@ -344,15 +344,11 @@ class StreetCoverageService(
         val sql = """
             SELECT act.id AS activity_id, ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
             FROM activities act
+            JOIN cities c ON c.id = ?
             CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(act.geom, ?)) AS dp
-            WHERE EXISTS (
-                SELECT 1
-                FROM street_segments seg
-                JOIN streets s ON s.id = seg.street_id
-                WHERE s.city_id = ?
-                  AND act.geom && ST_Expand(seg.geom, 0.0005)
-                  AND ST_DWithin(seg.geom, act.geom, 0.0005)
-            )
+            WHERE c.boundary IS NOT NULL
+              AND act.geom && c.boundary
+              AND ST_Intersects(c.boundary, act.geom)
             ORDER BY act.id, (dp).path
         """.trimIndent()
 
@@ -361,7 +357,7 @@ class StreetCoverageService(
             val actId = rs.getLong("activity_id")
             val point = TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
             grouped.computeIfAbsent(actId) { mutableListOf() }.add(point)
-        }, safeTolerance, cityId)
+        }, cityId, safeTolerance)
 
         return grouped.values.toList()
     }

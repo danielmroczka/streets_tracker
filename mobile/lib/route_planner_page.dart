@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+
+import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 
 class RoutePlannerPage extends StatefulWidget {
   const RoutePlannerPage({super.key, required this.apiBaseUrl});
@@ -293,6 +295,21 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     ),
                   ],
                 ),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        LinearProgressIndicator(),
+                        SizedBox(height: 4),
+                        Text(
+                          'Querying street network and optimizing route...',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -395,7 +412,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
-                            TextButton.icon(
+                            FilledButton.tonalIcon(
                               onPressed: () {
                                 final startLat = double.tryParse(_startLatController.text.trim());
                                 final startLon = double.tryParse(_startLonController.text.trim());
@@ -416,31 +433,32 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                     'endLon': endLon.toString(),
                                   },
                                 });
-                                Clipboard.setData(ClipboardData(text: uri.toString()));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('GPX download URL copied to clipboard'),
-                                    duration: Duration(seconds: 3),
-                                  ),
-                                );
+                                downloadGpxUrl(uri.toString());
+                                if (!kIsWeb) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('GPX download URL copied to clipboard'),
+                                      duration: Duration(seconds: 3),
+                                    ),
+                                  );
+                                }
                               },
                               icon: const Icon(Icons.download, size: 16),
-                              label: const Text('GPX'),
+                              label: const Text('Export GPX'),
                             ),
                           ],
                         ),
-                        if (_completedStreets.isNotEmpty)
-                          Text(
-                            'Completed (${_completedStreets.length}): ${_completedStreets.take(4).join(', ')}'
-                            '${_completedStreets.length > 4 ? '...' : ''}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        if (_progressedStreets.isNotEmpty)
-                          Text(
-                            'Progressed (${_progressedStreets.length}): ${_progressedStreets.take(4).join(', ')}'
-                            '${_progressedStreets.length > 4 ? '...' : ''}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Completed streets: ${_completedStreets.length}'
+                          '${_completedStreets.isNotEmpty ? ' (${_completedStreets.take(4).join(', ')}${_completedStreets.length > 4 ? '...' : ''})' : ''}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        Text(
+                          'Progressed streets: ${_progressedStreets.length} (+${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new)'
+                          '${_progressedStreets.isNotEmpty ? ' (${_progressedStreets.take(4).join(', ')}${_progressedStreets.length > 4 ? '...' : ''})' : ''}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
