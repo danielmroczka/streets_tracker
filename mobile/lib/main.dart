@@ -861,8 +861,8 @@ class _CitiesPageState extends State<CitiesPage> {
   double? _recalcProgress;
   Timer? _pollTimer;
   List<CityCoverage> _cities = const [];
-  String _sortBy = 'name';
-  bool _sortAsc = true;
+  String _sortBy = 'pct';
+  bool _sortAsc = false;
   int _pageSize = 25;
   int _currentPage = 0;
 
