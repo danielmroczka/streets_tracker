@@ -105,6 +105,7 @@ class StreetCoverageService(
     @Volatile private var lastRecalcError: String? = null
     @Volatile private var currentRecalcCity: String? = null
     @Volatile private var currentRecalcSegmentId: Long? = null
+    @Volatile private var lastCompletedSegmentId: Long = 0L
 
     fun getRecalculateStatus(): RecalculateStatusDto = RecalculateStatusDto(
         running = recalculating.get(),
@@ -124,21 +125,30 @@ class StreetCoverageService(
         return getRecalculateStatus()
     }
 
-    fun startRecalculateAsync(cityId: Long? = null): RecalculateStatusDto {
+    fun startRecalculateAsync(cityId: Long? = null, resume: Boolean = false): RecalculateStatusDto {
         if (recalculating.compareAndSet(false, true)) {
             Thread.startVirtualThread {
                 try {
                     lastRecalcError = null
-                    processedSegments.set(0)
-                    updatedSegments.set(0)
+                    val resumeFromId = if (resume) lastCompletedSegmentId else 0L
+                    if (!resume) {
+                        processedSegments.set(0)
+                        updatedSegments.set(0)
+                        lastCompletedSegmentId = 0L
+                    }
                     val ids = if (cityId != null) {
                         jdbcTemplate.queryForList(
-                            "SELECT seg.id FROM street_segments seg JOIN streets s ON s.id = seg.street_id WHERE s.city_id = ? ORDER BY seg.id",
+                            "SELECT seg.id FROM street_segments seg JOIN streets s ON s.id = seg.street_id WHERE s.city_id = ? AND seg.id > ? ORDER BY seg.id",
                             Long::class.java,
-                            cityId
+                            cityId,
+                            resumeFromId
                         )
                     } else {
-                        jdbcTemplate.queryForList("SELECT id FROM street_segments ORDER BY id", Long::class.java)
+                        jdbcTemplate.queryForList(
+                            "SELECT id FROM street_segments WHERE id > ? ORDER BY id",
+                            Long::class.java,
+                            resumeFromId
+                        )
                     }
                     totalSegments.set(ids.size)
                     log.info("Starting async coverage recalculation for cityId={} ({} segments)", cityId, ids.size)
@@ -197,6 +207,9 @@ class StreetCoverageService(
                                 val updated = jdbcTemplate.update(sql, *params)
                                 updatedSegments.addAndGet(updated)
                                 processedSegments.addAndGet(chunk.size)
+                                chunk.maxOrNull()?.let { maxId ->
+                                    if (maxId > lastCompletedSegmentId) lastCompletedSegmentId = maxId
+                                }
                             }
                         }
                         futures.forEach { it.get() }

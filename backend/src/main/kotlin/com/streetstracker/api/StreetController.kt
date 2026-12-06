@@ -26,8 +26,11 @@ class StreetController(
 ) {
 
     @PostMapping("/coverage/recalculate")
-    fun recalculate(@RequestParam(required = false) cityId: Long?): RecalculateStatusDto =
-        streetCoverageService.startRecalculateAsync(cityId)
+    fun recalculate(
+        @RequestParam(required = false) cityId: Long?,
+        @RequestParam(defaultValue = "false") resume: Boolean
+    ): RecalculateStatusDto =
+        streetCoverageService.startRecalculateAsync(cityId, resume)
 
     @PostMapping("/coverage/stop")
     fun stopRecalculate(): RecalculateStatusDto =
