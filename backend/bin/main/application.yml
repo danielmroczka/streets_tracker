@@ -11,8 +11,12 @@ spring:
     password: streets_dev_password
     driver-class-name: org.postgresql.Driver
 
+  lifecycle:
+    timeout-per-shutdown-phase: 5s
+
 server:
   port: 8080
+  shutdown: graceful
   compression:
     enabled: true
     mime-types: application/json,application/xml,text/html,text/xml,text/plain

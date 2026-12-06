@@ -27,6 +27,9 @@ class ActivityController(
     private val activityService: ActivityService
 ) {
 
+    @GetMapping("/count")
+    fun count(): Map<String, Long> = mapOf("count" to activityService.countActivities())
+
     @GetMapping
     fun list(
         @RequestParam(defaultValue = "200") limit: Int,
@@ -34,8 +37,11 @@ class ActivityController(
     ): List<ActivityDto> = activityService.listActivities(limit, offset)
 
     @GetMapping("/{id}/track")
-    fun track(@PathVariable id: Long): List<TrackPoint> =
-        activityService.getActivityTrack(id)
+    fun track(
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = "0.00005") tolerance: Double
+    ): List<TrackPoint> =
+        activityService.getActivityTrack(id, tolerance)
 
     @GetMapping("/{id}/streets")
     fun streets(@PathVariable id: Long): List<StreetCoverageDto> =
