@@ -54,18 +54,18 @@ class CityAutoDiscoveryService(
             val points = jdbcTemplate.query(
                 """
                 SELECT DISTINCT ON (
-                    ROUND(ST_Y(ST_StartPoint(act.geom))::numeric, 1),
-                    ROUND(ST_X(ST_StartPoint(act.geom))::numeric, 1)
+                    ROUND(ST_Y(ST_StartPoint(act.geom))::numeric, 2),
+                    ROUND(ST_X(ST_StartPoint(act.geom))::numeric, 2)
                 )
                     ST_Y(ST_StartPoint(act.geom)) AS lat,
                     ST_X(ST_StartPoint(act.geom)) AS lon
                 FROM activities act
                 WHERE NOT EXISTS (
                     SELECT 1 FROM street_segments seg
-                    WHERE seg.geom && ST_Expand(ST_StartPoint(act.geom), 0.05)
-                  AND ST_DWithin(seg.geom, ST_StartPoint(act.geom), 0.05)
+                    WHERE seg.geom && ST_Expand(ST_StartPoint(act.geom), 0.01)
+                  AND ST_DWithin(seg.geom, ST_StartPoint(act.geom), 0.01)
                 )
-                LIMIT 25
+                LIMIT 100
                 """.trimIndent()
             ) { rs, _ -> rs.getDouble("lat") to rs.getDouble("lon") }
 
