@@ -118,7 +118,7 @@ class RouteOptimizerService(
         }
 
         val (nodes, adjacency) = buildGraph(segments)
-        val startKey = findNearestNode(nodes, startLat, startLon)
+        val startKey = findNearestNode(nodes, adjacency, startLat, startLon)
             ?: return OptimalRouteDto(
                 totalDistanceKm = 0.0,
                 newCoverageKm = 0.0,
@@ -129,7 +129,7 @@ class RouteOptimizerService(
             )
 
         val targetKey = if (endLat != null && endLon != null) {
-            findNearestNode(nodes, endLat, endLon) ?: startKey
+            findNearestNode(nodes, adjacency, endLat, endLon) ?: startKey
         } else {
             startKey
         }
@@ -507,17 +507,28 @@ class RouteOptimizerService(
         return path.reversed()
     }
 
-    private fun findNearestNode(nodes: Map<String, GraphNode>, lat: Double, lon: Double): String? {
-        var bestKey: String? = null
-        var bestDist = Double.POSITIVE_INFINITY
+    private fun findNearestNode(
+        nodes: Map<String, GraphNode>,
+        adjacency: Map<String, List<GraphEdge>>,
+        lat: Double,
+        lon: Double
+    ): String? {
+        var bestConnectedKey: String? = null
+        var bestConnectedDist = Double.POSITIVE_INFINITY
+        var bestAnyKey: String? = null
+        var bestAnyDist = Double.POSITIVE_INFINITY
         for ((key, node) in nodes) {
             val d = haversineMeters(lat, lon, node.lat, node.lon)
-            if (d < bestDist) {
-                bestDist = d
-                bestKey = key
+            if (d < bestAnyDist) {
+                bestAnyDist = d
+                bestAnyKey = key
+            }
+            if ((adjacency[key]?.size ?: 0) >= 2 && d < bestConnectedDist) {
+                bestConnectedDist = d
+                bestConnectedKey = key
             }
         }
-        return bestKey
+        return bestConnectedKey ?: bestAnyKey
     }
 
     private fun nodeKey(lat: Double, lon: Double): String {
