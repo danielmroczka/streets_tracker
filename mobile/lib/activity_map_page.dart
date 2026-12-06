@@ -101,10 +101,9 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-              : Column(
+              : Row(
                   children: [
                     Expanded(
-                      flex: 3,
                       child: _points.isEmpty
                           ? const Center(child: Text('No track points found.'))
                           : FlutterMap(
@@ -121,38 +120,64 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
                                   polylines: [
                                     Polyline(
                                       points: _points,
-                                      strokeWidth: 4,
-                                      color: Colors.teal,
+                                      strokeWidth: 4.5,
+                                      color: Colors.blueAccent,
                                     ),
                                   ],
                                 ),
                               ],
                             ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Row(
-                        children: [
-                          Text(
-                            'Streets in this activity: ${_streets.length} ($closedCount closed)',
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: _streets.isEmpty
-                          ? const Center(child: Text('No matched streets.'))
-                          : ListView.builder(
-                              itemCount: _streets.length,
-                              itemBuilder: (context, index) {
-                                final s = _streets[index];
-                                final isClosed = s.coveredRatio >= 0.99;
-                                return ListTile(
-                                  dense: true,
-                                  leading: Icon(
-                                    isClosed ? Icons.check_circle : Icons.timelapse,
+                    SizedBox(
+                      width: 300,
+                      child: Card(
+                        margin: const EdgeInsets.all(8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    widget.activity.name ?? 'Activity #${widget.activity.id}',
+                                    style: Theme.of(context).textTheme.titleSmall,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  if (widget.activity.startedAt != null)
+                                    Text(
+                                      'Date: ${widget.activity.startedAt!.toLocal().toString().substring(0, 16)}',
+                                      style: Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  Text(
+                                    'Distance: ${((widget.activity.distanceM ?? 0) / 1000).toStringAsFixed(2)} km'
+                                    '${widget.activity.activityType != null ? ' • ${widget.activity.activityType}' : ''}',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              child: Text(
+                                'Streets: ${_streets.length} ($closedCount closed)',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            Expanded(
+                              child: _streets.isEmpty
+                                  ? const Center(child: Text('No matched streets.'))
+                                  : ListView.builder(
+                                      itemCount: _streets.length,
+                                      itemBuilder: (context, index) {
+                                        final s = _streets[index];
+                                        final isClosed = s.coveredRatio >= 0.99;
+                                        return ListTile(
+                                          dense: true,
+                                          leading: Icon(
+                                            isClosed ? Icons.check_circle : Icons.timelapse,
                                     color: isClosed ? Colors.green : Colors.orange,
                                   ),
                                   title: Text(s.streetName),
