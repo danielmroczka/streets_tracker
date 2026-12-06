@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -454,6 +455,26 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   ),
                 MarkerLayer(
                   markers: [
+                    if (_routePoints.length >= 2)
+                      for (int i = 1; i < _routePoints.length; i += math.max(1, _routePoints.length ~/ 12))
+                        Marker(
+                          point: _routePoints[i],
+                          width: 20,
+                          height: 20,
+                          child: Transform.rotate(
+                            angle: math.atan2(
+                              _routePoints[i].longitude - _routePoints[i - 1].longitude,
+                              _routePoints[i].latitude - _routePoints[i - 1].latitude,
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.navigation, color: Colors.white, size: 13),
+                            ),
+                          ),
+                        ),
                     if (double.tryParse(_startLatController.text) != null &&
                         double.tryParse(_startLonController.text) != null)
                       Marker(
@@ -465,7 +486,21 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         height: 34,
                         child: const Icon(Icons.play_arrow, color: Colors.green, size: 30),
                       ),
-                    if (double.tryParse(_endLatController.text) != null &&
+                    if (_routePoints.isNotEmpty)
+                      Marker(
+                        point: _routePoints.last,
+                        width: 36,
+                        height: 36,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(Icons.flag, color: Colors.white, size: 20),
+                        ),
+                      )
+                    else if (double.tryParse(_endLatController.text) != null &&
                         double.tryParse(_endLonController.text) != null)
                       Marker(
                         point: LatLng(
