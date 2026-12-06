@@ -1274,7 +1274,7 @@ class _CitiesPageState extends State<CitiesPage> {
                                 LinearProgressIndicator(value: c.coveredRatio),
                                 const SizedBox(height: 8),
                                 Text(
-                                  '${c.coveredPercent}% • $coveredKm / $totalKm km • ${c.coveredStreets} / ${c.totalStreets} streets',
+                                  '${c.coveredPercent}% • ${c.coveredStreets} / ${c.totalStreets} streets • $coveredKm / $totalKm km',
                                 ),
                               ],
                             ),
