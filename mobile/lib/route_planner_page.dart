@@ -34,7 +34,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   double? _repetitionKm;
   double? _newCoverageRatio;
   List<String> _completedStreets = [];
-  List<String> _progressedStreets = [];
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
   List<({List<LatLng> points, bool isRepetition})> _routeSegments = [];
@@ -102,9 +101,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
         _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
         _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
-            .map((e) => e.toString())
-            .toList();
-        _progressedStreets = (data['progressedStreets'] as List<dynamic>? ?? [])
             .map((e) => e.toString())
             .toList();
         _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
@@ -336,9 +332,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             ),
           ),
           Expanded(
-            child: Stack(
+            child: Row(
               children: [
-                FlutterMap(
+                Expanded(
+                  child: Stack(
+                    children: [
+                      FlutterMap(
               options: MapOptions(
                 initialCenter: center,
                 initialZoom: 14,
@@ -370,7 +369,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         .map((seg) => Polyline(
                               points: seg.points,
                               strokeWidth: 4.5,
-                              color: seg.isRepetition ? Colors.redAccent : Colors.green,
+                              color: seg.isRepetition ? Colors.redAccent : Colors.blueAccent,
                             ))
                         .toList(),
                   )
@@ -412,85 +411,103 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                 ),
               ],
             ),
-            if (_totalDistanceKm != null)
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 12,
-                child: Card(
-                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Distance: ${_totalDistanceKm!.toStringAsFixed(2)} km  |  '
-                                'New: ${_newCoverageKm!.toStringAsFixed(2)} km  |  '
-                                'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  |  '
-                                'New: ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}%',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            FilledButton.tonalIcon(
-                              onPressed: () {
-                                final startLat = double.tryParse(_startLatController.text.trim());
-                                final startLon = double.tryParse(_startLonController.text.trim());
-                                if (startLat == null || startLon == null) return;
-                                final endLat = _endLatController.text.trim().isEmpty
-                                    ? null
-                                    : double.tryParse(_endLatController.text.trim());
-                                final endLon = _endLonController.text.trim().isEmpty
-                                    ? null
-                                    : double.tryParse(_endLonController.text.trim());
-                                final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize/gpx')
-                                    .replace(queryParameters: {
-                                  'startLat': startLat.toString(),
-                                  'startLon': startLon.toString(),
-                                  'targetKm': _targetKm.toStringAsFixed(1),
-                                  if (endLat != null && endLon != null) ...{
-                                    'endLat': endLat.toString(),
-                                    'endLon': endLon.toString(),
-                                  },
-                                });
-                                downloadGpxUrl(uri.toString());
-                                if (!kIsWeb) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('GPX download URL copied to clipboard'),
-                                      duration: Duration(seconds: 3),
-                                    ),
-                                  );
-                                }
-                              },
-                              icon: const Icon(Icons.download, size: 16),
-                              label: const Text('Export GPX'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Completed streets: ${_completedStreets.length}'
-                          '${_completedStreets.isNotEmpty ? ' (${_completedStreets.take(4).join(', ')}${_completedStreets.length > 4 ? '...' : ''})' : ''}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        Text(
-                          'Progressed streets: ${_progressedStreets.length} (+${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new)'
-                          '${_progressedStreetDetails.isNotEmpty ? ' — ${_progressedStreetDetails.take(4).join(', ')}${_progressedStreetDetails.length > 4 ? '...' : ''}' : ''}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-              ),
-          ],
-        ),
-      ),
+                if (_totalDistanceKm != null)
+                  SizedBox(
+                    width: 280,
+                    child: Card(
+                      margin: const EdgeInsets.all(8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${_totalDistanceKm!.toStringAsFixed(2)} km  •  New: ${_newCoverageKm!.toStringAsFixed(2)} km',
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text(
+                                  'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: () {
+                                      final startLat = double.tryParse(_startLatController.text.trim());
+                                      final startLon = double.tryParse(_startLonController.text.trim());
+                                      if (startLat == null || startLon == null) return;
+                                      final endLat = _endLatController.text.trim().isEmpty
+                                          ? null
+                                          : double.tryParse(_endLatController.text.trim());
+                                      final endLon = _endLonController.text.trim().isEmpty
+                                          ? null
+                                          : double.tryParse(_endLonController.text.trim());
+                                      final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize/gpx')
+                                          .replace(queryParameters: {
+                                        'startLat': startLat.toString(),
+                                        'startLon': startLon.toString(),
+                                        'targetKm': _targetKm.toStringAsFixed(1),
+                                        if (endLat != null && endLon != null) ...{
+                                          'endLat': endLat.toString(),
+                                          'endLon': endLon.toString(),
+                                        },
+                                      });
+                                      downloadGpxUrl(uri.toString());
+                                      if (!kIsWeb) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('GPX download URL copied to clipboard'),
+                                            duration: Duration(seconds: 3),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(Icons.download, size: 16),
+                                    label: const Text('Export GPX'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          Expanded(
+                            child: ListView(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              children: [
+                                for (final name in _completedStreets)
+                                  ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.check_circle, color: Colors.green, size: 18),
+                                    title: Text(name, style: const TextStyle(fontSize: 13)),
+                                    trailing: const Text('100%', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.green)),
+                                  ),
+                                for (final detail in _progressedStreetDetails)
+                                  ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.trending_up, color: Colors.blueAccent, size: 18),
+                                    title: Text(detail.split(' (').first, style: const TextStyle(fontSize: 13)),
+                                    trailing: Text(
+                                      detail.contains('(') ? detail.split('(').last.replaceAll(')', '') : '',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
