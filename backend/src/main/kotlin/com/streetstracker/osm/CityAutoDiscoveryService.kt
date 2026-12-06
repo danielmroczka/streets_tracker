@@ -65,7 +65,6 @@ class CityAutoDiscoveryService(
                     WHERE seg.geom && ST_Expand(ST_StartPoint(act.geom), 0.01)
                   AND ST_DWithin(seg.geom, ST_StartPoint(act.geom), 0.01)
                 )
-                LIMIT 100
                 """.trimIndent()
             ) { rs, _ -> rs.getDouble("lat") to rs.getDouble("lon") }
 
