@@ -25,6 +25,7 @@ class _AdminPageState extends State<AdminPage> {
   int _recalcTotal = 0;
   int _recalcUpdated = 0;
   String _cityDiscoveryStatus = 'idle';
+  String _batchImportStatus = 'idle';
 
   // Config controllers
   final _batchSizeCtrl = TextEditingController(text: '50');
@@ -65,6 +66,7 @@ class _AdminPageState extends State<AdminPage> {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final recalc = data['recalculation'] as Map<String, dynamic>? ?? {};
         final discovery = data['cityDiscovery'] as Map<String, dynamic>? ?? {};
+        final batch = data['batchImport'] as Map<String, dynamic>? ?? {};
         setState(() {
           _recalcRunning = recalc['running'] == true;
           _recalcPaused = data['recalculationPaused'] == true;
@@ -74,6 +76,12 @@ class _AdminPageState extends State<AdminPage> {
           _cityDiscoveryStatus = discovery['running'] == true
               ? 'Running (${discovery['importedCities'] ?? 0} imported)'
               : 'Idle';
+          final batchRunning = batch['running'] == true;
+          final batchEnabled = batch['enabled'] == true;
+          final lastFile = batch['lastProcessedFile'];
+          _batchImportStatus = batchRunning
+              ? 'Running${lastFile != null ? ' ($lastFile)' : ''}'
+              : (batchEnabled ? 'Idle (watcher enabled)' : 'Disabled');
         });
       }
     } catch (_) {}
@@ -223,6 +231,12 @@ class _AdminPageState extends State<AdminPage> {
                   child: ListTile(
                     title: const Text('City Auto-Discovery'),
                     subtitle: Text(_cityDiscoveryStatus),
+                  ),
+                ),
+                Card(
+                  child: ListTile(
+                    title: const Text('Batch Import'),
+                    subtitle: Text(_batchImportStatus),
                   ),
                 ),
                 const SizedBox(height: 20),

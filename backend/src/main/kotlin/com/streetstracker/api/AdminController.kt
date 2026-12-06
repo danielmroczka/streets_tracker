@@ -4,6 +4,8 @@ import com.streetstracker.admin.RuntimeConfigDto
 import com.streetstracker.admin.RuntimeConfigService
 import com.streetstracker.coverage.RecalculateStatusDto
 import com.streetstracker.coverage.StreetCoverageService
+import com.streetstracker.gpx.BatchUploadStatusDto
+import com.streetstracker.gpx.BatchUploadWatcherService
 import com.streetstracker.osm.CityAutoDiscoveryService
 import com.streetstracker.osm.CityDiscoveryStatusDto
 import org.springframework.web.bind.annotation.GetMapping
@@ -16,7 +18,8 @@ import org.springframework.web.bind.annotation.RestController
 data class AdminTasksDto(
     val recalculation: RecalculateStatusDto,
     val recalculationPaused: Boolean,
-    val cityDiscovery: CityDiscoveryStatusDto
+    val cityDiscovery: CityDiscoveryStatusDto,
+    val batchImport: BatchUploadStatusDto
 )
 
 @RestController
@@ -24,7 +27,8 @@ data class AdminTasksDto(
 class AdminController(
     private val runtimeConfigService: RuntimeConfigService,
     private val streetCoverageService: StreetCoverageService,
-    private val cityAutoDiscoveryService: CityAutoDiscoveryService
+    private val cityAutoDiscoveryService: CityAutoDiscoveryService,
+    private val batchUploadWatcherService: BatchUploadWatcherService
 ) {
 
     @GetMapping("/config")
@@ -38,7 +42,8 @@ class AdminController(
     fun getTasks(): AdminTasksDto = AdminTasksDto(
         recalculation = streetCoverageService.getRecalculateStatus(),
         recalculationPaused = streetCoverageService.isRecalculatePaused(),
-        cityDiscovery = cityAutoDiscoveryService.getStatus()
+        cityDiscovery = cityAutoDiscoveryService.getStatus(),
+        batchImport = batchUploadWatcherService.getStatus()
     )
 
     @PostMapping("/tasks/recalculate/pause")

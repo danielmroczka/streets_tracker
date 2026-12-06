@@ -34,13 +34,9 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
 
   Future<void> _loadData() async {
     try {
-      final responses = await Future.wait([
-        http.get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track?tolerance=0.0005')),
-        http.get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/streets')),
-      ]);
-
-      final trackRes = responses[0];
-      final streetsRes = responses[1];
+      final trackRes = await http
+          .get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track?tolerance=0.0005'))
+          .timeout(const Duration(seconds: 10));
 
       if (trackRes.statusCode == 200) {
         final list = jsonDecode(trackRes.body) as List<dynamic>;
@@ -54,15 +50,21 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
         _error = 'Failed to load track (${trackRes.statusCode})';
       }
 
-      if (streetsRes.statusCode == 200) {
-        final list = jsonDecode(streetsRes.body) as List<dynamic>;
-        _streets = list
-            .map((s) => StreetCoverage.fromJson(s as Map<String, dynamic>))
-            .toList();
-      }
-
       if (!mounted) return;
       setState(() => _loading = false);
+
+      // Stage 2: load streets and refine track in the background
+      http
+          .get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/streets'))
+          .then((streetsRes) {
+        if (!mounted || streetsRes.statusCode != 200) return;
+        final list = jsonDecode(streetsRes.body) as List<dynamic>;
+        setState(() {
+          _streets = list
+              .map((s) => StreetCoverage.fromJson(s as Map<String, dynamic>))
+              .toList();
+        });
+      }).catchError((_) {});
 
       // Stage 2: refine track in the background
       http

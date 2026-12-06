@@ -38,7 +38,7 @@ class StreetsTrackerApp extends StatelessWidget {
         colorSchemeSeed: Colors.teal,
         useMaterial3: true,
       ),
-      home: const HomeShell(),
+      home: const SelectionArea(child: HomeShell()),
     );
   }
 }
@@ -58,9 +58,9 @@ class _HomeShellState extends State<HomeShell> {
     'streets',
     'cities',
     'routes',
-    'admin',
     if (kIsWeb) 'strava',
     if (kIsWeb) 'upload',
+    'admin',
   ];
 
   @override
@@ -78,9 +78,9 @@ class _HomeShellState extends State<HomeShell> {
     StreetCheckPage(),
     CitiesPage(),
     RoutePlannerPage(apiBaseUrl: apiBaseUrl),
-    AdminPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) BatchUploadPage(apiBaseUrl: apiBaseUrl),
+    AdminPage(apiBaseUrl: apiBaseUrl),
   ];
 
   @override
@@ -112,10 +112,6 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.route),
             label: 'Routes',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.admin_panel_settings),
-            label: 'Admin',
-          ),
           if (kIsWeb)
             NavigationDestination(
               icon: Icon(Icons.sync),
@@ -126,6 +122,10 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.folder_copy_outlined),
               label: 'Batch Upload',
             ),
+          NavigationDestination(
+            icon: Icon(Icons.admin_panel_settings),
+            label: 'Admin',
+          ),
         ],
       ),
     );
