@@ -142,6 +142,7 @@ class RouteOptimizerService(
         var currentKey = startKey
         var currentDistM = 0.0
         var lastSegmentId: Long? = null
+        var lastStreetName: String? = null
 
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
 
@@ -169,9 +170,11 @@ class RouteOptimizerService(
                 val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * 5.0 else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
                 val deadEndPenalty = if (isDeadEnd) edge.lengthM * 3.0 else 0.0
+                val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) 300.0 else 0.0
+                val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.2..0.95) 150.0 else 0.0
                 val jitter = if (rng != null) rng.nextDouble() * 120.0 else 0.0
 
-                val score = newReward * 3.0 - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1) + jitter
+                val score = newReward * 3.0 + sameStreetBonus + nearCompletionBonus - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1) + jitter
                 if (score > bestScore) {
                     bestScore = score
                     bestEdge = edge
@@ -186,6 +189,7 @@ class RouteOptimizerService(
             visitedSegmentIds.add(bestEdge.segmentId)
             currentDistM += bestEdge.lengthM
             lastSegmentId = bestEdge.segmentId
+            lastStreetName = bestEdge.streetName
             currentKey = bestEdge.to
         }
 
