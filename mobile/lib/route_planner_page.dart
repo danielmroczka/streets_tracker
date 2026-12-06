@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class RoutePlannerPage extends StatefulWidget {
   const RoutePlannerPage({super.key, required this.apiBaseUrl});
@@ -31,7 +31,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   double? _newCoverageKm;
   double? _repetitionKm;
   double? _newCoverageRatio;
-  List<String> _streetNames = [];
   List<String> _completedStreets = [];
   List<String> _progressedStreets = [];
   List<LatLng> _routePoints = [];
@@ -98,9 +97,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
         _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
         _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
-        _streetNames = (data['streetNames'] as List<dynamic>? ?? [])
-            .map((e) => e.toString())
-            .toList();
         _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
             .map((e) => e.toString())
             .toList();
@@ -135,9 +131,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
           _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
           _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
-          _streetNames = (data['streetNames'] as List<dynamic>? ?? [])
-              .map((e) => e.toString())
-              .toList();
           _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
               .map((e) => e.toString())
               .toList();
@@ -423,7 +416,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                     'endLon': endLon.toString(),
                                   },
                                 });
-                                launchUrl(uri, mode: LaunchMode.externalApplication);
+                                Clipboard.setData(ClipboardData(text: uri.toString()));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('GPX download URL copied to clipboard'),
+                                    duration: Duration(seconds: 3),
+                                  ),
+                                );
                               },
                               icon: const Icon(Icons.download, size: 16),
                               label: const Text('GPX'),

@@ -178,7 +178,14 @@ class RouteOptimizerService(
 
     private fun buildResult(edges: List<GraphEdge>): OptimalRouteDto {
         if (edges.isEmpty()) {
-            return OptimalRouteDto(0.0, 0.0, 0.0, 0.0, emptyList(), emptyList())
+            return OptimalRouteDto(
+                totalDistanceKm = 0.0,
+                newCoverageKm = 0.0,
+                repetitionKm = 0.0,
+                newCoverageRatio = 0.0,
+                streetNames = emptyList(),
+                points = emptyList()
+            )
         }
 
         val seenSegments = mutableSetOf<Long>()
