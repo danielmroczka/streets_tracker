@@ -194,6 +194,9 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
                                 );
                               },
                             ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
