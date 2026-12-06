@@ -58,6 +58,17 @@ data class StreetGeometryDto(
     val coveredSegments: List<List<TrackPoint>>
 )
 
+data class CityStreetProgressDto(
+    val name: String,
+    val coveredPercent: Int
+)
+
+data class CityDetailsDto(
+    val boundary: List<TrackPoint>,
+    val completedStreets: List<String>,
+    val inProgressStreets: List<CityStreetProgressDto>
+)
+
 @Service
 class StreetCoverageService(
     private val jdbcTemplate: JdbcTemplate,
@@ -381,6 +392,55 @@ class StreetCoverageService(
         }, cityId, cityId, safeTolerance)
 
         return grouped.values.toList()
+    }
+
+    fun getCityDetails(cityId: Long): CityDetailsDto {
+        val boundarySql = """
+            WITH city_poly AS (
+                SELECT COALESCE(
+                    (SELECT ST_GeometryN(boundary, 1) FROM cities WHERE id = ? AND boundary IS NOT NULL),
+                    (SELECT ST_Envelope(ST_Extent(seg.geom))
+                     FROM street_segments seg
+                     JOIN streets s ON s.id = seg.street_id
+                     WHERE s.city_id = ?)
+                ) AS geom
+            )
+            SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
+            FROM city_poly, LATERAL ST_DumpPoints(ST_ExteriorRing(city_poly.geom)) AS dp
+            WHERE city_poly.geom IS NOT NULL
+        """.trimIndent()
+
+        val boundary = jdbcTemplate.query(boundarySql, { rs, _ ->
+            TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
+        }, cityId, cityId)
+
+        val streetsSql = """
+            SELECT
+                s.name,
+                CASE WHEN SUM(seg.length_m) > 0
+                    THEN LEAST(100, ROUND((SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) * 100)::int)
+                    ELSE 0
+                END AS pct
+            FROM streets s
+            JOIN street_segments seg ON seg.street_id = s.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            WHERE s.city_id = ?
+            GROUP BY s.id, s.name
+            HAVING SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) > 0
+            ORDER BY pct DESC, s.name ASC
+        """.trimIndent()
+
+        val completed = mutableListOf<String>()
+        val inProgress = mutableListOf<CityStreetProgressDto>()
+        jdbcTemplate.query(streetsSql, { rs ->
+            val name = rs.getString("name") ?: ""
+            val pct = rs.getInt("pct")
+            if (name.isNotBlank()) {
+                if (pct >= 99) completed.add(name) else inProgress.add(CityStreetProgressDto(name, pct))
+            }
+        }, cityId)
+
+        return CityDetailsDto(boundary, completed, inProgress)
     }
 
     fun geocodeAddress(query: String): GeocodeResultDto? {

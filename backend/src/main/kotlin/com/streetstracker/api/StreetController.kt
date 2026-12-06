@@ -1,6 +1,7 @@
 package com.streetstracker.api
 
 import com.streetstracker.coverage.CityCoverageDto
+import com.streetstracker.coverage.CityDetailsDto
 import com.streetstracker.coverage.GeocodeResultDto
 import com.streetstracker.coverage.RecalculateStatusDto
 import com.streetstracker.coverage.StreetCoverageDto
@@ -74,6 +75,10 @@ class StreetController(
         @RequestParam(defaultValue = "0.0001") tolerance: Double
     ): List<List<TrackPoint>> =
         streetCoverageService.getCityActivityTracks(cityId, tolerance)
+
+    @GetMapping("/cities/{cityId}/details")
+    fun cityDetails(@PathVariable cityId: Long): CityDetailsDto =
+        streetCoverageService.getCityDetails(cityId)
 
     @GetMapping("/geocode")
     fun geocode(@RequestParam q: String): ResponseEntity<GeocodeResultDto> {
