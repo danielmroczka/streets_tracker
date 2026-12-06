@@ -48,3 +48,9 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added `RoutePlannerPage` in `mobile/` with start/end coordinate inputs, target distance slider, coverage summary, and `flutter_map` route visualization.
 - **GraalVM Native Image Evaluation:**
   - Evaluated `org.graalvm.buildtools.native` (`0.10.4`) in `backend/build.gradle`: stack (`spring-boot-starter-jdbc`, Flyway, Jackson) is AOT-compatible, while `springdoc-openapi-starter-webmvc-ui` and `kotlin-reflect` may need reflection hints. Local/CI environments currently use Temurin/HotSpot JDK rather than GraalVM JDK 21, so `nativeCompile` is not yet exercised in CI.
+
+## 2026-12-06 — Admin Panel & Runtime Configuration
+- **Origin:** User requirement update.
+- **Added to `SPEC.md` & `PLAN.md`:**
+  - Admin Panel to monitor active background tasks with **Pause**, **Resume**, and **Stop** controls.
+  - Runtime-modifiable configuration parameters (recalculation batch size, worker count, spatial tolerances, default list limits) that take effect immediately without restarting the backend.

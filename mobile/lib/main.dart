@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'activity_map_page.dart';
+import 'admin_page.dart';
 import 'batch_upload_page.dart';
 import 'route_planner_page.dart';
 import 'city_map_page.dart';
@@ -57,6 +58,7 @@ class _HomeShellState extends State<HomeShell> {
     'streets',
     'cities',
     'routes',
+    'admin',
     if (kIsWeb) 'strava',
     if (kIsWeb) 'upload',
   ];
@@ -76,6 +78,7 @@ class _HomeShellState extends State<HomeShell> {
     StreetCheckPage(),
     CitiesPage(),
     RoutePlannerPage(apiBaseUrl: apiBaseUrl),
+    AdminPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) BatchUploadPage(apiBaseUrl: apiBaseUrl),
   ];
@@ -108,6 +111,10 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.route),
             label: 'Routes',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.admin_panel_settings),
+            label: 'Admin',
           ),
           if (kIsWeb)
             NavigationDestination(

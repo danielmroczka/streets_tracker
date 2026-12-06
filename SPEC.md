@@ -44,6 +44,10 @@ Track which streets a user has walked across multiple cities, visualize exact se
     - Target distance (km)
     - Start point and optional end point (loop or point-to-point)
   - **Optimization goals:** Maximize *new* street coverage, minimize total time/distance, and minimize repetition of already-walked streets.
+- **Admin Panel & Runtime Configuration:**
+  - View currently running background tasks (e.g., coverage recalculation, city auto-discovery) with live progress.
+  - Control running tasks: **Pause**, **Resume**, and **Stop**.
+  - View and modify runtime parameters (batch size, worker count, spatial buffer/distance tolerances, default pagination limits) without restarting the backend server.
 
 ## 3. Non-Functional Requirements
 - **Local-First & Cross-Platform:** Backend, database, and map data run locally without mandatory cloud dependencies, and the backend must run on any OS (Windows, Linux, macOS).

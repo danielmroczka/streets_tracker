@@ -26,3 +26,7 @@
 - [x] Implement route optimizer (maximize new street coverage, minimize repetition, target km, start/end points).
 - [x] Add Strava OAuth2 API sync (Web-only, Walk/Run filter, resumable progress bar + retry + auto-sync config).
 - [x] Evaluate GraalVM Native Image compilation for the backend.
+
+## Phase 5: Admin Panel & Runtime Configuration
+- [x] Add `RuntimeConfigService` and `AdminController` for live parameter updates without restart and task pause/resume/stop controls.
+- [x] Add Flutter `AdminPage` for task management and runtime settings.

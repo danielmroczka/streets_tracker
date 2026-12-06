@@ -1,6 +1,7 @@
 package com.streetstracker.coverage
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.admin.RuntimeConfigService
 import com.streetstracker.gpx.TrackPoint
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
@@ -60,10 +61,24 @@ data class StreetGeometryDto(
 @Service
 class StreetCoverageService(
     private val jdbcTemplate: JdbcTemplate,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val runtimeConfigService: RuntimeConfigService
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val recalculating = AtomicBoolean(false)
+    private val recalcPaused = AtomicBoolean(false)
+
+    fun isRecalculatePaused(): Boolean = recalcPaused.get()
+
+    fun pauseRecalculate(): RecalculateStatusDto {
+        recalcPaused.set(true)
+        return getRecalculateStatus()
+    }
+
+    fun resumeRecalculate(): RecalculateStatusDto {
+        recalcPaused.set(false)
+        return getRecalculateStatus()
+    }
     private val totalSegments = AtomicInteger(0)
     private val processedSegments = AtomicInteger(0)
     private val updatedSegments = AtomicInteger(0)
@@ -106,14 +121,20 @@ class StreetCoverageService(
                     totalSegments.set(ids.size)
                     log.info("Starting async coverage recalculation for cityId={} ({} segments)", cityId, ids.size)
 
-                    val batchSize = 50
+                    val batchSize = runtimeConfigService.getRecalcBatchSize()
                     val chunks = ids.chunked(batchSize)
-                    val workerCount = 4
+                    val workerCount = runtimeConfigService.getRecalcWorkers()
                     val executor = java.util.concurrent.Executors.newFixedThreadPool(workerCount)
                     try {
                         val futures = chunks.map { chunk ->
                             executor.submit {
+                                while (recalcPaused.get() && recalculating.get()) {
+                                    Thread.sleep(250)
+                                }
                                 if (!recalculating.get()) return@submit
+                                val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
+                                val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
+                                val quadSegs = runtimeConfigService.getRecalcQuadSegs()
                                 val placeholders = chunk.joinToString(",") { "?" }
                                 val sql = """
                                     INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
@@ -127,13 +148,13 @@ class StreetCoverageService(
                                         SELECT ST_Union(
                                             ST_Buffer(
                                                 ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                                                0.00028,
-                                                2
+                                                ?,
+                                                ?
                                             )
                                         ) AS union_geom
                                         FROM activities act
                                         WHERE seg.geom && ST_Expand(act.geom, 0.0004)
-                                          AND ST_DWithin(seg.geom::geography, act.geom::geography, 25.0)
+                                          AND ST_DWithin(seg.geom, act.geom, ?)
                                     ) buffered ON buffered.union_geom IS NOT NULL
                                     WHERE seg.id IN ($placeholders)
                                     ON CONFLICT (segment_id) DO UPDATE SET
@@ -141,7 +162,8 @@ class StreetCoverageService(
                                         covered_geom = EXCLUDED.covered_geom,
                                         updated_at = NOW()
                                 """.trimIndent()
-                                val updated = jdbcTemplate.update(sql, *chunk.toTypedArray())
+                                val params = arrayOf<Any>(bufferDeg, quadSegs, dWithinDeg, *chunk.toTypedArray())
+                                val updated = jdbcTemplate.update(sql, *params)
                                 updatedSegments.addAndGet(updated)
                                 processedSegments.addAndGet(chunk.size)
                             }

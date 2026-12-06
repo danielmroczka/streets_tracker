@@ -1,0 +1,265 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+class AdminPage extends StatefulWidget {
+  const AdminPage({super.key, required this.apiBaseUrl});
+
+  final String apiBaseUrl;
+
+  @override
+  State<AdminPage> createState() => _AdminPageState();
+}
+
+class _AdminPageState extends State<AdminPage> {
+  Timer? _pollTimer;
+  bool _loading = true;
+  String? _statusMessage;
+
+  // Task state
+  bool _recalcRunning = false;
+  bool _recalcPaused = false;
+  int _recalcProcessed = 0;
+  int _recalcTotal = 0;
+  int _recalcUpdated = 0;
+  String _cityDiscoveryStatus = 'idle';
+
+  // Config controllers
+  final _batchSizeCtrl = TextEditingController(text: '50');
+  final _workersCtrl = TextEditingController(text: '2');
+  final _bufferDegCtrl = TextEditingController(text: '0.00028');
+  final _dWithinDegCtrl = TextEditingController(text: '0.0003');
+  final _quadSegsCtrl = TextEditingController(text: '2');
+  final _activityLimitCtrl = TextEditingController(text: '200');
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAll();
+    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) => _loadTasks());
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _batchSizeCtrl.dispose();
+    _workersCtrl.dispose();
+    _bufferDegCtrl.dispose();
+    _dWithinDegCtrl.dispose();
+    _quadSegsCtrl.dispose();
+    _activityLimitCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAll() async {
+    await Future.wait([_loadTasks(), _loadConfig()]);
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _loadTasks() async {
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/tasks'));
+      if (res.statusCode == 200 && mounted) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final recalc = data['recalculation'] as Map<String, dynamic>? ?? {};
+        final discovery = data['cityDiscovery'] as Map<String, dynamic>? ?? {};
+        setState(() {
+          _recalcRunning = recalc['running'] == true;
+          _recalcPaused = data['recalculationPaused'] == true;
+          _recalcProcessed = (recalc['processedSegments'] as num?)?.toInt() ?? 0;
+          _recalcTotal = (recalc['totalSegments'] as num?)?.toInt() ?? 0;
+          _recalcUpdated = (recalc['updatedSegments'] as num?)?.toInt() ?? 0;
+          _cityDiscoveryStatus = discovery['running'] == true
+              ? 'Running (${discovery['importedCities'] ?? 0} imported)'
+              : 'Idle';
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadConfig() async {
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/config'));
+      if (res.statusCode == 200 && mounted) {
+        final cfg = jsonDecode(res.body) as Map<String, dynamic>;
+        _batchSizeCtrl.text = '${cfg['recalcBatchSize'] ?? 50}';
+        _workersCtrl.text = '${cfg['recalcWorkers'] ?? 2}';
+        _bufferDegCtrl.text = '${cfg['recalcBufferDeg'] ?? 0.00028}';
+        _dWithinDegCtrl.text = '${cfg['recalcDWithinDeg'] ?? 0.0003}';
+        _quadSegsCtrl.text = '${cfg['recalcQuadSegs'] ?? 2}';
+        _activityLimitCtrl.text = '${cfg['activityListDefaultLimit'] ?? 200}';
+      }
+    } catch (e) {
+      if (mounted) setState(() => _statusMessage = 'Failed to load config: $e');
+    }
+  }
+
+  Future<void> _saveConfig() async {
+    try {
+      final body = jsonEncode({
+        'recalcBatchSize': int.tryParse(_batchSizeCtrl.text.trim()) ?? 50,
+        'recalcWorkers': int.tryParse(_workersCtrl.text.trim()) ?? 2,
+        'recalcBufferDeg': double.tryParse(_bufferDegCtrl.text.trim()) ?? 0.00028,
+        'recalcDWithinDeg': double.tryParse(_dWithinDegCtrl.text.trim()) ?? 0.0003,
+        'recalcQuadSegs': int.tryParse(_quadSegsCtrl.text.trim()) ?? 2,
+        'activityListDefaultLimit': int.tryParse(_activityLimitCtrl.text.trim()) ?? 200,
+      });
+      final res = await http.put(
+        Uri.parse('${widget.apiBaseUrl}/admin/config'),
+        headers: {'Content-Type': 'application/json'},
+        body: body,
+      );
+      if (res.statusCode == 200 && mounted) {
+        setState(() => _statusMessage = 'Configuration saved (applied immediately).');
+      } else if (mounted) {
+        setState(() => _statusMessage = 'Save failed (${res.statusCode})');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _statusMessage = 'Error saving config: $e');
+    }
+  }
+
+  Future<void> _controlRecalc(String action) async {
+    try {
+      await http.post(Uri.parse('${widget.apiBaseUrl}/admin/tasks/recalculate/$action'));
+      await _loadTasks();
+    } catch (e) {
+      if (mounted) setState(() => _statusMessage = 'Action failed: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = _recalcTotal > 0 ? _recalcProcessed / _recalcTotal : null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Admin Panel'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadAll,
+            tooltip: 'Refresh',
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (_statusMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      _statusMessage!,
+                      style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                    ),
+                  ),
+                const Text(
+                  'Background Tasks',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Coverage Recalculation',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            Chip(
+                              label: Text(
+                                _recalcRunning
+                                    ? (_recalcPaused ? 'PAUSED' : 'RUNNING')
+                                    : 'IDLE',
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_recalcRunning || _recalcTotal > 0) ...[
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(value: progress),
+                          const SizedBox(height: 6),
+                          Text('$_recalcProcessed / $_recalcTotal segments ($_recalcUpdated updated)'),
+                        ],
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (_recalcRunning && !_recalcPaused)
+                              OutlinedButton.icon(
+                                onPressed: () => _controlRecalc('pause'),
+                                icon: const Icon(Icons.pause),
+                                label: const Text('Pause'),
+                              ),
+                            if (_recalcRunning && _recalcPaused)
+                              FilledButton.icon(
+                                onPressed: () => _controlRecalc('resume'),
+                                icon: const Icon(Icons.play_arrow),
+                                label: const Text('Resume'),
+                              ),
+                            if (_recalcRunning)
+                              OutlinedButton.icon(
+                                onPressed: () => _controlRecalc('stop'),
+                                icon: const Icon(Icons.stop),
+                                label: const Text('Stop'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Card(
+                  child: ListTile(
+                    title: const Text('City Auto-Discovery'),
+                    subtitle: Text(_cityDiscoveryStatus),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Runtime Parameters (No Restart Needed)',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                _numField(_batchSizeCtrl, 'Recalc Batch Size (10 - 1000)'),
+                _numField(_workersCtrl, 'Recalc Parallel Workers (1 - 8)'),
+                _numField(_bufferDegCtrl, 'Recalc Buffer Degrees (e.g. 0.00028)'),
+                _numField(_dWithinDegCtrl, 'Recalc DWithin Degrees (e.g. 0.0003)'),
+                _numField(_quadSegsCtrl, 'Recalc Buffer Quad Segs (1 - 8)'),
+                _numField(_activityLimitCtrl, 'Default Activity List Limit (20 - 1000)'),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _saveConfig,
+                  icon: const Icon(Icons.save),
+                  label: const Text('Save Runtime Parameters'),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _numField(TextEditingController ctrl, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: ctrl,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+        keyboardType: TextInputType.number,
+      ),
+    );
+  }
+}
