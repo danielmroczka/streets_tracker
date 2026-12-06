@@ -356,7 +356,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       onPressed: _loading
                           ? null
                           : () {
-                              _variant = 0;
+                              if (_totalDistanceKm != null) {
+                                _variant++;
+                              } else {
+                                _variant = 0;
+                              }
                               _optimizeRoute();
                             },
                       icon: _loading
