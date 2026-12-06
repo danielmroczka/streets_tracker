@@ -69,6 +69,8 @@ class StreetCoverageService(
     private val recalcPaused = AtomicBoolean(false)
 
     fun isRecalculatePaused(): Boolean = recalcPaused.get()
+    fun getCurrentRecalcCity(): String? = currentRecalcCity
+    fun getCurrentRecalcSegmentId(): Long? = currentRecalcSegmentId
 
     fun pauseRecalculate(): RecalculateStatusDto {
         recalcPaused.set(true)
@@ -83,6 +85,8 @@ class StreetCoverageService(
     private val processedSegments = AtomicInteger(0)
     private val updatedSegments = AtomicInteger(0)
     @Volatile private var lastRecalcError: String? = null
+    @Volatile private var currentRecalcCity: String? = null
+    @Volatile private var currentRecalcSegmentId: Long? = null
 
     fun getRecalculateStatus(): RecalculateStatusDto = RecalculateStatusDto(
         running = recalculating.get(),
@@ -163,6 +167,15 @@ class StreetCoverageService(
                                         updated_at = NOW()
                                 """.trimIndent()
                                 val params = arrayOf<Any>(bufferDeg, quadSegs, dWithinDeg, *chunk.toTypedArray())
+                                val firstId = chunk.firstOrNull()
+                                if (firstId != null) {
+                                    currentRecalcSegmentId = firstId
+                                    currentRecalcCity = jdbcTemplate.query(
+                                        "SELECT c.name FROM street_segments seg JOIN streets s ON s.id = seg.street_id JOIN cities c ON c.id = s.city_id WHERE seg.id = ? LIMIT 1",
+                                        { rs, _ -> rs.getString("name") },
+                                        firstId
+                                    ).firstOrNull()
+                                }
                                 val updated = jdbcTemplate.update(sql, *params)
                                 updatedSegments.addAndGet(updated)
                                 processedSegments.addAndGet(chunk.size)

@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController
 data class AdminTasksDto(
     val recalculation: RecalculateStatusDto,
     val recalculationPaused: Boolean,
+    val currentCity: String?,
+    val currentSegmentId: Long?,
     val cityDiscovery: CityDiscoveryStatusDto,
     val batchImport: BatchUploadStatusDto
 )
@@ -42,6 +44,8 @@ class AdminController(
     fun getTasks(): AdminTasksDto = AdminTasksDto(
         recalculation = streetCoverageService.getRecalculateStatus(),
         recalculationPaused = streetCoverageService.isRecalculatePaused(),
+        currentCity = streetCoverageService.getCurrentRecalcCity(),
+        currentSegmentId = streetCoverageService.getCurrentRecalcSegmentId(),
         cityDiscovery = cityAutoDiscoveryService.getStatus(),
         batchImport = batchUploadWatcherService.getStatus()
     )

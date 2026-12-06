@@ -26,6 +26,8 @@ class _AdminPageState extends State<AdminPage> {
   int _recalcProcessed = 0;
   int _recalcTotal = 0;
   int _recalcUpdated = 0;
+  String? _recalcCurrentCity;
+  int? _recalcCurrentSegmentId;
   String _cityDiscoveryStatus = 'idle';
   String _batchImportStatus = 'idle';
 
@@ -75,6 +77,8 @@ class _AdminPageState extends State<AdminPage> {
           _recalcProcessed = (recalc['processedSegments'] as num?)?.toInt() ?? 0;
           _recalcTotal = (recalc['totalSegments'] as num?)?.toInt() ?? 0;
           _recalcUpdated = (recalc['updatedSegments'] as num?)?.toInt() ?? 0;
+          _recalcCurrentCity = data['currentCity'] as String?;
+          _recalcCurrentSegmentId = (data['currentSegmentId'] as num?)?.toInt();
           _cityDiscoveryStatus = discovery['running'] == true
               ? 'Running (${discovery['importedCities'] ?? 0} imported)'
               : 'Idle';
@@ -200,6 +204,11 @@ class _AdminPageState extends State<AdminPage> {
                           LinearProgressIndicator(value: progress),
                           const SizedBox(height: 6),
                           Text('$_recalcProcessed / $_recalcTotal segments ($_recalcUpdated updated)'),
+                          if (_recalcRunning && (_recalcCurrentCity != null || _recalcCurrentSegmentId != null))
+                            Text(
+                              'Analyzing: ${_recalcCurrentCity ?? 'Unknown'} (segment #${_recalcCurrentSegmentId ?? '-'})',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                         ],
                         const SizedBox(height: 10),
                         Wrap(
