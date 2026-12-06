@@ -866,11 +866,20 @@ class _CitiesPageState extends State<CitiesPage> {
   List<CityCoverage> _cities = const [];
   String _sortBy = 'pct';
   bool _sortAsc = false;
+  String _searchQuery = '';
+  final _citySearchCtrl = TextEditingController();
   int _pageSize = 25;
   int _currentPage = 0;
 
   List<CityCoverage> get _sortedCities {
-    final copy = List<CityCoverage>.from(_cities);
+    final q = _searchQuery.trim().toLowerCase();
+    final copy = q.isEmpty
+        ? List<CityCoverage>.from(_cities)
+        : _cities
+            .where((c) =>
+                c.cityName.toLowerCase().contains(q) ||
+                (c.country?.toLowerCase().contains(q) ?? false))
+            .toList();
     copy.sort((a, b) {
       int cmp;
       if (_sortBy == 'pct') {
@@ -892,6 +901,7 @@ class _CitiesPageState extends State<CitiesPage> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _citySearchCtrl.dispose();
     super.dispose();
   }
 
@@ -1079,6 +1089,31 @@ class _CitiesPageState extends State<CitiesPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Row(
                 children: [
+                  SizedBox(
+                    width: 220,
+                    child: TextField(
+                      controller: _citySearchCtrl,
+                      decoration: InputDecoration(
+                        hintText: 'Filter cities...',
+                        prefixIcon: const Icon(Icons.search, size: 18),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 16),
+                                onPressed: () => setState(() {
+                                  _citySearchCtrl.clear();
+                                  _searchQuery = '';
+                                  _currentPage = 0;
+                                }),
+                              )
+                            : null,
+                      ),
+                      onChanged: (v) => setState(() {
+                        _searchQuery = v;
+                        _currentPage = 0;
+                      }),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   ChoiceChip(
                     label: Text('Name ${_sortBy == 'name' ? (_sortAsc ? '↑' : '↓') : ''}'),
                     selected: _sortBy == 'name',
