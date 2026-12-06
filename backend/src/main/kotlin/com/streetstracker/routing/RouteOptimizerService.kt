@@ -294,7 +294,14 @@ class RouteOptimizerService(
 
     fun evaluateRoute(points: List<TrackPoint>): OptimalRouteDto {
         if (points.size < 2) {
-            return OptimalRouteDto(0.0, 0.0, 0.0, 0.0, emptyList(), emptyList(), emptyList(), points)
+            return OptimalRouteDto(
+                totalDistanceKm = 0.0,
+                newCoverageKm = 0.0,
+                repetitionKm = 0.0,
+                newCoverageRatio = 0.0,
+                streetNames = emptyList(),
+                points = points
+            )
         }
 
         var totalM = 0.0
