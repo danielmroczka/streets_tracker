@@ -482,46 +482,6 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                         '${_currentStreet!.totalLengthM.round()}m) — '
                         '${_currentStreet!.remainingLengthM.round()}m left',
                       ),
-                      if (_streetSegments.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 200,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: FlutterMap(
-                              options: MapOptions(
-                                initialCenter: LatLng(
-                                  double.tryParse(_latController.text) ?? 52.224522,
-                                  double.tryParse(_lonController.text) ?? 20.961315,
-                                ),
-                                initialZoom: 15,
-                              ),
-                              children: [
-                                TileLayer(
-                                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                  userAgentPackageName: 'com.streetstracker.app',
-                                ),
-                                PolylineLayer(
-                                  polylines: [
-                                    for (final seg in _streetSegments)
-                                      Polyline(
-                                        points: seg,
-                                        strokeWidth: 4,
-                                        color: Colors.red.shade600,
-                                      ),
-                                    for (final cov in _coveredSegments)
-                                      Polyline(
-                                        points: cov,
-                                        strokeWidth: 5,
-                                        color: Colors.green,
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
