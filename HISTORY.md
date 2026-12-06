@@ -60,3 +60,13 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - `GET /api/v1/routes/optimize/gpx` endpoint to export the optimized route as a `.gpx` file.
   - Per-route street breakdown (`completedStreets` and `progressedStreets`) in `OptimalRouteDto` and `RoutePlannerPage`.
   - Map-tap start/end selection and compact collapsible UI in `RoutePlannerPage`.
+
+## 2026-12-06 — Route Variants, Direction Arrows, Street Report & Build Optimizations
+- **Route Optimizer UX & Features:**
+  - Added `variant` parameter and route history navigation (`← / →`, reset on parameter change).
+  - Added color-coded route segments (blue = new, red = repetition), direction arrows, and prominent end marker.
+  - Added right-side street report (`Completed streets` and `Progressed streets` with `+%` gain) and custom route editing (`POST /api/v1/routes/evaluate`).
+  - Named exported GPX files `<city>-<YYYYMMDD-HHmm>.gpx` with direct browser download.
+- **Performance & Build:**
+  - Added Gradle 9.9.2 wrapper (`gradlew`, `gradlew.bat`) and `backend/gradle.properties` (build cache, configuration cache, parallel builds).
+  - Optimized `getCityActivityTracks` using `cities.boundary` spatial intersection and planar `ST_Buffer` in coverage recalculation.

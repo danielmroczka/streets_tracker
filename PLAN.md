@@ -23,7 +23,7 @@
 - [x] Add browser-based activity management (multi-file GPX/TCX/ZIP upload, list, batch delete, route map) and city-level coverage dashboard.
 
 ## Phase 4: Optimal Route Planning & Strava API
-- [x] Implement route optimizer (maximize new street coverage, minimize repetition, target km, start/end points, map-tap selection, street completion breakdown, and GPX export).
+- [x] Implement route optimizer (maximize new street coverage, minimize repetition, target km, start/end points, map-tap selection, route variants & history, custom waypoint editing, street completion breakdown, color-coded segments + direction arrows, and GPX export).
 - [x] Add Strava OAuth2 API sync (Web-only, Walk/Run filter, resumable progress bar + retry + auto-sync config).
 - [x] Evaluate GraalVM Native Image compilation for the backend.
 
