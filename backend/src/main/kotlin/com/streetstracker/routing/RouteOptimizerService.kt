@@ -103,7 +103,14 @@ class RouteOptimizerService(
 
         val (nodes, adjacency) = buildGraph(segments)
         val startKey = findNearestNode(nodes, startLat, startLon)
-            ?: return OptimalRouteDto(0.0, 0.0, 0.0, 0.0, emptyList(), emptyList())
+            ?: return OptimalRouteDto(
+                totalDistanceKm = 0.0,
+                newCoverageKm = 0.0,
+                repetitionKm = 0.0,
+                newCoverageRatio = 0.0,
+                streetNames = emptyList(),
+                points = emptyList()
+            )
 
         val targetKey = if (endLat != null && endLon != null) {
             findNearestNode(nodes, endLat, endLon) ?: startKey
