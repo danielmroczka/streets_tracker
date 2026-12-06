@@ -100,7 +100,7 @@ class StreetCoverageService(
                     totalSegments.set(ids.size)
                     log.info("Starting async coverage recalculation for cityId={} ({} segments)", cityId, ids.size)
 
-                    val batchSize = 500
+                    val batchSize = 50
                     for (chunk in ids.chunked(batchSize)) {
                         if (!recalculating.get()) break
                         val placeholders = chunk.joinToString(",") { "?" }
