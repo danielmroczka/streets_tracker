@@ -104,7 +104,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             .map((e) => e.toString())
             .toList();
         _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
-            .map((e) => '${e['name']} (${e['beforePct']}% → ${e['afterPct']}%)')
+            .map((e) {
+              final before = (e['beforePct'] as num?)?.toInt() ?? 0;
+              final after = (e['afterPct'] as num?)?.toInt() ?? 0;
+              final delta = (after - before).clamp(0, 100);
+              return '${e['name']}||+$delta%';
+            })
             .toList();
         _routeSegments = (data['segments'] as List<dynamic>? ?? [])
             .map((seg) => (
@@ -147,7 +152,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
               .map((e) => e.toString())
               .toList();
           _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
-              .map((e) => '${e['name']} (${e['beforePct']}% → ${e['afterPct']}%)')
+              .map((e) {
+                final before = (e['beforePct'] as num?)?.toInt() ?? 0;
+                final after = (e['afterPct'] as num?)?.toInt() ?? 0;
+                final delta = (after - before).clamp(0, 100);
+                return '${e['name']}||+$delta%';
+              })
               .toList();
         });
       }
@@ -479,23 +489,45 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           const Divider(height: 1),
                           Expanded(
                             child: ListView(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               children: [
+                                Text(
+                                  'Completed streets: ${_completedStreets.length}',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                                const SizedBox(height: 4),
                                 for (final name in _completedStreets)
-                                  ListTile(
-                                    dense: true,
-                                    leading: const Icon(Icons.check_circle, color: Colors.green, size: 18),
-                                    title: Text(name, style: const TextStyle(fontSize: 13)),
-                                    trailing: const Text('100%', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.green)),
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 2),
+                                    child: Text('- $name', style: const TextStyle(fontSize: 13)),
                                   ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Progressed streets: ${_progressedStreetDetails.length}',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                                const SizedBox(height: 4),
                                 for (final detail in _progressedStreetDetails)
-                                  ListTile(
-                                    dense: true,
-                                    leading: const Icon(Icons.trending_up, color: Colors.blueAccent, size: 18),
-                                    title: Text(detail.split(' (').first, style: const TextStyle(fontSize: 13)),
-                                    trailing: Text(
-                                      detail.contains('(') ? detail.split('(').last.replaceAll(')', '') : '',
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 2),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '- ${detail.split('||').first}',
+                                            style: const TextStyle(fontSize: 13),
+                                          ),
+                                        ),
+                                        Text(
+                                          detail.split('||').last,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.blueAccent,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                               ],
