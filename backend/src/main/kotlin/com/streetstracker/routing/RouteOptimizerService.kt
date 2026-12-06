@@ -484,8 +484,8 @@ class RouteOptimizerService(
             for (edge in adjacency[u].orEmpty()) {
                 // Strongly prefer unwalked/unvisited edges on return path to avoid backtracking
                 val weight = when {
-                    edge.segmentId in visitedSegmentIds -> edge.lengthM * 10.0
-                    edge.coveredRatio >= 0.9 -> edge.lengthM * 2.0
+                    edge.segmentId in visitedSegmentIds -> edge.lengthM * 50.0
+                    edge.coveredRatio >= 0.9 -> edge.lengthM * 2.5
                     else -> edge.lengthM
                 }
                 val nc = c + weight
