@@ -36,7 +36,7 @@ class OsmImportService(
         "https://maps.mail.ru/osm/tools/overpass/api"
     )
 
-    fun importCityStreets(cityName: String, country: String? = null): OsmImportSummary {
+    fun importCityStreets(cityName: String, country: String? = null, fastOnly: Boolean = false): OsmImportSummary {
         val query = """
             [out:json][timeout:60];
             area["name"="${escapeOverpass(cityName)}"]["boundary"="administrative"]->.searchArea;
@@ -48,7 +48,7 @@ class OsmImportService(
             out skel qt;
         """.trimIndent()
 
-        val responseBody = fetchFromOverpassWithFallback(cityName, query)
+        val responseBody = fetchFromOverpassWithFallback(cityName, query, fastOnly)
 
         val root = objectMapper.readTree(responseBody)
         val elements = root.path("elements")
@@ -138,10 +138,11 @@ class OsmImportService(
         .connectTimeout(Duration.ofSeconds(10))
         .build()
 
-    private fun fetchFromOverpassWithFallback(cityName: String, query: String): String {
+    private fun fetchFromOverpassWithFallback(cityName: String, query: String, fastOnly: Boolean = false): String {
         val errors = mutableListOf<String>()
         val formBody = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
-        for (baseUrl in overpassEndpoints) {
+        val endpoints = if (fastOnly) listOf(overpassEndpoints.first()) else overpassEndpoints
+        for (baseUrl in endpoints) {
             log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
             val result = runCatching {
                 val req = HttpRequest.newBuilder()
