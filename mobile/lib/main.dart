@@ -10,7 +10,6 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'activity_map_page.dart';
 import 'admin_page.dart';
-import 'batch_upload_page.dart';
 import 'lifemap_page.dart';
 import 'route_planner_page.dart';
 import 'city_map_page.dart';
@@ -363,8 +362,6 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
       ]);
 
       StreetCoverage? current;
-      List<List<LatLng>> streetSegs = const [];
-      List<List<LatLng>> coveredSegs = const [];
       if (responses[0].statusCode == 200) {
         current = StreetCoverage.fromJson(
           jsonDecode(responses[0].body) as Map<String, dynamic>,
