@@ -57,3 +57,15 @@ Track which streets a user has walked across multiple cities, visualize exact se
 - **Local-First & Cross-Platform:** Backend, database, and map data run locally without mandatory cloud dependencies, and the backend must run on any OS (Windows, Linux, macOS).
 - **Performance:** Fast spatial queries (<100ms for current street + nearby streets lookup) even with 6,000+ activities.
 - **Evolvability:** Requirements will evolve; all changes must be tracked in `HISTORY.md`.
+
+
+### Overpass Mirror Health & Geofabrik PBF Manager (Admin)
+- **Overpass Mirror Health**:
+  - Tracks per-mirror `successes`, `failures`, `consecutiveFails`, and `inCooldown`, persisted to `./data/overpass_mirror_stats.json` across restarts.
+  - Filters regional mirrors (e.g. `overpass.osm.ch` for Switzerland/Liechtenstein only) and orders fallback attempts by effectiveness.
+- **Nightly Incremental Segment Import**:
+  - `@Scheduled(cron = "0 0 3 * * *")` triggers incremental `CitySegmentImportService` when idle.
+- **Geofabrik PBF Manager**:
+  - Lists countries present in `cities` (with native/local name aliases), file sizes, and download/import status.
+  - Supports manual **Download**, **Pause**, **Resume** (HTTP `Range`), **Import** (`osmium export`), and **Delete** per country.
+  - Downloads are queued sequentially (max 1 active download at a time) with 1 MB buffered I/O, atomic `.tmp` -> `.osm.pbf` rename, live MB/s speed, and ETA.

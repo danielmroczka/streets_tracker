@@ -31,3 +31,9 @@
 - [x] Add `RuntimeConfigService` and `AdminController` for live parameter updates without restart and task pause/resume/stop controls.
 - [x] Add Flutter `AdminPage` for task management and runtime settings.
 - [x] Decouple background pipeline into 4 individually managed jobs (Import with ignored-file log + preview, City Discovery, City Segment Import, Coverage Recalculation) with `Incremental` / `Force All` modes, single-job-type locks, and per-city triggers for Jobs 3 & 4.
+
+
+### Phase: Overpass Reliability & Geofabrik PBF Lifecycle
+- [x] Overpass mirror health tracking, effectiveness sorting, country-aware filtering, and persistent stats (`./data/overpass_mirror_stats.json`).
+- [x] Nightly 03:00 cron for incremental `CitySegmentImportService`.
+- [x] Geofabrik PBF Manager in Admin with sequential download queue, HTTP `Range` pause/resume, speed + ETA, `osmium` import, and manual delete.

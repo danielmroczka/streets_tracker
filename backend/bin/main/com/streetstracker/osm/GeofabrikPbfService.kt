@@ -45,6 +45,10 @@ class GeofabrikPbfService(
         .build()
 
     private val countryStates = ConcurrentHashMap<String, Pair<String, String?>>()
+    private val pausedCountries = ConcurrentHashMap.newKeySet<String>()
+    private val dynamicIndex = ConcurrentHashMap<String, String>()
+    @Volatile
+    private var dynamicIndexLoadedAtMs: Long = 0L
 
     private val geofabrikMap: Map<String, String> = buildMap {
         fun add(path: String, vararg aliases: String) {
@@ -89,8 +93,38 @@ class GeofabrikPbfService(
         return dir
     }
 
-    private fun resolveUrl(country: String): String? =
-        geofabrikMap[country.trim().lowercase()]
+    private fun ensureDynamicIndex() {
+        val now = System.currentTimeMillis()
+        if (dynamicIndex.isNotEmpty() && now - dynamicIndexLoadedAtMs < 24 * 60 * 60 * 1000L) return
+        runCatching {
+            val req = HttpRequest.newBuilder()
+                .uri(URI.create("https://download.geofabrik.de/index-v1-nogeom.json"))
+                .timeout(Duration.ofSeconds(15))
+                .GET()
+                .build()
+            val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString())
+            if (resp.statusCode() in 200..299) {
+                val features = objectMapper.readTree(resp.body()).path("features")
+                for (f in features) {
+                    val props = f.path("properties")
+                    val name = props.path("name").asText("").trim().lowercase()
+                    val pbfUrl = props.path("urls").path("pbf").asText("").trim()
+                    if (name.isNotEmpty() && pbfUrl.isNotEmpty()) {
+                        dynamicIndex[name] = pbfUrl
+                    }
+                }
+                dynamicIndexLoadedAtMs = now
+                log.info("Loaded {} entries from Geofabrik index-v1-nogeom.json", dynamicIndex.size)
+            }
+        }.onFailure { log.debug("Could not fetch Geofabrik index: {}", it.message) }
+    }
+
+    private fun resolveUrl(country: String): String? {
+        val key = country.trim().lowercase()
+        geofabrikMap[key]?.let { return it }
+        ensureDynamicIndex()
+        return dynamicIndex[key]
+    }
 
     private fun resolveFilePath(country: String): Path? {
         val url = resolveUrl(country) ?: return null
@@ -127,38 +161,74 @@ class GeofabrikPbfService(
         val url = resolveUrl(country) ?: error("No Geofabrik URL mapped for country '$country'")
         val target = resolveFilePath(country)!!
         val current = countryStates[country]?.first
-        if (current == "downloading" || current == "importing") {
+        if (current == "downloading" || current == "importing" || current == "queued") {
             return listCountries().first { it.country == country }
         }
 
-        countryStates[country] = "downloading" to "Starting download..."
+        pausedCountries.remove(country)
+        countryStates[country] = "queued" to "Queued for download..."
         executor.submit {
             val tmp = target.resolveSibling("${target.fileName}.tmp")
             try {
-                log.info("Downloading Geofabrik PBF for '{}' from {}", country, url)
-                val req = HttpRequest.newBuilder()
+                if (pausedCountries.contains(country)) {
+                    countryStates[country] = "paused" to "Paused"
+                    return@submit
+                }
+                val existingBytes = if (Files.exists(tmp)) Files.size(tmp) else 0L
+                countryStates[country] = "downloading" to if (existingBytes > 0) "Resuming from ${existingBytes / (1024 * 1024)} MB..." else "Starting download..."
+                log.info("Downloading Geofabrik PBF for '{}' from {} (resumeOffset={})", country, url, existingBytes)
+                val reqBuilder = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .timeout(Duration.ofMinutes(60))
                     .GET()
-                    .build()
-                val resp = httpClient.send(req, HttpResponse.BodyHandlers.ofInputStream())
+                if (existingBytes > 0) {
+                    reqBuilder.header("Range", "bytes=$existingBytes-")
+                }
+                val resp = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream())
                 if (resp.statusCode() !in 200..299) {
                     throw RuntimeException("HTTP ${resp.statusCode()} from Geofabrik")
                 }
-                val totalBytes = resp.headers().firstValueAsLong("Content-Length").orElse(-1L)
-                var downloaded = 0L
-                val buffer = ByteArray(64 * 1024)
+                val isResume = resp.statusCode() == 206 && existingBytes > 0
+                val contentLen = resp.headers().firstValueAsLong("Content-Length").orElse(-1L)
+                val totalBytes = if (contentLen > 0) (if (isResume) existingBytes + contentLen else contentLen) else -1L
+                var downloaded = if (isResume) existingBytes else 0L
+                val startTimeMs = System.currentTimeMillis()
+                var lastReportMs = startTimeMs
+                val buffer = ByteArray(1024 * 1024)
+                val openOpts = if (isResume) {
+                    arrayOf(java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)
+                } else {
+                    arrayOf(java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)
+                }
                 resp.body().use { input ->
-                    Files.newOutputStream(tmp).use { output ->
+                    java.io.BufferedOutputStream(Files.newOutputStream(tmp, *openOpts), 1024 * 1024).use { output ->
                         while (true) {
+                            if (pausedCountries.contains(country)) {
+                                output.flush()
+                                val mb = downloaded / (1024 * 1024)
+                                val totalMb = if (totalBytes > 0) " / ${totalBytes / (1024 * 1024)} MB" else ""
+                                countryStates[country] = "paused" to "Paused at $mb MB$totalMb"
+                                log.info("Paused PBF download for '{}' at {} bytes", country, downloaded)
+                                return@submit
+                            }
                             val read = input.read(buffer)
                             if (read == -1) break
                             output.write(buffer, 0, read)
                             downloaded += read
-                            if (downloaded % (10 * 1024 * 1024) < 64 * 1024) {
+                            val now = System.currentTimeMillis()
+                            if (now - lastReportMs >= 1000L) {
+                                lastReportMs = now
+                                val elapsedSec = ((now - startTimeMs) / 1000.0).coerceAtLeast(0.1)
+                                val sessionBytes = downloaded - (if (isResume) existingBytes else 0L)
+                                val speedMbPerSec = (sessionBytes / (1024.0 * 1024.0)) / elapsedSec
                                 val mb = downloaded / (1024 * 1024)
                                 val totalMb = if (totalBytes > 0) " / ${totalBytes / (1024 * 1024)} MB" else ""
-                                countryStates[country] = "downloading" to "Downloaded $mb MB$totalMb"
+                                val etaStr = if (totalBytes > 0 && speedMbPerSec > 0.05) {
+                                    val remSec = (((totalBytes - downloaded) / (1024.0 * 1024.0)) / speedMbPerSec).toLong()
+                                    if (remSec >= 60) " • ETA ${remSec / 60}m ${remSec % 60}s" else " • ETA ${remSec}s"
+                                } else ""
+                                val speedStr = String.format(java.util.Locale.US, " • %.1f MB/s", speedMbPerSec)
+                                countryStates[country] = "downloading" to "Downloaded $mb MB$totalMb$speedStr$etaStr"
                             }
                         }
                     }
@@ -167,13 +237,25 @@ class GeofabrikPbfService(
                 countryStates[country] = "idle" to "Downloaded (${downloaded / (1024 * 1024)} MB)"
                 log.info("Finished downloading PBF for '{}' ({} bytes)", country, downloaded)
             } catch (e: Exception) {
-                Files.deleteIfExists(tmp)
-                countryStates[country] = "error" to "Download failed: ${e.message}"
-                log.warn("PBF download failed for '{}': {}", country, e.message)
+                if (!pausedCountries.contains(country)) {
+                    countryStates[country] = "error" to "Download failed: ${e.message}"
+                    log.warn("PBF download failed for '{}': {}", country, e.message)
+                }
             }
         }
         return listCountries().first { it.country == country }
     }
+
+    fun pauseDownload(country: String): PbfCountryStatusDto {
+        pausedCountries.add(country)
+        val current = countryStates[country]?.first
+        if (current == "queued") {
+            countryStates[country] = "paused" to "Paused (was queued)"
+        }
+        return listCountries().first { it.country == country }
+    }
+
+    fun resumeDownload(country: String): PbfCountryStatusDto = startDownload(country)
 
     fun startImport(country: String): PbfCountryStatusDto {
         val target = resolveFilePath(country) ?: error("No Geofabrik URL mapped for country '$country'")

@@ -529,12 +529,30 @@ class _AdminPageState extends State<AdminPage> {
                                     : Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          if (!p.downloaded && p.status != 'downloading')
+                                          if (!p.downloaded && (p.status == 'idle' || p.status == 'error'))
                                             IconButton(
                                               tooltip: 'Download PBF',
                                               icon: const Icon(Icons.download, size: 20),
                                               onPressed: () async {
                                                 await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/download?country=${Uri.encodeQueryComponent(p.country)}'));
+                                                await _loadTasks();
+                                              },
+                                            ),
+                                          if (!p.downloaded && p.status == 'paused')
+                                            IconButton(
+                                              tooltip: 'Resume PBF Download',
+                                              icon: const Icon(Icons.play_arrow, size: 20, color: Colors.green),
+                                              onPressed: () async {
+                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/resume?country=${Uri.encodeQueryComponent(p.country)}'));
+                                                await _loadTasks();
+                                              },
+                                            ),
+                                          if (p.status == 'downloading' || p.status == 'queued')
+                                            IconButton(
+                                              tooltip: 'Pause PBF Download',
+                                              icon: const Icon(Icons.pause, size: 20, color: Colors.orange),
+                                              onPressed: () async {
+                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/pause?country=${Uri.encodeQueryComponent(p.country)}'));
                                                 await _loadTasks();
                                               },
                                             ),
@@ -547,7 +565,7 @@ class _AdminPageState extends State<AdminPage> {
                                                 await _loadTasks();
                                               },
                                             ),
-                                          if (p.downloaded && p.status != 'downloading' && p.status != 'importing')
+                                          if (p.downloaded && p.status != 'downloading' && p.status != 'importing' && p.status != 'queued')
                                             IconButton(
                                               tooltip: 'Delete PBF',
                                               icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),

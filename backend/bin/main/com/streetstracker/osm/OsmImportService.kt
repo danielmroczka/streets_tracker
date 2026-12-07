@@ -58,6 +58,32 @@ class OsmImportService(
         val score: Double get() = (successes + 1.0) / (successes + failures + 2.0)
     }
     private val mirrorStats = ConcurrentHashMap<String, MirrorStats>()
+    private val statsFile = java.nio.file.Paths.get("./data/overpass_mirror_stats.json").toAbsolutePath().normalize()
+
+    init {
+        runCatching {
+            if (java.nio.file.Files.exists(statsFile)) {
+                val root = objectMapper.readTree(statsFile.toFile())
+                root.fields().forEach { (url, node) ->
+                    mirrorStats[url] = MirrorStats(
+                        successes = node.path("successes").asInt(0),
+                        failures = node.path("failures").asInt(0)
+                    )
+                }
+                log.info("Loaded Overpass mirror stats for {} endpoints from {}", mirrorStats.size, statsFile)
+            }
+        }.onFailure { log.warn("Could not load Overpass mirror stats: {}", it.message) }
+    }
+
+    private fun saveMirrorStats() {
+        runCatching {
+            java.nio.file.Files.createDirectories(statsFile.parent)
+            val snapshot = mirrorStats.mapValues { (_, st) ->
+                mapOf("successes" to st.successes, "failures" to st.failures)
+            }
+            objectMapper.writeValue(statsFile.toFile(), snapshot)
+        }.onFailure { log.debug("Could not save Overpass mirror stats: {}", it.message) }
+    }
 
     fun getMirrorHealth(): List<MirrorHealthDto> {
         val now = System.currentTimeMillis()
@@ -89,7 +115,7 @@ class OsmImportService(
             out skel qt;
         """.trimIndent()
 
-        val responseBody = fetchFromOverpassWithFallback(cityName, query, fastOnly)
+        val responseBody = fetchFromOverpassWithFallback(cityName, query, fastOnly, country)
 
         val root = objectMapper.readTree(responseBody)
         val elements = root.path("elements")
@@ -180,11 +206,21 @@ class OsmImportService(
         .connectTimeout(Duration.ofSeconds(10))
         .build()
 
-    private fun fetchFromOverpassWithFallback(cityName: String, query: String, fastOnly: Boolean = false): String {
+    private fun isMirrorEligibleForCountry(baseUrl: String, country: String?): Boolean {
+        if (baseUrl == "https://overpass.osm.ch/api") {
+            val c = country?.trim()?.lowercase().orEmpty()
+            return c.contains("switzerland") || c.contains("schweiz") || c.contains("suisse") || c.contains("svizzera") || c == "liechtenstein"
+        }
+        return true
+    }
+
+    private fun fetchFromOverpassWithFallback(cityName: String, query: String, fastOnly: Boolean = false, country: String? = null): String {
         val errors = mutableListOf<String>()
         val formBody = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
         val now = System.currentTimeMillis()
-        val ordered = overpassEndpoints.sortedWith(
+        val ordered = overpassEndpoints
+            .filter { isMirrorEligibleForCountry(it, country) }
+            .sortedWith(
             compareBy<String> { (mirrorStats[it]?.cooldownUntilMs ?: 0L) > now }
                 .thenByDescending { mirrorStats[it]?.score ?: 0.5 }
         )
@@ -219,6 +255,7 @@ class OsmImportService(
                         cooldownUntilMs = 0L
                     }
                 }
+                saveMirrorStats()
                 return result.getOrThrow()
             }
             val msg = result.exceptionOrNull()?.message ?: "Unknown error"
@@ -234,6 +271,7 @@ class OsmImportService(
                 st.cooldownUntilMs = System.currentTimeMillis() + backoffMs
                 st
             }
+            saveMirrorStats()
             log.warn("Overpass endpoint {} failed: {}", baseUrl, msg)
             errors.add("$baseUrl -> $msg")
         }

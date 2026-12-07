@@ -79,6 +79,14 @@ class AdminController(
     fun downloadPbf(@RequestParam country: String): PbfCountryStatusDto =
         geofabrikPbfService.startDownload(country)
 
+    @PostMapping("/pbf/pause")
+    fun pausePbf(@RequestParam country: String): PbfCountryStatusDto =
+        geofabrikPbfService.pauseDownload(country)
+
+    @PostMapping("/pbf/resume")
+    fun resumePbf(@RequestParam country: String): PbfCountryStatusDto =
+        geofabrikPbfService.resumeDownload(country)
+
     @PostMapping("/pbf/import")
     fun importPbf(@RequestParam country: String): PbfCountryStatusDto =
         geofabrikPbfService.startImport(country)
