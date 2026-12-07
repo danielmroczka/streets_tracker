@@ -41,6 +41,7 @@ class _AdminPageState extends State<AdminPage> {
   String? _segCurrentCity;
   List<({String filename, String reason, String preview})> _ignoredLog = const [];
   List<({String url, int successes, int failures, bool inCooldown})> _mirrors = const [];
+  List<({String country, String? geofabrikUrl, String? fileName, bool downloaded, int? fileSizeBytes, String status, String? progressMessage})> _pbfCountries = const [];
 
   // Config controllers
   final _batchSizeCtrl = TextEditingController(text: '50');
@@ -115,6 +116,18 @@ class _AdminPageState extends State<AdminPage> {
                     successes: (m['successes'] as num?)?.toInt() ?? 0,
                     failures: (m['failures'] as num?)?.toInt() ?? 0,
                     inCooldown: m['inCooldown'] == true,
+                  ))
+              .toList();
+          final rawPbf = data['pbfCountries'] as List<dynamic>? ?? [];
+          _pbfCountries = rawPbf
+              .map((p) => (
+                    country: p['country'].toString(),
+                    geofabrikUrl: p['geofabrikUrl'] as String?,
+                    fileName: p['fileName'] as String?,
+                    downloaded: p['downloaded'] == true,
+                    fileSizeBytes: (p['fileSizeBytes'] as num?)?.toInt(),
+                    status: p['status']?.toString() ?? 'idle',
+                    progressMessage: p['progressMessage'] as String?,
                   ))
               .toList();
           _recalcRunning = recalc['running'] == true;
@@ -475,6 +488,77 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                   ),
                 ],
+                if (_pbfCountries.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Geofabrik PBF Manager',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (final p in _pbfCountries)
+                          ListTile(
+                            dense: true,
+                            title: Text(p.country, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text(
+                              p.geofabrikUrl == null
+                                  ? 'No Geofabrik mapping'
+                                  : [
+                                      if (p.downloaded && p.fileSizeBytes != null)
+                                        '${(p.fileSizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB'
+                                      else
+                                        'Not downloaded',
+                                      if (p.progressMessage != null) p.progressMessage!,
+                                    ].join(' • '),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: p.geofabrikUrl == null
+                                ? null
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (!p.downloaded && p.status != 'downloading')
+                                        IconButton(
+                                          tooltip: 'Download PBF',
+                                          icon: const Icon(Icons.download, size: 20),
+                                          onPressed: () async {
+                                            await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/download?country=${Uri.encodeQueryComponent(p.country)}'));
+                                            await _loadTasks();
+                                          },
+                                        ),
+                                      if (p.downloaded && p.status == 'idle')
+                                        IconButton(
+                                          tooltip: 'Import from PBF',
+                                          icon: const Icon(Icons.publish, size: 20),
+                                          onPressed: () async {
+                                            await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/import?country=${Uri.encodeQueryComponent(p.country)}'));
+                                            await _loadTasks();
+                                          },
+                                        ),
+                                      if (p.downloaded && p.status != 'downloading' && p.status != 'importing')
+                                        IconButton(
+                                          tooltip: 'Delete PBF',
+                                          icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                                          onPressed: () async {
+                                            await http.delete(Uri.parse('${widget.apiBaseUrl}/admin/pbf?country=${Uri.encodeQueryComponent(p.country)}'));
+                                            await _loadTasks();
+                                          },
+                                        ),
+                                      if (p.status == 'downloading' || p.status == 'importing')
+                                        const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        ),
+                                    ],
+                                  ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (_ignoredLog.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Row(
@@ -526,6 +610,77 @@ class _AdminPageState extends State<AdminPage> {
                                 ),
                               );
                             },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (_pbfCountries.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Geofabrik PBF Manager',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (final p in _pbfCountries)
+                          ListTile(
+                            dense: true,
+                            title: Text(p.country, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text(
+                              p.geofabrikUrl == null
+                                  ? 'No Geofabrik mapping'
+                                  : [
+                                      if (p.downloaded && p.fileSizeBytes != null)
+                                        '${(p.fileSizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB'
+                                      else
+                                        'Not downloaded',
+                                      if (p.progressMessage != null) p.progressMessage!,
+                                    ].join(' • '),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: p.geofabrikUrl == null
+                                ? null
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (!p.downloaded && p.status != 'downloading')
+                                        IconButton(
+                                          tooltip: 'Download PBF',
+                                          icon: const Icon(Icons.download, size: 20),
+                                          onPressed: () async {
+                                            await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/download?country=${Uri.encodeQueryComponent(p.country)}'));
+                                            await _loadTasks();
+                                          },
+                                        ),
+                                      if (p.downloaded && p.status == 'idle')
+                                        IconButton(
+                                          tooltip: 'Import from PBF',
+                                          icon: const Icon(Icons.publish, size: 20),
+                                          onPressed: () async {
+                                            await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/import?country=${Uri.encodeQueryComponent(p.country)}'));
+                                            await _loadTasks();
+                                          },
+                                        ),
+                                      if (p.downloaded && p.status != 'downloading' && p.status != 'importing')
+                                        IconButton(
+                                          tooltip: 'Delete PBF',
+                                          icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
+                                          onPressed: () async {
+                                            await http.delete(Uri.parse('${widget.apiBaseUrl}/admin/pbf?country=${Uri.encodeQueryComponent(p.country)}'));
+                                            await _loadTasks();
+                                          },
+                                        ),
+                                      if (p.status == 'downloading' || p.status == 'importing')
+                                        const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        ),
+                                    ],
+                                  ),
                           ),
                       ],
                     ),

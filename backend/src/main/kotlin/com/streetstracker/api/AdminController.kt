@@ -11,9 +11,11 @@ import com.streetstracker.gpx.IgnoredImportEntryDto
 import com.streetstracker.osm.CityAutoDiscoveryService
 import com.streetstracker.osm.CityDiscoveryStatusDto
 import com.streetstracker.osm.CitySegmentImportService
+import com.streetstracker.osm.GeofabrikPbfService
 import com.streetstracker.osm.JobStatusDto
 import com.streetstracker.osm.MirrorHealthDto
 import com.streetstracker.osm.OsmImportService
+import com.streetstracker.osm.PbfCountryStatusDto
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -32,7 +34,8 @@ data class AdminTasksDto(
     val cityDiscovery: CityDiscoveryStatusDto,
     val segmentImport: JobStatusDto,
     val batchImport: BatchUploadStatusDto,
-    val overpassMirrors: List<MirrorHealthDto> = emptyList()
+    val overpassMirrors: List<MirrorHealthDto> = emptyList(),
+    val pbfCountries: List<PbfCountryStatusDto> = emptyList()
 )
 
 @RestController
@@ -45,7 +48,8 @@ class AdminController(
     private val batchUploadWatcherService: BatchUploadWatcherService,
     private val activityService: ActivityService,
     private val jdbcTemplate: JdbcTemplate,
-    private val osmImportService: OsmImportService
+    private val osmImportService: OsmImportService,
+    private val geofabrikPbfService: GeofabrikPbfService
 ) {
 
     @GetMapping("/config")
@@ -64,8 +68,24 @@ class AdminController(
         cityDiscovery = cityAutoDiscoveryService.getStatus(),
         segmentImport = citySegmentImportService.getStatus(),
         batchImport = batchUploadWatcherService.getStatus(),
-        overpassMirrors = osmImportService.getMirrorHealth()
+        overpassMirrors = osmImportService.getMirrorHealth(),
+        pbfCountries = geofabrikPbfService.listCountries()
     )
+
+    @GetMapping("/pbf")
+    fun listPbfCountries(): List<PbfCountryStatusDto> = geofabrikPbfService.listCountries()
+
+    @PostMapping("/pbf/download")
+    fun downloadPbf(@RequestParam country: String): PbfCountryStatusDto =
+        geofabrikPbfService.startDownload(country)
+
+    @PostMapping("/pbf/import")
+    fun importPbf(@RequestParam country: String): PbfCountryStatusDto =
+        geofabrikPbfService.startImport(country)
+
+    @DeleteMapping("/pbf")
+    fun deletePbf(@RequestParam country: String): PbfCountryStatusDto =
+        geofabrikPbfService.deletePbf(country)
 
     @GetMapping("/import-log")
     fun getImportLog(): List<IgnoredImportEntryDto> =
