@@ -232,15 +232,15 @@ class StreetCoverageService(
                                         NOW()
                                     FROM street_segments seg
                                     JOIN LATERAL (
-                                        SELECT ST_Union(
-                                            ST_Buffer(
+                                        SELECT ST_Buffer(
+                                            ST_Collect(
                                                 ST_SimplifyPreserveTopology(
                                                     ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                                                    0.00002
-                                                ),
-                                                ?,
-                                                ?
-                                            )
+                                                    0.00003
+                                                )
+                                            ),
+                                            ?,
+                                            ?
                                         ) AS union_geom
                                         FROM activities act
                                         WHERE seg.geom && ST_Expand(act.geom, 0.0004)
@@ -280,14 +280,20 @@ class StreetCoverageService(
                                 val updated = try {
                                     runChunkWithTimeout()
                                 } catch (ex: Exception) {
-                                    log.warn("Recalc chunk failed ({}), skipping/retrying once...", ex.message)
-                                    Thread.sleep(500)
-                                    try {
-                                        runChunkWithTimeout()
-                                    } catch (ex2: Exception) {
-                                        log.warn("Recalc chunk retry failed ({}), deferring chunk {}..{} to end", ex2.message, chunk.first(), chunk.last())
+                                    if (ex.message?.contains("statement timeout", ignoreCase = true) == true) {
+                                        log.warn("Recalc chunk {}..{} timed out, deferring to end", chunk.first(), chunk.last())
                                         deferredChunks.add(chunk)
                                         0
+                                    } else {
+                                        log.warn("Recalc chunk failed ({}), retrying once...", ex.message)
+                                        Thread.sleep(500)
+                                        try {
+                                            runChunkWithTimeout()
+                                        } catch (ex2: Exception) {
+                                            log.warn("Recalc chunk retry failed ({}), deferring chunk {}..{} to end", ex2.message, chunk.first(), chunk.last())
+                                            deferredChunks.add(chunk)
+                                            0
+                                        }
                                     }
                                 }
                                 val chunkElapsedMs = System.currentTimeMillis() - chunkStartMs
@@ -336,15 +342,15 @@ class StreetCoverageService(
                                             NOW()
                                         FROM street_segments seg
                                         JOIN LATERAL (
-                                            SELECT ST_Union(
-                                                ST_Buffer(
+                                            SELECT ST_Buffer(
+                                                ST_Collect(
                                                     ST_SimplifyPreserveTopology(
                                                         ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                                                        0.00002
-                                                    ),
-                                                    ?,
-                                                    ?
-                                                )
+                                                        0.00003
+                                                    )
+                                                ),
+                                                ?,
+                                                ?
                                             ) AS union_geom
                                             FROM activities act
                                             WHERE seg.geom && ST_Expand(act.geom, 0.0004)
