@@ -30,3 +30,4 @@
 ## Phase 5: Admin Panel & Runtime Configuration
 - [x] Add `RuntimeConfigService` and `AdminController` for live parameter updates without restart and task pause/resume/stop controls.
 - [x] Add Flutter `AdminPage` for task management and runtime settings.
+- [ ] Decouple background pipeline into 4 individually managed jobs (Import with ignored-file log + preview, City Discovery, City Segment Import, Coverage Recalculation) with `Incremental` / `Force All` modes, single-job-type locks, and per-city triggers for Jobs 3 & 4.

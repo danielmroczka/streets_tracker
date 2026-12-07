@@ -83,3 +83,9 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 
 ## 2026-12-06 — Foot-Only Activity Filter in Coverage Recalculation
 - **Updated `StreetCoverageService` & `SPEC.md`:** Filtered coverage recalculation to only analyze foot-based activities (`walk`, `walking`, `run`, `running`, `hike`, `hiking`, `trail_run`, `trail run`, `trailrun`, `virtualrun`), ignoring cycling activities.
+
+## 2026-12-07 — Decoupled 4-Job Pipeline Specification
+- **Origin:** User requirement clarification.
+- **Updated `SPEC.md` & `PLAN.md`:**
+  - Split ingestion/processing into 4 decoupled, Admin-managed jobs: (1) GPX/TCX/ZIP Import (with detailed ignored-file log & content preview), (2) Fast City Discovery (`Incremental` / `Force All`), (3) City Street Segment Import (`Incremental` / `Force All` + per-city), and (4) Coverage Recalculation (`Incremental` / `Force All` + per-city).
+  - Enforced single-instance lock per job type and full Start/Pause/Resume/Stop/Restart controls with live progress in Admin.
