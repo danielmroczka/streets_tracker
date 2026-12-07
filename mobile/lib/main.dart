@@ -95,7 +95,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    final fragment = Uri.base.fragment.replaceFirst(RegExp(r'^[/#]+'), '');
+    final rawUrl = Uri.base.toString();
+    final fragment = rawUrl.contains('#')
+        ? rawUrl.split('#').last.replaceAll('/', '').trim()
+        : '';
     final idx = _tabSlugs.indexOf(fragment);
     if (idx != -1) {
       _selectedIndex = idx;
