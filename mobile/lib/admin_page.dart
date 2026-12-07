@@ -183,31 +183,41 @@ class _AdminPageState extends State<AdminPage> {
   Widget build(BuildContext context) {
     final progress = _recalcTotal > 0 ? _recalcProcessed / _recalcTotal : null;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admin Panel'),
-        actions: [
-          IconButton(
-            icon: Icon(themeModeNotifier.value == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
-            tooltip: 'Toggle Dark Mode',
-            onPressed: () {
-              themeModeNotifier.value =
-                  themeModeNotifier.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-              setState(() {});
-            },
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Admin Panel'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(icon: Icon(Icons.task_alt), text: 'Tasks & Logs'),
+              Tab(icon: Icon(Icons.tune), text: 'Runtime Parameters'),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadAll,
-            tooltip: 'Refresh',
-          ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
+          actions: [
+            IconButton(
+              icon: Icon(themeModeNotifier.value == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
+              tooltip: 'Toggle Dark Mode',
+              onPressed: () {
+                themeModeNotifier.value =
+                    themeModeNotifier.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+                setState(() {});
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: _loadAll,
+              tooltip: 'Refresh',
+            ),
+          ],
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                children: [
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
                 if (_statusMessage != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -483,12 +493,16 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 20),
-                const Text(
-                  'Runtime Parameters (No Restart Needed)',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
+                    ],
+                  ),
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      const Text(
+                        'Runtime Parameters (No Restart Needed)',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 12),
                 _numField(_batchSizeCtrl, 'Recalc Batch Size (10 - 1000)'),
                 _numField(_workersCtrl, 'Recalc Parallel Workers (1 - 8)'),
                 _numField(_bufferDegCtrl, 'Recalc Buffer Degrees (e.g. 0.00028)'),
@@ -510,6 +524,9 @@ class _AdminPageState extends State<AdminPage> {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
     );
   }
 
