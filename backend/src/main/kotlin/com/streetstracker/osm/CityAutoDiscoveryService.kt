@@ -79,8 +79,8 @@ class CityAutoDiscoveryService(
             var importedAny = false
             val retryQueue = LinkedBlockingQueue<Pair<String, String?>>()
             val mainDone = AtomicBoolean(false)
-            val retryExecutor = Executors.newFixedThreadPool(2)
-            val retryFutures = (1..2).map {
+            val retryExecutor = Executors.newFixedThreadPool(1)
+            val retryFutures = (1..1).map {
                 retryExecutor.submit {
                     while (!mainDone.get() || retryQueue.isNotEmpty()) {
                         val item = retryQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
@@ -93,6 +93,7 @@ class CityAutoDiscoveryService(
                         }.onFailure { ex ->
                             log.warn("Retry import failed for '{}': {}", rCity, ex.message)
                         }
+                        Thread.sleep(1500)
                     }
                 }
             }
