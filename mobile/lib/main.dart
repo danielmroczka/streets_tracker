@@ -931,7 +931,32 @@ class _CitiesPageState extends State<CitiesPage> {
     if (c.contains('magyarország') || c.contains('hungary')) return '🇭🇺 ';
     if (c.contains('românia') || c.contains('romania')) return '🇷🇴 ';
     if (c.contains('liechtenstein')) return '🇱🇮 ';
-    return '';
+    if (c.contains('ireland') || c.contains('éire')) return '🇮🇪 ';
+    if (c.contains('greece') || c.contains('ελλάδα') || c.contains('ellada')) return '🇬🇷 ';
+    if (c.contains('türkiye') || c.contains('turkey')) return '🇹🇷 ';
+    if (c.contains('suomi') || c.contains('finland')) return '🇫🇮 ';
+    if (c.contains('ísl') || c.contains('iceland')) return '🇮🇸 ';
+    if (c.contains('luxembourg') || c.contains('lëtzebuerg')) return '🇱🇺 ';
+    if (c.contains('andorra')) return '🇦🇩 ';
+    if (c.contains('monaco')) return '🇲🇨 ';
+    if (c.contains('san marino')) return '🇸🇲 ';
+    if (c.contains('malta')) return '🇲🇹 ';
+    if (c.contains('cyprus') || c.contains('κύπρος')) return '🇨🇾 ';
+    if (c.contains('lietuva') || c.contains('lithuania')) return '🇱🇹 ';
+    if (c.contains('latvija') || c.contains('latvia')) return '🇱🇻 ';
+    if (c.contains('eesti') || c.contains('estonia')) return '🇪🇪 ';
+    if (c.contains('българия') || c.contains('bulgaria')) return '🇧🇬 ';
+    if (c.contains('србија') || c.contains('serbia')) return '🇷🇸 ';
+    if (c.contains('crna gora') || c.contains('montenegro')) return '🇲🇪 ';
+    if (c.contains('bosna') || c.contains('bosnia')) return '🇧🇦 ';
+    if (c.contains('shqipëria') || c.contains('albania')) return '🇦🇱 ';
+    if (c.contains('makedonija') || c.contains('macedonia')) return '🇲🇰 ';
+    if (c.contains('україна') || c.contains('ukraine')) return '🇺🇦 ';
+    if (c.contains('canada')) return '🇨🇦 ';
+    if (c.contains('australia')) return '🇦🇺 ';
+    if (c.contains('new zealand')) return '🇳🇿 ';
+    if (c.contains('japan') || c.contains('日本')) return '🇯🇵 ';
+    return c.isEmpty ? '' : '🌍 ';
   }
 
   List<CityCoverage> get _sortedCities {
