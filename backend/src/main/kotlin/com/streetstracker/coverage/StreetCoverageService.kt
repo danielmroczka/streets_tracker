@@ -396,7 +396,7 @@ class StreetCoverageService(
             )
         }.also { result ->
             cachedCitySummaries = result
-            cachedCitySummariesExpiresAtMs = System.currentTimeMillis() + 30_000L
+            cachedCitySummariesExpiresAtMs = System.currentTimeMillis() + 300_000L
         }
     }
 
