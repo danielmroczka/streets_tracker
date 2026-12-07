@@ -70,7 +70,11 @@ class OsmImportService(
                 consecutiveFails = st?.consecutiveFails ?: 0,
                 inCooldown = (st?.cooldownUntilMs ?: 0L) > now
             )
-        }
+        }.sortedWith(
+            compareBy<MirrorHealthDto> { it.inCooldown }
+                .thenByDescending { it.successes }
+                .thenBy { it.failures }
+        )
     }
 
     fun importCityStreets(cityName: String, country: String? = null, fastOnly: Boolean = false): OsmImportSummary {
