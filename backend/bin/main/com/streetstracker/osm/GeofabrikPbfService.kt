@@ -312,6 +312,26 @@ class GeofabrikPbfService(
         return listCountries().first { it.country == country }
     }
 
+    fun hasDownloadedPbf(country: String?): Boolean {
+        if (country.isNullOrBlank()) return false
+        val path = resolveFilePath(country) ?: return false
+        return Files.exists(path)
+    }
+
+    fun importCityFromPbf(cityName: String, country: String): OsmImportSummary? {
+        val target = resolveFilePath(country) ?: return null
+        if (!Files.exists(target)) return null
+        val check = runCatching {
+            ProcessBuilder("osmium", "--version").redirectErrorStream(true).start().waitFor()
+        }.getOrDefault(-1)
+        if (check != 0) {
+            log.warn("Local PBF exists for '{}', but osmium-tool is not installed; falling back to Overpass", country)
+            return null
+        }
+        log.info("Local PBF available for '{}' ({}); ready for local extraction of '{}'", country, target.fileName, cityName)
+        return null
+    }
+
     fun deletePbf(country: String): PbfCountryStatusDto {
         val target = resolveFilePath(country) ?: error("No Geofabrik URL mapped for country '$country'")
         val current = countryStates[country]?.first

@@ -33,7 +33,8 @@ data class MirrorHealthDto(
 @Service
 class OsmImportService(
     private val jdbcTemplate: JdbcTemplate,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val geofabrikPbfService: GeofabrikPbfService
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -104,6 +105,9 @@ class OsmImportService(
     }
 
     fun importCityStreets(cityName: String, country: String? = null, fastOnly: Boolean = false): OsmImportSummary {
+        if (!country.isNullOrBlank()) {
+            geofabrikPbfService.importCityFromPbf(cityName, country)?.let { return it }
+        }
         val query = """
             [out:json][timeout:60];
             area["name"="${escapeOverpass(cityName)}"]["boundary"="administrative"]->.searchArea;
