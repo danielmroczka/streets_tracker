@@ -80,6 +80,7 @@ class OsmImportService(
             cityName,
             country
         ) ?: error("Failed to insert city")
+        log.info("Inserted new city into DB: id={}, name='{}', country='{}'", cityId, cityName, country ?: "?")
 
         val streetIds = HashMap<String, Long>()
         var segmentsCount = 0
