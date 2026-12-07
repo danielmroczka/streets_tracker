@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'batch_upload_page.dart';
 import 'main.dart' show appBuildTime, appVersion;
 
 class AdminPage extends StatefulWidget {
@@ -389,6 +391,19 @@ class _AdminPageState extends State<AdminPage> {
                   child: ListTile(
                     title: const Text('Batch Import'),
                     subtitle: Text(_batchImportStatus),
+                    trailing: kIsWeb
+                        ? TextButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => BatchUploadPage(apiBaseUrl: widget.apiBaseUrl),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.folder_copy_outlined, size: 18),
+                            label: const Text('Batch Upload'),
+                          )
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 8),

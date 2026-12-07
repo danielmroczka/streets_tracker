@@ -88,7 +88,6 @@ class _HomeShellState extends State<HomeShell> {
     'routes',
     'lifemap',
     if (kIsWeb) 'strava',
-    if (kIsWeb) 'upload',
     'admin',
   ];
 
@@ -117,7 +116,6 @@ class _HomeShellState extends State<HomeShell> {
     RoutePlannerPage(apiBaseUrl: apiBaseUrl),
     LifeMapPage(apiBaseUrl: apiBaseUrl),
     if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
-    if (kIsWeb) BatchUploadPage(apiBaseUrl: apiBaseUrl),
     AdminPage(apiBaseUrl: apiBaseUrl),
   ];
 
@@ -159,11 +157,6 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
               icon: Icon(Icons.sync),
               label: 'Strava Sync',
-            ),
-          if (kIsWeb)
-            NavigationDestination(
-              icon: Icon(Icons.folder_copy_outlined),
-              label: 'Batch Upload',
             ),
           NavigationDestination(
             icon: Icon(Icons.admin_panel_settings),
