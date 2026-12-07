@@ -8,7 +8,15 @@ import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import java.sql.Timestamp
 import java.time.Instant
+import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.zip.GZIPInputStream
+
+data class IgnoredImportEntryDto(
+    val filename: String,
+    val reason: String,
+    val preview: String,
+    val timestamp: Instant
+)
 
 data class ActivityDto(
     val id: Long,
@@ -25,6 +33,22 @@ class ActivityService(
     private val gpxParser: GpxParser,
     private val tcxParser: TcxParser
 ) {
+
+    private val ignoredLog = ConcurrentLinkedDeque<IgnoredImportEntryDto>()
+
+    fun getIgnoredImportLog(): List<IgnoredImportEntryDto> = ignoredLog.toList()
+
+    fun clearIgnoredImportLog() = ignoredLog.clear()
+
+    private fun recordIgnored(filename: String, reason: String, bytes: ByteArray) {
+        val preview = runCatching {
+            String(bytes, 0, minOf(bytes.size, 2000), Charsets.UTF_8)
+        }.getOrDefault("")
+        ignoredLog.addFirst(IgnoredImportEntryDto(filename, reason, preview, Instant.now()))
+        while (ignoredLog.size > 500) {
+            ignoredLog.pollLast()
+        }
+    }
 
     fun countActivities(): Long =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities", Long::class.java) ?: 0L
@@ -68,12 +92,13 @@ class ActivityService(
                 hash
             ) ?: 0
 
+            val fileName = file.originalFilename ?: "upload.gpx"
             if (exists > 0) {
                 duplicates++
+                recordIgnored(fileName, "Duplicate file hash", bytes)
                 continue
             }
 
-            val fileName = file.originalFilename ?: "upload.gpx"
             val lower = fileName.lowercase()
             val parsed = runCatching {
                 val raw = ByteArrayInputStream(bytes)
@@ -82,8 +107,19 @@ class ActivityService(
                 stream.use { if (isTcx) tcxParser.parse(it) else gpxParser.parse(it) }
             }.getOrNull()
 
-            if (parsed == null || parsed.points.size < 2 || !ActivityTypeFilter.isAllowed(parsed.activityType)) {
+            if (parsed == null) {
                 invalid++
+                recordIgnored(fileName, "Parse error", bytes)
+                continue
+            }
+            if (parsed.points.size < 2) {
+                invalid++
+                recordIgnored(fileName, "Insufficient trackpoints (${parsed.points.size} < 2)", bytes)
+                continue
+            }
+            if (!ActivityTypeFilter.isAllowed(parsed.activityType)) {
+                invalid++
+                recordIgnored(fileName, "Non-walking activity type: ${parsed.activityType ?: "unknown"}", bytes)
                 continue
             }
 

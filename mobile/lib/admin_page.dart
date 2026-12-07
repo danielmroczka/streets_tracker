@@ -31,6 +31,14 @@ class _AdminPageState extends State<AdminPage> {
   String _cityDiscoveryStatus = 'idle';
   String _batchImportStatus = 'idle';
 
+  bool _segRunning = false;
+  bool _segPaused = false;
+  int _segProcessed = 0;
+  int _segTotal = 0;
+  int _segSucceeded = 0;
+  String? _segCurrentCity;
+  List<({String filename, String reason, String preview})> _ignoredLog = const [];
+
   // Config controllers
   final _batchSizeCtrl = TextEditingController(text: '50');
   final _workersCtrl = TextEditingController(text: '2');
@@ -59,8 +67,26 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _loadAll() async {
-    await Future.wait([_loadTasks(), _loadConfig()]);
+    await Future.wait([_loadTasks(), _loadConfig(), _loadImportLog()]);
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _loadImportLog() async {
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/import-log'));
+      if (res.statusCode == 200 && mounted) {
+        final raw = jsonDecode(res.body) as List<dynamic>;
+        setState(() {
+          _ignoredLog = raw
+              .map((e) => (
+                    filename: e['filename'].toString(),
+                    reason: e['reason'].toString(),
+                    preview: e['preview']?.toString() ?? '',
+                  ))
+              .toList();
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadTasks() async {
@@ -71,7 +97,14 @@ class _AdminPageState extends State<AdminPage> {
         final recalc = data['recalculation'] as Map<String, dynamic>? ?? {};
         final discovery = data['cityDiscovery'] as Map<String, dynamic>? ?? {};
         final batch = data['batchImport'] as Map<String, dynamic>? ?? {};
+        final seg = data['segmentImport'] as Map<String, dynamic>? ?? {};
         setState(() {
+          _segRunning = seg['running'] == true;
+          _segPaused = seg['paused'] == true;
+          _segProcessed = (seg['processed'] as num?)?.toInt() ?? 0;
+          _segTotal = (seg['total'] as num?)?.toInt() ?? 0;
+          _segSucceeded = (seg['succeeded'] as num?)?.toInt() ?? 0;
+          _segCurrentCity = seg['currentItem'] as String?;
           _recalcRunning = recalc['running'] == true;
           _recalcPaused = data['recalculationPaused'] == true;
           _recalcProcessed = (recalc['processedSegments'] as num?)?.toInt() ?? 0;
@@ -263,11 +296,157 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                 ),
                 Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'City Street Segments Import',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            Chip(
+                              label: Text(
+                                _segRunning
+                                    ? (_segPaused ? 'PAUSED' : 'RUNNING')
+                                    : 'IDLE',
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_segRunning || _segTotal > 0) ...[
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: _segTotal > 0 ? _segProcessed / _segTotal : null,
+                          ),
+                          const SizedBox(height: 6),
+                          Text('$_segProcessed / $_segTotal cities ($_segSucceeded imported)'),
+                          if (_segRunning && _segCurrentCity != null)
+                            Text(
+                              'Fetching OSM segments: $_segCurrentCity',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                        ],
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (!_segRunning) ...[
+                              FilledButton.tonalIcon(
+                                onPressed: () async {
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/start?mode=incremental'));
+                                  await _loadTasks();
+                                },
+                                icon: const Icon(Icons.playlist_add),
+                                label: const Text('Incremental'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/start?mode=force'));
+                                  await _loadTasks();
+                                },
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Force All'),
+                              ),
+                            ],
+                            if (_segRunning && !_segPaused)
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/pause'));
+                                  await _loadTasks();
+                                },
+                                icon: const Icon(Icons.pause),
+                                label: const Text('Pause'),
+                              ),
+                            if (_segRunning && _segPaused)
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/resume'));
+                                  await _loadTasks();
+                                },
+                                icon: const Icon(Icons.play_arrow),
+                                label: const Text('Resume'),
+                              ),
+                            if (_segRunning)
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/stop'));
+                                  await _loadTasks();
+                                },
+                                icon: const Icon(Icons.stop),
+                                label: const Text('Stop'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Card(
                   child: ListTile(
                     title: const Text('Batch Import'),
                     subtitle: Text(_batchImportStatus),
                   ),
                 ),
+                if (_ignoredLog.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Ignored Import Files (${_ignoredLog.length})',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          await http.delete(Uri.parse('${widget.apiBaseUrl}/admin/import-log'));
+                          await _loadImportLog();
+                        },
+                        child: const Text('Clear Log'),
+                      ),
+                    ],
+                  ),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (final entry in _ignoredLog.take(25))
+                          ListTile(
+                            dense: true,
+                            title: Text(entry.filename, style: const TextStyle(fontSize: 13)),
+                            subtitle: Text(entry.reason, style: const TextStyle(fontSize: 12)),
+                            trailing: const Icon(Icons.visibility_outlined, size: 18),
+                            onTap: () {
+                              showDialog(
+                                context: context,
+                                builder: (_) => AlertDialog(
+                                  title: Text(entry.filename),
+                                  content: SizedBox(
+                                    width: 560,
+                                    height: 360,
+                                    child: SingleChildScrollView(
+                                      child: SelectableText(
+                                        entry.preview.isEmpty ? '(empty)' : entry.preview,
+                                        style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                                      ),
+                                    ),
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(context).pop(),
+                                      child: const Text('Close'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 const Text(
                   'Runtime Parameters (No Restart Needed)',

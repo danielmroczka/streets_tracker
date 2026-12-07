@@ -1287,6 +1287,18 @@ class _CitiesPageState extends State<CitiesPage> {
                                     Row(
                                       children: [
                                         IconButton(
+                                          icon: const Icon(Icons.download_for_offline_outlined),
+                                          tooltip: 'Import OSM segments for this city',
+                                          onPressed: () async {
+                                            await http.post(
+                                              Uri.parse('$apiBaseUrl/admin/jobs/segments/start?mode=force&cityId=${c.cityId}'),
+                                            );
+                                            if (mounted) {
+                                              _showStatus('Segment import started for ${c.cityName}');
+                                            }
+                                          },
+                                        ),
+                                        IconButton(
                                           icon: const Icon(Icons.calculate_outlined),
                                           tooltip: 'Recalculate this city',
                                           onPressed: _loading ? null : () => _recalculate(cityId: c.cityId),
