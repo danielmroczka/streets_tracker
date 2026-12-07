@@ -17,7 +17,7 @@ data class RuntimeConfigDto(
 class RuntimeConfigService {
     private val recalcBatchSize = AtomicInteger(50)
     private val recalcWorkers = AtomicInteger(2)
-    private val recalcBufferDeg = AtomicReference(0.00028)
+    private val recalcBufferDeg = AtomicReference(0.00009)
     private val recalcDWithinDeg = AtomicReference(0.0003)
     private val recalcQuadSegs = AtomicInteger(2)
     private val activityListDefaultLimit = AtomicInteger(200)

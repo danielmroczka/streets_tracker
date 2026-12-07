@@ -1,6 +1,8 @@
 package com.streetstracker.gpx
 
 import com.streetstracker.coverage.StreetCoverageDto
+import com.streetstracker.coverage.ValhallaMapMatchingService
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
@@ -31,7 +33,9 @@ data class ActivityDto(
 class ActivityService(
     private val jdbcTemplate: JdbcTemplate,
     private val gpxParser: GpxParser,
-    private val tcxParser: TcxParser
+    private val tcxParser: TcxParser,
+    private val valhallaMapMatchingService: ValhallaMapMatchingService,
+    private val eventPublisher: ApplicationEventPublisher
 ) {
 
     private val ignoredLog = ConcurrentLinkedDeque<IgnoredImportEntryDto>()
@@ -93,6 +97,7 @@ class ActivityService(
         var imported = 0
         var duplicates = 0
         var invalid = 0
+        val insertedIds = mutableListOf<Long>()
 
         for (file in files) {
             val bytes = file.bytes
@@ -141,15 +146,16 @@ class ActivityService(
                 "${it.lon} ${it.lat}"
             }
 
-            jdbcTemplate.update(
+            val newId = jdbcTemplate.queryForObject(
                 """
                 INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom)
                 VALUES (
                     ?, ?, ?, ?,
                     ST_Length(ST_GeomFromText(?, 4326)::geography),
                     ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
-                )
+                ) RETURNING id
                 """.trimIndent(),
+                Long::class.java,
                 hash,
                 parsed.name ?: fileName,
                 parsed.activityType,
@@ -157,7 +163,14 @@ class ActivityService(
                 wkt,
                 wkt
             )
+            if (newId != null) {
+                insertedIds.add(newId)
+            }
             imported++
+        }
+
+        if (insertedIds.isNotEmpty()) {
+            eventPublisher.publishEvent(ActivitiesImportedEvent(insertedIds))
         }
 
         return ImportSummary(files.size, imported, duplicates, invalid)
@@ -209,6 +222,12 @@ class ActivityService(
         }, safeTolerance, id)
     }
 
+    fun matchActivityWithValhalla(id: Long): Set<Long>? {
+        val pts = getActivityTrack(id, tolerance = 0.00002)
+        if (pts.size < 2) return emptySet()
+        return valhallaMapMatchingService.matchOsmWayIds(pts)
+    }
+
     fun getActivityStreets(id: Long): List<StreetCoverageDto> {
         val sql = """
             WITH act AS (
@@ -226,7 +245,19 @@ class ActivityService(
                             COALESCE(
                                 ST_Length(
                                     ST_CollectionExtract(
-                                        ST_Intersection(seg.geom, ST_Buffer(act.geom::geography, 35.0)::geometry),
+                                        ST_Intersection(
+                                            seg.geom,
+                                            ST_Buffer(
+                                                ST_Collect(
+                                                    ST_SimplifyPreserveTopology(
+                                                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                                        0.00003
+                                                    )
+                                                ),
+                                                0.00025,
+                                                2
+                                            )
+                                        ),
                                         2
                                     )::geography
                                 ),
@@ -235,7 +266,8 @@ class ActivityService(
                         )
                     ) AS covered_length_m
                 FROM act
-                JOIN street_segments seg ON ST_DWithin(seg.geom::geography, act.geom::geography, 35.0)
+                JOIN street_segments seg ON seg.geom && ST_Expand(act.geom, 0.0004)
+                                        AND ST_DWithin(seg.geom, act.geom, 0.0003)
                 JOIN streets s ON s.id = seg.street_id
                 GROUP BY s.id, s.name, s.highway, s.total_length_m
             )

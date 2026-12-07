@@ -62,18 +62,30 @@ class CityAutoDiscoveryService(
         try {
             val points = jdbcTemplate.query(
                 """
+                WITH sample_pts AS (
+                    SELECT ST_StartPoint(geom) AS pt FROM activities
+                    UNION
+                    SELECT ST_PointN(geom, GREATEST(1, ST_NumPoints(geom) / 2)) AS pt FROM activities
+                    UNION
+                    SELECT ST_EndPoint(geom) AS pt FROM activities
+                )
                 SELECT DISTINCT ON (
-                    ROUND(ST_Y(ST_StartPoint(act.geom))::numeric, 2),
-                    ROUND(ST_X(ST_StartPoint(act.geom))::numeric, 2)
+                    ROUND(ST_Y(pt)::numeric, 2),
+                    ROUND(ST_X(pt)::numeric, 2)
                 )
-                    ST_Y(ST_StartPoint(act.geom)) AS lat,
-                    ST_X(ST_StartPoint(act.geom)) AS lon
-                FROM activities act
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM street_segments seg
-                    WHERE seg.geom && ST_Expand(ST_StartPoint(act.geom), 0.01)
-                  AND ST_DWithin(seg.geom, ST_StartPoint(act.geom), 0.01)
-                )
+                    ST_Y(pt) AS lat,
+                    ST_X(pt) AS lon
+                FROM sample_pts
+                WHERE pt IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM cities c
+                      WHERE c.boundary IS NOT NULL AND ST_Contains(c.boundary, pt)
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM street_segments seg
+                      WHERE seg.geom && ST_Expand(pt, 0.01)
+                        AND ST_DWithin(seg.geom, pt, 0.01)
+                  )
                 """.trimIndent()
             ) { rs, _ -> rs.getDouble("lat") to rs.getDouble("lon") }
 
@@ -161,8 +173,10 @@ class CityAutoDiscoveryService(
             ?: return null
 
         val address = objectMapper.readTree(body).path("address")
-        val city = listOf("city", "town", "village", "municipality")
-            .firstNotNullOfOrNull { key -> address.path(key).asText("").trim().takeIf { it.isNotEmpty() } }
+        val city = listOf(
+            "city", "town", "village", "municipality",
+            "suburb", "city_district", "borough", "hamlet", "county"
+        ).firstNotNullOfOrNull { key -> address.path(key).asText("").trim().takeIf { it.isNotEmpty() } }
             ?: return null
         val country = address.path("country").asText("").trim().takeIf { it.isNotEmpty() }
         return city to country

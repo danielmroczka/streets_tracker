@@ -31,15 +31,22 @@
 
 ### 2.2 Database: PostgreSQL + PostGIS (Local)
 - **Why PostGIS?**
-  - Industry-standard spatial indexing (`GIST`), linear referencing (`ST_LineLocatePoint`, `ST_LineSubstring`), buffering (`ST_Buffer`), and distance queries (`ST_DWithin`).
+  - Industry-standard spatial indexing (`GiST`), linear referencing (`ST_LineLocatePoint`, `ST_LineSubstring`), buffering (`ST_Buffer`), bounding box index acceleration (`&&` + `ST_Expand`), and distance queries (`ST_DWithin`).
   - Stores geometries in compact binary WKB format; 6,000 simplified GPX tracks typically occupy only ~50–150 MB.
+- **Indexing & Materialized Views (`V5`):**
+  - Partial GiST index `idx_activities_foot_geom` on `activities(geom)` restricted to foot activity types.
+  - Coverage ratio index `idx_street_coverage_covered_ratio` on `street_coverage(covered_ratio)`.
+  - Materialized view `city_coverage_summary` recomputed on aggregated street lengths (`street_cov_len / street_len >= 0.99`) for mathematically accurate city completion percentages.
 - **Storage Optimization:**
   - Simplify raw GPS tracks using Douglas-Peucker (`ST_SimplifyPreserveTopology`) with a small tolerance (e.g., ~2–3 meters) to cut point count by 60–80% without losing street-matching accuracy.
 
-### 2.3 Map Matching & Routing
+### 2.3 Map Matching, Event-Driven Coverage & Routing
 - **Map Matching:**
-  - Phase 1: PostGIS spatial snapping + buffer intersection (`ST_DWithin` + heading/continuity check).
-  - Phase 2+: Optional local **Valhalla** or **GraphHopper** instance for HMM-based map matching and turn-by-turn routing.
+  - Fast PostGIS spatial clipping: index-accelerated bounding box intersection (`act.geom && ST_Expand(seg.geom, 0.0004)`), planar degree filter (`ST_DWithin(seg.geom, act.geom, 0.0003)`), and clipped track buffering.
+  - HMM-based Map Matching: Integrated `ValhallaMapMatchingService` calling local Valhalla `/trace_attributes` with graceful offline fallback. Exposes matched OSM ways via `GET /api/v1/activities/{id}/matched-osm-ways`.
+- **Event-Driven Asynchronous Ingestion:**
+  - `ActivityService` and `BatchUploadWatcherService` publish `ActivitiesImportedEvent` upon successful ingestion.
+  - `StreetCoverageService` listens via `@EventListener` to trigger incremental, localized coverage recalculation asynchronously without blocking file upload threads.
 - **Optimal Route Planning (Chinese Postman / Orienteering Variant):**
   - Model street network as a weighted graph where:
     - Unwalked edges have high reward / low traversal cost, with bonuses for continuing/completing partially walked streets.
