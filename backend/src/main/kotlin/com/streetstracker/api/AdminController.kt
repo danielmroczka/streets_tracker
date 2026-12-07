@@ -88,6 +88,21 @@ class AdminController(
     fun restartSegmentImport(@RequestParam(defaultValue = "incremental") mode: String): JobStatusDto =
         citySegmentImportService.restart(mode)
 
+    @PostMapping("/jobs/discovery/start")
+    fun startDiscovery(): CityDiscoveryStatusDto {
+        Thread.startVirtualThread { cityAutoDiscoveryService.discoverAndImportMissingCities() }
+        return cityAutoDiscoveryService.getStatus()
+    }
+
+    @PostMapping("/jobs/discovery/pause")
+    fun pauseDiscovery(): CityDiscoveryStatusDto = cityAutoDiscoveryService.pause()
+
+    @PostMapping("/jobs/discovery/resume")
+    fun resumeDiscovery(): CityDiscoveryStatusDto = cityAutoDiscoveryService.resume()
+
+    @PostMapping("/jobs/discovery/stop")
+    fun stopDiscovery(): CityDiscoveryStatusDto = cityAutoDiscoveryService.stop()
+
     @PostMapping("/cities/merge-duplicates")
     fun mergeDuplicateCities(): Map<String, Int> {
         val dupGroups = jdbcTemplate.query(

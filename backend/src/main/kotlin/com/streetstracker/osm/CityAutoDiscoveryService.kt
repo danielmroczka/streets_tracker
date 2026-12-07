@@ -36,6 +36,12 @@ class CityAutoDiscoveryService(
     private val processedCandidates = AtomicInteger(0)
     private val importedCities = AtomicInteger(0)
     @Volatile private var currentCity: String? = null
+    private val paused = AtomicBoolean(false)
+
+    fun isPaused(): Boolean = paused.get()
+    fun pause(): CityDiscoveryStatusDto { if (running.get()) paused.set(true); return getStatus() }
+    fun resume(): CityDiscoveryStatusDto { paused.set(false); return getStatus() }
+    fun stop(): CityDiscoveryStatusDto { running.set(false); paused.set(false); return getStatus() }
 
     fun getStatus(): CityDiscoveryStatusDto = CityDiscoveryStatusDto(
         running = running.get(),
