@@ -279,6 +279,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "mergeDuplicateCities",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "pauseRecalculate",
         "parameterTypes": [ ]
       },
@@ -331,7 +335,8 @@
           "com.streetstracker.osm.CityAutoDiscoveryService",
           "com.streetstracker.osm.CitySegmentImportService",
           "com.streetstracker.gpx.BatchUploadWatcherService",
-          "com.streetstracker.gpx.ActivityService"
+          "com.streetstracker.gpx.ActivityService",
+          "org.springframework.jdbc.core.JdbcTemplate"
         ]
       }
     ]
@@ -2595,6 +2600,167 @@
     "allPublicConstructors": true
   },
   {
+    "name": "io.micrometer.core.instrument.binder.jvm.ClassLoaderMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.jvm.JvmCompilationMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.jvm.JvmGcMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "close",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.jvm.JvmHeapPressureMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "close",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.jvm.JvmInfoMetrics",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.logging.LogbackMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "close",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.MeterBinder",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.system.FileDescriptorMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.system.ProcessorMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.binder.system.UptimeMetrics",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.Clock",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.config.MeterFilter",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.config.MeterRegistryConfig",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.MeterRegistry",
+    "allDeclaredFields": true,
+    "methods": [
+      {
+        "name": "close",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "io.micrometer.core.instrument.observation.DefaultMeterObservationHandler",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.observation.MeterObservationHandler",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.simple.SimpleConfig",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.simple.SimpleMeterRegistry",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "io.micrometer.core.instrument.Statistic",
+    "allDeclaredFields": true,
+    "allPublicConstructors": true,
+    "allDeclaredConstructors": true,
+    "allPublicMethods": true,
+    "methods": [
+      {
+        "name": "getTagValueRepresentation",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "io.micrometer.observation.ObservationFilter",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "io.micrometer.observation.ObservationHandler",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "io.micrometer.observation.ObservationPredicate",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "io.micrometer.observation.ObservationRegistry",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
     "name": "io.swagger.v3.core.converter.ModelConverter",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
@@ -3195,6 +3361,10 @@
   },
   {
     "name": "java.util.EventListener",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "java.util.function.BiPredicate",
     "queryAllPublicMethods": true
   },
   {
@@ -5608,6 +5778,17 @@
     ]
   },
   {
+    "name": "org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration$SpringDocWebMvcActuatorConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration$SpringDocWebMvcRouterConfiguration",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
@@ -5840,6 +6021,2753 @@
   {
     "name": "org.springframework.beans.factory.support.MergedBeanDefinitionPostProcessor",
     "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.availability.AvailabilityHealthContributorAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.cloudfoundry.CloudFoundryEndpointExposureOutcomeContributor",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.condition.EndpointExposureOutcomeContributor",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.EndpointAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "endpointCachingOperationInvokerAdvisor",
+        "parameterTypes": [
+          "org.springframework.core.env.Environment"
+        ]
+      },
+      {
+        "name": "endpointOperationParameterMapper",
+        "parameterTypes": [
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      },
+      {
+        "name": "propertiesEndpointAccessResolver",
+        "parameterTypes": [
+          "org.springframework.core.env.Environment"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.expose.IncludeExcludeEndpointFilter",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.jackson.JacksonEndpointAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "endpointObjectMapper",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.PropertiesEndpointAccessResolver",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.CorsEndpointProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "allowCredentials"
+      },
+      {
+        "name": "allowedHeaders"
+      },
+      {
+        "name": "allowedMethods"
+      },
+      {
+        "name": "allowedOriginPatterns"
+      },
+      {
+        "name": "allowedOrigins"
+      },
+      {
+        "name": "exposedHeaders"
+      },
+      {
+        "name": "maxAge"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAllowCredentials",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAllowedHeaders",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAllowedMethods",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAllowedOriginPatterns",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAllowedOrigins",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getExposedHeaders",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMaxAge",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setAllowCredentials",
+        "parameterTypes": [
+          "java.lang.Boolean"
+        ]
+      },
+      {
+        "name": "setAllowedHeaders",
+        "parameterTypes": [
+          "java.util.List"
+        ]
+      },
+      {
+        "name": "setAllowedMethods",
+        "parameterTypes": [
+          "java.util.List"
+        ]
+      },
+      {
+        "name": "setAllowedOriginPatterns",
+        "parameterTypes": [
+          "java.util.List"
+        ]
+      },
+      {
+        "name": "setAllowedOrigins",
+        "parameterTypes": [
+          "java.util.List"
+        ]
+      },
+      {
+        "name": "setExposedHeaders",
+        "parameterTypes": [
+          "java.util.List"
+        ]
+      },
+      {
+        "name": "setMaxAge",
+        "parameterTypes": [
+          "java.time.Duration"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.servlet.WebMvcEndpointManagementContextConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "controllerEndpointHandlerMapping",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.web.annotation.ControllerEndpointsSupplier",
+          "org.springframework.boot.actuate.autoconfigure.endpoint.web.CorsEndpointProperties",
+          "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties",
+          "org.springframework.boot.actuate.endpoint.EndpointAccessResolver"
+        ]
+      },
+      {
+        "name": "endpointObjectMapperWebMvcConfigurer",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.jackson.EndpointObjectMapper"
+        ]
+      },
+      {
+        "name": "webEndpointServletHandlerMapping",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.web.WebEndpointsSupplier",
+          "org.springframework.boot.actuate.endpoint.web.annotation.ServletEndpointsSupplier",
+          "org.springframework.boot.actuate.endpoint.web.annotation.ControllerEndpointsSupplier",
+          "org.springframework.boot.actuate.endpoint.web.EndpointMediaTypes",
+          "org.springframework.boot.actuate.autoconfigure.endpoint.web.CorsEndpointProperties",
+          "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties",
+          "org.springframework.core.env.Environment"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.servlet.WebMvcEndpointManagementContextConfiguration$EndpointObjectMapperWebMvcConfigurer",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.ServletEndpointManagementContextConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "servletExposeExcludePropertyEndpointFilter",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.ServletEndpointManagementContextConfiguration$WebMvcServletEndpointManagementContextConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "servletEndpointRegistrar",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties",
+          "org.springframework.boot.actuate.endpoint.web.annotation.ServletEndpointsSupplier",
+          "org.springframework.boot.autoconfigure.web.servlet.DispatcherServletPath",
+          "org.springframework.boot.actuate.endpoint.EndpointAccessResolver"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "org.springframework.context.ApplicationContext",
+          "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties"
+        ]
+      },
+      {
+        "name": "controllerEndpointDiscoverer",
+        "parameterTypes": [
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      },
+      {
+        "name": "controllerExposeExcludePropertyEndpointFilter",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "endpointMediaTypes",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "pathMappedEndpoints",
+        "parameterTypes": [
+          "java.util.Collection"
+        ]
+      },
+      {
+        "name": "webAccessPropertiesOperationFilter",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.EndpointAccessResolver"
+        ]
+      },
+      {
+        "name": "webEndpointDiscoverer",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.invoke.ParameterValueMapper",
+          "org.springframework.boot.actuate.endpoint.web.EndpointMediaTypes",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      },
+      {
+        "name": "webEndpointPathMapper",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "webExposeExcludePropertyEndpointFilter",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointAutoConfiguration$WebEndpointServletConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "servletEndpointDiscoverer",
+        "parameterTypes": [
+          "org.springframework.context.ApplicationContext",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "basePath"
+      },
+      {
+        "name": "discovery"
+      },
+      {
+        "name": "exposure"
+      },
+      {
+        "name": "pathMapping"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getBasePath",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDiscovery",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getExposure",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPathMapping",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setBasePath",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties$Discovery",
+    "fields": [
+      {
+        "name": "enabled"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isEnabled",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setEnabled",
+        "parameterTypes": [
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties$Exposure",
+    "fields": [
+      {
+        "name": "exclude"
+      },
+      {
+        "name": "include"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getExclude",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getInclude",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setExclude",
+        "parameterTypes": [
+          "java.util.Set"
+        ]
+      },
+      {
+        "name": "setInclude",
+        "parameterTypes": [
+          "java.util.Set"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.AutoConfiguredHealthEndpointGroups",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthContributorAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "pingHealthContributor",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "healthContributorRegistry",
+        "parameterTypes": [
+          "org.springframework.context.ApplicationContext",
+          "org.springframework.boot.actuate.health.HealthEndpointGroups",
+          "java.util.Map",
+          "java.util.Map"
+        ]
+      },
+      {
+        "name": "healthEndpoint",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.health.HealthContributorRegistry",
+          "org.springframework.boot.actuate.health.HealthEndpointGroups",
+          "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties"
+        ]
+      },
+      {
+        "name": "healthEndpointGroupMembershipValidator",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties",
+          "org.springframework.boot.actuate.health.HealthContributorRegistry"
+        ]
+      },
+      {
+        "name": "healthEndpointGroups",
+        "parameterTypes": [
+          "org.springframework.context.ApplicationContext",
+          "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties"
+        ]
+      },
+      {
+        "name": "healthEndpointGroupsBeanPostProcessor",
+        "parameterTypes": [
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      },
+      {
+        "name": "healthHttpCodeStatusMapper",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties"
+        ]
+      },
+      {
+        "name": "healthStatusAggregator",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointConfiguration$HealthEndpointGroupMembershipValidator",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointConfiguration$HealthEndpointGroupsBeanPostProcessor",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "group"
+      },
+      {
+        "name": "logging"
+      },
+      {
+        "name": "showDetails"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getGroup",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getLogging",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getShowDetails",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setShowDetails",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.Show"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties$Group",
+    "fields": [
+      {
+        "name": "additionalPath"
+      },
+      {
+        "name": "exclude"
+      },
+      {
+        "name": "include"
+      },
+      {
+        "name": "showDetails"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAdditionalPath",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getExclude",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getInclude",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getShowDetails",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setAdditionalPath",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "setExclude",
+        "parameterTypes": [
+          "java.util.Set"
+        ]
+      },
+      {
+        "name": "setInclude",
+        "parameterTypes": [
+          "java.util.Set"
+        ]
+      },
+      {
+        "name": "setShowDetails",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.Show"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties$Logging",
+    "fields": [
+      {
+        "name": "slowIndicatorThreshold"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getSlowIndicatorThreshold",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setSlowIndicatorThreshold",
+        "parameterTypes": [
+          "java.time.Duration"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointWebExtensionConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "healthEndpointWebExtension",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.health.HealthContributorRegistry",
+          "org.springframework.boot.actuate.health.HealthEndpointGroups",
+          "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthEndpointWebExtensionConfiguration$MvcAdditionalHealthEndpointPathsConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "healthEndpointWebMvcHandlerMapping",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.web.WebEndpointsSupplier",
+          "org.springframework.boot.actuate.health.HealthEndpointGroups"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthProperties",
+    "fields": [
+      {
+        "name": "roles"
+      },
+      {
+        "name": "showComponents"
+      },
+      {
+        "name": "status"
+      }
+    ],
+    "methods": [
+      {
+        "name": "getRoles",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getShowComponents",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStatus",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setRoles",
+        "parameterTypes": [
+          "java.util.Set"
+        ]
+      },
+      {
+        "name": "setShowComponents",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.Show"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.HealthProperties$Status",
+    "fields": [
+      {
+        "name": "httpMapping"
+      },
+      {
+        "name": "order"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getHttpMapping",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getOrder",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setOrder",
+        "parameterTypes": [
+          "java.util.List"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.health.NoSuchHealthContributorFailureAnalyzer",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.info.InfoContributorAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.info.InfoContributorProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "git"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getGit",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.info.InfoContributorProperties$Git",
+    "fields": [
+      {
+        "name": "mode"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMode",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setMode",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.info.InfoPropertiesInfoContributor$Mode"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.info.InfoEndpointAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "infoEndpoint",
+        "parameterTypes": [
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.AutoTimeProperties",
+    "fields": [
+      {
+        "name": "enabled"
+      },
+      {
+        "name": "percentiles"
+      },
+      {
+        "name": "percentilesHistogram"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPercentiles",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isEnabled",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isPercentilesHistogram",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setEnabled",
+        "parameterTypes": [
+          "boolean"
+        ]
+      },
+      {
+        "name": "setPercentiles",
+        "parameterTypes": [
+          "double[]"
+        ]
+      },
+      {
+        "name": "setPercentilesHistogram",
+        "parameterTypes": [
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.CompositeMeterRegistryAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.export.simple.SimpleMetricsExportAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "simpleConfig",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.metrics.export.simple.SimpleProperties"
+        ]
+      },
+      {
+        "name": "simpleMeterRegistry",
+        "parameterTypes": [
+          "io.micrometer.core.instrument.simple.SimpleConfig",
+          "io.micrometer.core.instrument.Clock"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.export.simple.SimpleProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "enabled"
+      },
+      {
+        "name": "mode"
+      },
+      {
+        "name": "step"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMode",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStep",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isEnabled",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setEnabled",
+        "parameterTypes": [
+          "boolean"
+        ]
+      },
+      {
+        "name": "setMode",
+        "parameterTypes": [
+          "io.micrometer.core.instrument.simple.CountingMode"
+        ]
+      },
+      {
+        "name": "setStep",
+        "parameterTypes": [
+          "java.time.Duration"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.integration.IntegrationMetricsAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.JvmMetricsAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "classLoaderMetrics",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "jvmCompilationMetrics",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "jvmGcMetrics",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "jvmHeapPressureMetrics",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "jvmInfoMetrics",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "jvmMemoryMetrics",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "jvmThreadMetrics",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.LogbackMetricsAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "logbackMetrics",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MeterRegistryPostProcessor",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "meterRegistryCloser",
+        "parameterTypes": [
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      },
+      {
+        "name": "meterRegistryPostProcessor",
+        "parameterTypes": [
+          "org.springframework.context.ApplicationContext",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      },
+      {
+        "name": "micrometerClock",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "propertiesMeterFilter",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsAutoConfiguration$MeterRegistryCloser",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsEndpointAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "metricsEndpoint",
+        "parameterTypes": [
+          "io.micrometer.core.instrument.MeterRegistry"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "data"
+      },
+      {
+        "name": "distribution"
+      },
+      {
+        "name": "enable"
+      },
+      {
+        "name": "system"
+      },
+      {
+        "name": "tags"
+      },
+      {
+        "name": "useGlobalRegistry"
+      },
+      {
+        "name": "web"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getData",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDistribution",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getEnable",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getSystem",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getTags",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getWeb",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isUseGlobalRegistry",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setUseGlobalRegistry",
+        "parameterTypes": [
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties$Data",
+    "fields": [
+      {
+        "name": "repository"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRepository",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties$Data$Repository",
+    "fields": [
+      {
+        "name": "autotime"
+      },
+      {
+        "name": "metricName"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAutotime",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMetricName",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setMetricName",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties$Distribution",
+    "fields": [
+      {
+        "name": "bufferLength"
+      },
+      {
+        "name": "expiry"
+      },
+      {
+        "name": "maximumExpectedValue"
+      },
+      {
+        "name": "minimumExpectedValue"
+      },
+      {
+        "name": "percentiles"
+      },
+      {
+        "name": "percentilesHistogram"
+      },
+      {
+        "name": "slo"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getBufferLength",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getExpiry",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMaximumExpectedValue",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMinimumExpectedValue",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPercentiles",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPercentilesHistogram",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getSlo",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties$System",
+    "fields": [
+      {
+        "name": "diskspace"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDiskspace",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties$System$Diskspace",
+    "fields": [
+      {
+        "name": "paths"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPaths",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setPaths",
+        "parameterTypes": [
+          "java.util.List"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties$Web",
+    "fields": [
+      {
+        "name": "client"
+      },
+      {
+        "name": "server"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getClient",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getServer",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties$Web$Client",
+    "fields": [
+      {
+        "name": "maxUriTags"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMaxUriTags",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setMaxUriTags",
+        "parameterTypes": [
+          "int"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties$Web$Server",
+    "fields": [
+      {
+        "name": "maxUriTags"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMaxUriTags",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setMaxUriTags",
+        "parameterTypes": [
+          "int"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.PropertiesMeterFilter",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.ServiceLevelObjectiveBoundary",
+    "allPublicMethods": true,
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.metrics.MeterValue"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.startup.StartupTimeMetricsListenerAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "startupTimeMetrics",
+        "parameterTypes": [
+          "io.micrometer.core.instrument.MeterRegistry"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.SystemMetricsAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "diskSpaceMetrics",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties"
+        ]
+      },
+      {
+        "name": "fileDescriptorMetrics",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "processorMetrics",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "uptimeMetrics",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.task.TaskExecutorMetricsAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "bindTaskExecutorsToRegistry",
+        "parameterTypes": [
+          "org.springframework.beans.factory.config.ConfigurableListableBeanFactory",
+          "io.micrometer.core.instrument.MeterRegistry"
+        ]
+      },
+      {
+        "name": "eagerTaskExecutorMetrics",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.ValidationFailureAnalyzer",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.web.tomcat.TomcatMetricsAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "tomcatMetricsBinder",
+        "parameterTypes": [
+          "io.micrometer.core.instrument.MeterRegistry"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "observationRegistry",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "observationRegistryPostProcessor",
+        "parameterTypes": [
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider"
+        ]
+      },
+      {
+        "name": "propertiesObservationFilter",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationAutoConfiguration$MeterObservationHandlerConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationAutoConfiguration$MeterObservationHandlerConfiguration$OnlyMetricsMeterObservationHandlerConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "defaultMeterObservationHandler",
+        "parameterTypes": [
+          "io.micrometer.core.instrument.MeterRegistry",
+          "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationAutoConfiguration$OnlyMetricsConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "metricsObservationHandlerGrouping",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationHandlerGrouping",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "enable"
+      },
+      {
+        "name": "http"
+      },
+      {
+        "name": "keyValues"
+      },
+      {
+        "name": "longTaskTimer"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getEnable",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getHttp",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getKeyValues",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getLongTaskTimer",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setEnable",
+        "parameterTypes": [
+          "java.util.Map"
+        ]
+      },
+      {
+        "name": "setKeyValues",
+        "parameterTypes": [
+          "java.util.Map"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties$Http",
+    "fields": [
+      {
+        "name": "client"
+      },
+      {
+        "name": "server"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getClient",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getServer",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties$Http$Client",
+    "fields": [
+      {
+        "name": "requests"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRequests",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties$Http$Client$ClientRequests",
+    "fields": [
+      {
+        "name": "name"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getName",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setName",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties$Http$Server",
+    "fields": [
+      {
+        "name": "requests"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRequests",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties$Http$Server$ServerRequests",
+    "fields": [
+      {
+        "name": "name"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getName",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setName",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties$LongTaskTimer",
+    "fields": [
+      {
+        "name": "enabled"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isEnabled",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setEnabled",
+        "parameterTypes": [
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.ObservationRegistryPostProcessor",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.PropertiesObservationFilterPredicate",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.web.client.HttpClientObservationsAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.web.client.HttpClientObservationsAutoConfiguration$MeterFilterConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "metricsHttpClientUriTagFilter",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties",
+          "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.web.client.RestClientObservationConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "observationRestClientCustomizer",
+        "parameterTypes": [
+          "io.micrometer.observation.ObservationRegistry",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.web.client.RestTemplateObservationConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "observationRestTemplateCustomizer",
+        "parameterTypes": [
+          "io.micrometer.observation.ObservationRegistry",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.web.servlet.WebMvcObservationAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "webMvcObservationFilter",
+        "parameterTypes": [
+          "io.micrometer.observation.ObservationRegistry",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.observation.web.servlet.WebMvcObservationAutoConfiguration$MeterFilterConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "metricsHttpServerUriTagFilter",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.observation.ObservationProperties",
+          "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.scheduling.ScheduledTasksObservabilityAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "observabilitySchedulingConfigurer",
+        "parameterTypes": [
+          "io.micrometer.observation.ObservationRegistry"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.scheduling.ScheduledTasksObservabilityAutoConfiguration$ObservabilitySchedulingConfigurer",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.ssl.SslHealthContributorAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "sslHealthIndicator",
+        "parameterTypes": [
+          "org.springframework.boot.info.SslInfo"
+        ]
+      },
+      {
+        "name": "sslInfo",
+        "parameterTypes": [
+          "org.springframework.boot.ssl.SslBundles",
+          "org.springframework.boot.actuate.autoconfigure.ssl.SslHealthIndicatorProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.ssl.SslHealthIndicatorProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "certificateValidityWarningThreshold"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCertificateValidityWarningThreshold",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setCertificateValidityWarningThreshold",
+        "parameterTypes": [
+          "java.time.Duration"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.ssl.SslMeterBinder",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.ssl.SslObservabilityAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "sslMeterBinder",
+        "parameterTypes": [
+          "org.springframework.boot.info.SslInfo",
+          "org.springframework.boot.ssl.SslBundles"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.system.DiskSpaceHealthContributorAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "diskSpaceHealthIndicator",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.system.DiskSpaceHealthIndicatorProperties"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.system.DiskSpaceHealthIndicatorProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "path"
+      },
+      {
+        "name": "threshold"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPath",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getThreshold",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setPath",
+        "parameterTypes": [
+          "java.io.File"
+        ]
+      },
+      {
+        "name": "setThreshold",
+        "parameterTypes": [
+          "org.springframework.util.unit.DataSize"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.tracing.LogCorrelationEnvironmentPostProcessor",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.tracing.OpenTelemetryEventPublisherBeansApplicationListener",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.ManagementContextFactory",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.server.ManagementContextAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.server.ManagementContextAutoConfiguration$SameManagementContextConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "org.springframework.core.env.Environment"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.server.ManagementContextAutoConfiguration$SameManagementContextConfiguration$EnableSameManagementContextConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.server.ManagementServerProperties",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "fields": [
+      {
+        "name": "address"
+      },
+      {
+        "name": "basePath"
+      },
+      {
+        "name": "jetty"
+      },
+      {
+        "name": "port"
+      },
+      {
+        "name": "ssl"
+      },
+      {
+        "name": "tomcat"
+      },
+      {
+        "name": "undertow"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAddress",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getBasePath",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getJetty",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPort",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getSsl",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getTomcat",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getUndertow",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setAddress",
+        "parameterTypes": [
+          "java.net.InetAddress"
+        ]
+      },
+      {
+        "name": "setBasePath",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "setPort",
+        "parameterTypes": [
+          "java.lang.Integer"
+        ]
+      },
+      {
+        "name": "setSsl",
+        "parameterTypes": [
+          "org.springframework.boot.web.server.Ssl"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.server.ManagementServerProperties$Accesslog",
+    "fields": [
+      {
+        "name": "prefix"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPrefix",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setPrefix",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.server.ManagementServerProperties$Jetty",
+    "fields": [
+      {
+        "name": "accesslog"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAccesslog",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.server.ManagementServerProperties$Tomcat",
+    "fields": [
+      {
+        "name": "accesslog"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAccesslog",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.server.ManagementServerProperties$Undertow",
+    "fields": [
+      {
+        "name": "accesslog"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getAccesslog",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.servlet.ManagementServletContext",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.web.servlet.ServletManagementContextAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "managementServletContext",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties"
+        ]
+      },
+      {
+        "name": "servletWebChildContextFactory",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.annotation.EndpointDiscoverer$EndpointBean",
+    "allDeclaredFields": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.EndpointAccessResolver",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.EndpointFilter",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.EndpointsSupplier",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.invoke.OperationInvokerAdvisor",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.invoke.ParameterValueMapper",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.invoker.cache.CachingOperationInvokerAdvisor",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.jackson.EndpointObjectMapper",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.OperationFilter",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.AdditionalPathsMapper",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.annotation.ControllerEndpointDiscoverer",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.annotation.ControllerEndpointFilter",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.annotation.ControllerEndpointsSupplier",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.annotation.ServletEndpointDiscoverer",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.annotation.ServletEndpointFilter",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.annotation.ServletEndpointsSupplier",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.annotation.WebEndpointDiscoverer",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.annotation.WebEndpointFilter",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.EndpointMediaTypes",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.Link",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getHref",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isTemplated",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.PathMappedEndpoints",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.PathMapper",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.servlet.AbstractWebMvcEndpointHandlerMapping$OperationHandler",
+    "methods": [
+      {
+        "name": "handle",
+        "parameterTypes": [
+          "jakarta.servlet.http.HttpServletRequest",
+          "java.util.Map"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.servlet.AdditionalHealthEndpointPathsWebMvcHandlerMapping",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.servlet.ControllerEndpointHandlerMapping",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.servlet.WebMvcEndpointHandlerMapping",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.servlet.WebMvcEndpointHandlerMapping$WebMvcLinksHandler",
+    "methods": [
+      {
+        "name": "links",
+        "parameterTypes": [
+          "jakarta.servlet.http.HttpServletRequest",
+          "jakarta.servlet.http.HttpServletResponse"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.ServletEndpointRegistrar",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.WebEndpointsSupplier",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.CompositeHealth",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getComponents",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDetails",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStatus",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.ContributorRegistry",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.Health",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getDetails",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStatus",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HealthComponent",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getStatus",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HealthContributor",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HealthContributorRegistry",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HealthEndpoint",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "health",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "healthForPath",
+        "parameterTypes": [
+          "java.lang.String[]"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HealthEndpointGroups",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HealthEndpointWebExtension",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "health",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.ApiVersion",
+          "org.springframework.boot.actuate.endpoint.web.WebServerNamespace",
+          "org.springframework.boot.actuate.endpoint.SecurityContext"
+        ]
+      },
+      {
+        "name": "health",
+        "parameterTypes": [
+          "org.springframework.boot.actuate.endpoint.ApiVersion",
+          "org.springframework.boot.actuate.endpoint.web.WebServerNamespace",
+          "org.springframework.boot.actuate.endpoint.SecurityContext",
+          "java.lang.String[]"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HealthIndicator",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HttpCodeStatusMapper",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.NamedContributors",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.PingHealthIndicator",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.Status",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getCode",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDescription",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.StatusAggregator",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.SystemHealth",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getGroups",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.info.InfoEndpoint",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "info",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.MetricsEndpoint",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "listNames",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "metric",
+        "parameterTypes": [
+          "java.lang.String",
+          "java.util.List"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.MetricsEndpoint$AvailableTag",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getTag",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getValues",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.MetricsEndpoint$MetricDescriptor",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getAvailableTags",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getBaseUnit",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDescription",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMeasurements",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getName",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.MetricsEndpoint$MetricNamesDescriptor",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getNames",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.MetricsEndpoint$Sample",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getStatistic",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getValue",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.startup.StartupTimeMetricsListener",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.system.DiskSpaceMetricsBinder",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.web.client.ObservationRestTemplateCustomizer",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.metrics.web.tomcat.TomcatMetricsBinder",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.ssl.SslHealthIndicator",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.system.DiskSpaceHealthIndicator",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
   },
   {
     "name": "org.springframework.boot.ApplicationContextFactory",
@@ -11883,6 +14811,11 @@
     "queryAllDeclaredMethods": true
   },
   {
+    "name": "org.springframework.boot.info.SslInfo",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
     "name": "org.springframework.boot.io.ApplicationResourceLoader$FilePathResolver",
     "allDeclaredConstructors": true
   },
@@ -12313,13 +15246,18 @@
   },
   {
     "name": "org.springframework.boot.web.client.RestClientCustomizer",
-    "queryAllPublicMethods": true
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
   },
   {
     "name": "org.springframework.boot.web.client.RestTemplateBuilder",
     "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.web.client.RestTemplateCustomizer",
+    "queryAllPublicMethods": true
   },
   {
     "name": "org.springframework.boot.web.context.MissingWebServerFactoryBeanFailureAnalyzer",
@@ -12924,6 +15862,12 @@
     "queryAllDeclaredMethods": true
   },
   {
+    "name": "org.springframework.boot.web.servlet.FilterRegistrationBean",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
     "name": "org.springframework.boot.web.servlet.server.ConfigurableServletWebServerFactory",
     "queryAllPublicMethods": true
   },
@@ -13198,6 +16142,10 @@
         "parameterTypes": [ ]
       }
     ]
+  },
+  {
+    "name": "org.springframework.context.event.SmartApplicationListener",
+    "queryAllPublicMethods": true
   },
   {
     "name": "org.springframework.context.Lifecycle",
@@ -14179,6 +17127,10 @@
         "parameterTypes": [ ]
       }
     ]
+  },
+  {
+    "name": "org.springframework.scheduling.annotation.SchedulingConfigurer",
+    "queryAllPublicMethods": true
   },
   {
     "name": "org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor",
