@@ -12,6 +12,7 @@ import com.streetstracker.osm.CityAutoDiscoveryService
 import com.streetstracker.osm.CityDiscoveryStatusDto
 import com.streetstracker.osm.CitySegmentImportService
 import com.streetstracker.osm.JobStatusDto
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -39,7 +40,8 @@ class AdminController(
     private val cityAutoDiscoveryService: CityAutoDiscoveryService,
     private val citySegmentImportService: CitySegmentImportService,
     private val batchUploadWatcherService: BatchUploadWatcherService,
-    private val activityService: ActivityService
+    private val activityService: ActivityService,
+    private val jdbcTemplate: JdbcTemplate
 ) {
 
     @GetMapping("/config")
@@ -85,6 +87,37 @@ class AdminController(
     @PostMapping("/jobs/segments/restart")
     fun restartSegmentImport(@RequestParam(defaultValue = "incremental") mode: String): JobStatusDto =
         citySegmentImportService.restart(mode)
+
+    @PostMapping("/cities/merge-duplicates")
+    fun mergeDuplicateCities(): Map<String, Int> {
+        val dupGroups = jdbcTemplate.query(
+            """
+            SELECT LOWER(name) AS lname, MIN(id) AS keep_id, ARRAY_AGG(id ORDER BY id) AS all_ids
+            FROM cities
+            GROUP BY LOWER(name)
+            HAVING COUNT(*) > 1
+            """.trimIndent()
+        ) { rs, _ ->
+            val keepId = rs.getLong("keep_id")
+            val allIds = (rs.getArray("all_ids").array as Array<*>).map { (it as Number).toLong() }
+            keepId to allIds.filter { it != keepId }
+        }
+
+        var merged = 0
+        for ((keepId, dupIds) in dupGroups) {
+            for (dupId in dupIds) {
+                jdbcTemplate.update("UPDATE streets SET city_id = ? WHERE city_id = ?", keepId, dupId)
+                jdbcTemplate.update(
+                    "UPDATE cities SET boundary = COALESCE(boundary, (SELECT boundary FROM cities WHERE id = ?)) WHERE id = ?",
+                    dupId,
+                    keepId
+                )
+                jdbcTemplate.update("DELETE FROM cities WHERE id = ?", dupId)
+                merged++
+            }
+        }
+        return mapOf("merged" to merged)
+    }
 
     @PostMapping("/tasks/recalculate/pause")
     fun pauseRecalculate(): RecalculateStatusDto =

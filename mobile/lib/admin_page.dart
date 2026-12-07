@@ -391,6 +391,18 @@ class _AdminPageState extends State<AdminPage> {
                     subtitle: Text(_batchImportStatus),
                   ),
                 ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'));
+                    if (res.statusCode == 200 && mounted) {
+                      final data = jsonDecode(res.body) as Map<String, dynamic>;
+                      setState(() => _statusMessage = 'Merged ${data['merged'] ?? 0} duplicate cities.');
+                    }
+                  },
+                  icon: const Icon(Icons.merge_type),
+                  label: const Text('Merge Duplicate Cities'),
+                ),
                 if (_ignoredLog.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Row(
