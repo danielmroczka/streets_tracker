@@ -218,6 +218,10 @@
         ]
       },
       {
+        "name": "lifeMap",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "list",
         "parameterTypes": [
           "int",
@@ -259,7 +263,15 @@
     "queryAllDeclaredMethods": true,
     "methods": [
       {
+        "name": "clearImportLog",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "getConfig",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getImportLog",
         "parameterTypes": [ ]
       },
       {
@@ -271,11 +283,36 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "pauseSegmentImport",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "restartSegmentImport",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
         "name": "resumeRecalculate",
         "parameterTypes": [ ]
       },
       {
+        "name": "resumeSegmentImport",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "startSegmentImport",
+        "parameterTypes": [
+          "java.lang.String",
+          "java.lang.Long"
+        ]
+      },
+      {
         "name": "stopRecalculate",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "stopSegmentImport",
         "parameterTypes": [ ]
       },
       {
@@ -292,7 +329,9 @@
           "com.streetstracker.admin.RuntimeConfigService",
           "com.streetstracker.coverage.StreetCoverageService",
           "com.streetstracker.osm.CityAutoDiscoveryService",
-          "com.streetstracker.gpx.BatchUploadWatcherService"
+          "com.streetstracker.osm.CitySegmentImportService",
+          "com.streetstracker.gpx.BatchUploadWatcherService",
+          "com.streetstracker.gpx.ActivityService"
         ]
       }
     ]
@@ -328,6 +367,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component7",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "com.streetstracker.coverage.RecalculateStatusDto",
@@ -335,6 +378,7 @@
           "java.lang.String",
           "java.lang.Long",
           "com.streetstracker.osm.CityDiscoveryStatusDto",
+          "com.streetstracker.osm.JobStatusDto",
           "com.streetstracker.gpx.BatchUploadStatusDto"
         ]
       },
@@ -347,6 +391,7 @@
           "java.lang.String",
           "java.lang.Long",
           "com.streetstracker.osm.CityDiscoveryStatusDto",
+          "com.streetstracker.osm.JobStatusDto",
           "com.streetstracker.gpx.BatchUploadStatusDto",
           "int",
           "java.lang.Object"
@@ -374,6 +419,10 @@
       },
       {
         "name": "getRecalculationPaused",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getSegmentImport",
         "parameterTypes": [ ]
       }
     ]
@@ -734,6 +783,10 @@
     "queryAllDeclaredMethods": true,
     "methods": [
       {
+        "name": "almostFinishedStreets",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "cityCoverage",
         "parameterTypes": [ ]
       },
@@ -783,6 +836,7 @@
         "name": "recalculate",
         "parameterTypes": [
           "java.lang.Long",
+          "boolean",
           "boolean"
         ]
       },
@@ -1473,6 +1527,7 @@
   },
   {
     "name": "com.streetstracker.gpx.ActivityService",
+    "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
     "queriedMethods": [
@@ -1652,6 +1707,67 @@
     "queriedMethods": [
       {
         "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.gpx.IgnoredImportEntryDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "java.time.Instant"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.gpx.IgnoredImportEntryDto",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "java.time.Instant",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getFilename",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPreview",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getReason",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getTimestamp",
         "parameterTypes": [ ]
       }
     ]
@@ -1858,6 +1974,131 @@
       },
       {
         "name": "getTotalCandidates",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.osm.CitySegmentImportService",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "org.springframework.jdbc.core.JdbcTemplate",
+          "com.streetstracker.osm.OsmImportService"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.osm.JobStatusDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component6",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component7",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component8",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component9",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.lang.String",
+          "boolean",
+          "boolean",
+          "java.lang.String",
+          "int",
+          "int",
+          "int",
+          "java.lang.String",
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.osm.JobStatusDto",
+          "java.lang.String",
+          "boolean",
+          "boolean",
+          "java.lang.String",
+          "int",
+          "int",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getCurrentItem",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getJobType",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getLastError",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMode",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPaused",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getProcessed",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRunning",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getSucceeded",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getTotal",
         "parameterTypes": [ ]
       }
     ]
