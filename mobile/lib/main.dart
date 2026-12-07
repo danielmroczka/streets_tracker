@@ -1294,7 +1294,7 @@ class _CitiesPageState extends State<CitiesPage> {
                                               Uri.parse('$apiBaseUrl/admin/jobs/segments/start?mode=force&cityId=${c.cityId}'),
                                             );
                                             if (mounted) {
-                                              _showStatus('Segment import started for ${c.cityName}');
+                                              setState(() => _statusMessage = 'Segment import started for ${c.cityName}');
                                             }
                                           },
                                         ),
