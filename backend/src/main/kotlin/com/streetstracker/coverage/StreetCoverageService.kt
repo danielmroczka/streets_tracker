@@ -259,24 +259,27 @@ class StreetCoverageService(
                                         firstId
                                     ).firstOrNull()
                                 }
+                                val runChunkWithTimeout = {
+                                    jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
+                                        conn.createStatement().use { it.execute("SET statement_timeout = 30000") }
+                                        try {
+                                            conn.prepareStatement(sql).use { ps ->
+                                                params.forEachIndexed { idx, v -> ps.setObject(idx + 1, v) }
+                                                ps.executeUpdate()
+                                            }
+                                        } finally {
+                                            runCatching { conn.createStatement().use { it.execute("RESET statement_timeout") } }
+                                        }
+                                    }) ?: 0
+                                }
                                 val chunkStartMs = System.currentTimeMillis()
                                 val updated = try {
-                                    jdbcTemplate.execute("SET statement_timeout = 30000")
-                                    try {
-                                        jdbcTemplate.update(sql, *params)
-                                    } finally {
-                                        runCatching { jdbcTemplate.execute("RESET statement_timeout") }
-                                    }
+                                    runChunkWithTimeout()
                                 } catch (ex: Exception) {
                                     log.warn("Recalc chunk failed ({}), skipping/retrying once...", ex.message)
                                     Thread.sleep(500)
                                     try {
-                                        jdbcTemplate.execute("SET statement_timeout = 30000")
-                                        try {
-                                            jdbcTemplate.update(sql, *params)
-                                        } finally {
-                                            runCatching { jdbcTemplate.execute("RESET statement_timeout") }
-                                        }
+                                        runChunkWithTimeout()
                                     } catch (ex2: Exception) {
                                         log.warn("Recalc chunk retry failed ({}), skipping chunk {}..{}", ex2.message, chunk.first(), chunk.last())
                                         0
