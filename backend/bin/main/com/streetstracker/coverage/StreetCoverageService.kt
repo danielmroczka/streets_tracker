@@ -267,7 +267,16 @@ class StreetCoverageService(
                                     jdbcTemplate.update(sql, *params)
                                 }
                                 updatedSegments.addAndGet(updated)
-                                processedSegments.addAndGet(chunk.size)
+                                val proc = processedSegments.addAndGet(chunk.size)
+                                if (proc % 1000 < chunk.size) {
+                                    log.info(
+                                        "Coverage recalc progress: {}/{} segments ({} updated), currentCity='{}'",
+                                        proc,
+                                        totalSegments.get(),
+                                        updatedSegments.get(),
+                                        currentRecalcCity ?: "?"
+                                    )
+                                }
                                 chunk.maxOrNull()?.let { maxId ->
                                     if (maxId > lastCompletedSegmentId) lastCompletedSegmentId = maxId
                                 }
