@@ -212,6 +212,7 @@ class StreetCoverageService(
                     val workerCount = runtimeConfigService.getRecalcWorkers()
                     val executor = java.util.concurrent.Executors.newFixedThreadPool(workerCount)
                     try {
+                        val deferredChunks = java.util.concurrent.ConcurrentLinkedQueue<List<Long>>()
                         val futures = chunks.map { chunk ->
                             executor.submit {
                                 while (recalcPaused.get() && recalculating.get()) {
@@ -233,7 +234,10 @@ class StreetCoverageService(
                                     JOIN LATERAL (
                                         SELECT ST_Union(
                                             ST_Buffer(
-                                                ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                                ST_SimplifyPreserveTopology(
+                                                    ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                                    0.00002
+                                                ),
                                                 ?,
                                                 ?
                                             )
@@ -259,13 +263,32 @@ class StreetCoverageService(
                                         firstId
                                     ).firstOrNull()
                                 }
+                                val runChunkWithTimeout = {
+                                    jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
+                                        conn.createStatement().use { it.execute("SET statement_timeout = 30000") }
+                                        try {
+                                            conn.prepareStatement(sql).use { ps ->
+                                                params.forEachIndexed { idx, v -> ps.setObject(idx + 1, v) }
+                                                ps.executeUpdate()
+                                            }
+                                        } finally {
+                                            runCatching { conn.createStatement().use { it.execute("RESET statement_timeout") } }
+                                        }
+                                    }) ?: 0
+                                }
                                 val chunkStartMs = System.currentTimeMillis()
                                 val updated = try {
-                                    jdbcTemplate.update(sql, *params)
+                                    runChunkWithTimeout()
                                 } catch (ex: Exception) {
-                                    log.warn("Recalc chunk failed ({}), retrying once...", ex.message)
+                                    log.warn("Recalc chunk failed ({}), skipping/retrying once...", ex.message)
                                     Thread.sleep(500)
-                                    jdbcTemplate.update(sql, *params)
+                                    try {
+                                        runChunkWithTimeout()
+                                    } catch (ex2: Exception) {
+                                        log.warn("Recalc chunk retry failed ({}), deferring chunk {}..{} to end", ex2.message, chunk.first(), chunk.last())
+                                        deferredChunks.add(chunk)
+                                        0
+                                    }
                                 }
                                 val chunkElapsedMs = System.currentTimeMillis() - chunkStartMs
                                 if (chunkElapsedMs > 5000L) {
@@ -294,6 +317,66 @@ class StreetCoverageService(
                             }
                         }
                         futures.forEach { it.get() }
+                        if (deferredChunks.isNotEmpty() && recalculating.get()) {
+                            log.info("Processing {} deferred recalc chunks in smaller batches (size=5)...", deferredChunks.size)
+                            val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
+                            val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
+                            val bufferQuadSegs = runtimeConfigService.getRecalcQuadSegs()
+                            for (bigChunk in deferredChunks) {
+                                if (!recalculating.get()) break
+                                for (sub in bigChunk.chunked(5)) {
+                                    if (!recalculating.get()) break
+                                    val subPlaceholders = sub.joinToString(",") { "?" }
+                                    val subSql = """
+                                        INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
+                                        SELECT
+                                            seg.id AS segment_id,
+                                            LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
+                                            ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
+                                            NOW()
+                                        FROM street_segments seg
+                                        JOIN LATERAL (
+                                            SELECT ST_Union(
+                                                ST_Buffer(
+                                                    ST_SimplifyPreserveTopology(
+                                                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                                        0.00002
+                                                    ),
+                                                    ?,
+                                                    ?
+                                                )
+                                            ) AS union_geom
+                                            FROM activities act
+                                            WHERE seg.geom && ST_Expand(act.geom, 0.0004)
+                                              AND ST_DWithin(seg.geom, act.geom, ?)
+                                              AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+                                        ) buffered ON buffered.union_geom IS NOT NULL
+                                        WHERE seg.id IN ($subPlaceholders)
+                                        ON CONFLICT (segment_id) DO UPDATE SET
+                                            covered_ratio = EXCLUDED.covered_ratio,
+                                            covered_geom = EXCLUDED.covered_geom,
+                                            updated_at = NOW()
+                                    """.trimIndent()
+                                    val subParams = arrayOf<Any>(bufferDeg, bufferQuadSegs, dWithinDeg, *sub.toTypedArray())
+                                    runCatching {
+                                        val u = jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
+                                            conn.createStatement().use { it.execute("SET statement_timeout = 60000") }
+                                            try {
+                                                conn.prepareStatement(subSql).use { ps ->
+                                                    subParams.forEachIndexed { idx, v -> ps.setObject(idx + 1, v) }
+                                                    ps.executeUpdate()
+                                                }
+                                            } finally {
+                                                runCatching { conn.createStatement().use { it.execute("RESET statement_timeout") } }
+                                            }
+                                        }) ?: 0
+                                        updatedSegments.addAndGet(u)
+                                    }.onFailure { ex ->
+                                        log.warn("Deferred sub-chunk {}..{} failed: {}", sub.first(), sub.last(), ex.message)
+                                    }
+                                }
+                            }
+                        }
                     } finally {
                         executor.shutdownNow()
                     }
