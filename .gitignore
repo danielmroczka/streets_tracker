@@ -2,7 +2,6 @@
 backend/.gradle/
 backend/.kotlin/
 backend/build/
-backend/bin/
 backend/out/
 *.class
 *.jar

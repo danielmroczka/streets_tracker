@@ -19,14 +19,12 @@ Track which streets a user has walked across multiple cities, visualize exact se
   - Store raw GPX files compressed (e.g., `.gpx.gz`) or discard raw XML after extracting simplified/compressed geometries (`LineString` / `MultiLineString` in PostGIS) while retaining essential metadata (activity ID, timestamp, city, distance).
 
 ### 2.2 Street Network & Coverage Calculation
-- **Multi-City Support & Auto-Discovery:** Load OpenStreetMap (OSM) street networks per city/region. Automatically detect cities from imported activities by sampling multiple points along the track (start, midpoint, end) to identify all traversed municipal boundaries, fetch their OSM street networks in the background, and trigger coverage recalculation without manual intervention.
+- **Multi-City Support & Auto-Discovery:** Load OpenStreetMap (OSM) street networks per city/region. Automatically detect cities from imported activities (via reverse geocoding), fetch their OSM street networks in the background, and trigger coverage recalculation without manual intervention.
 - **Map Matching & Drift Tolerance:**
   - GPS tracks frequently deviate from road centerlines (urban canyons, sidewalks, GPS jitter).
-  - Use index-accelerated PostGIS spatial clipping/buffering (`ST_DWithin`, planar degree filters, clipped track buffers) and Hidden Markov Model (HMM) map-matching via Valhalla (`/api/v1/activities/{id}/matched-osm-ways`) to associate GPS points with actual street segments.
-- **Segment-Level & Whole-Street Coverage:**
+  - Use spatial buffering and/or Hidden Markov Model (HMM) map-matching (e.g., Valhalla / GraphHopper / custom PostGIS snapping) to associate GPS points with actual street segments.
+- **Segment-Level Coverage:**
   - Calculate percentage and exact geometry of each street walked (e.g., "72% covered; 140m remaining on the north end").
-  - Maintain whole-street completion ratios (`city_coverage_summary`) where full street completion requires aggregate length walked / total street length >= 99%.
-  - Trigger automatic incremental coverage updates via application events (`ActivitiesImportedEvent`) whenever new activities are imported.
   - Handle bidirectional streets and sidewalks uniformly.
 
 ### 2.3 Mobile & Web App (Dart + Flutter)

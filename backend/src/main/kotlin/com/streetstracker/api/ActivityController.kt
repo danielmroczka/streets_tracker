@@ -52,13 +52,6 @@ class ActivityController(
     fun streets(@PathVariable id: Long): List<StreetCoverageDto> =
         activityService.getActivityStreets(id)
 
-    @GetMapping("/{id}/matched-osm-ways")
-    fun matchedOsmWays(@PathVariable id: Long): Map<String, Any?> =
-        mapOf(
-            "activityId" to id,
-            "osmWayIds" to activityService.matchActivityWithValhalla(id)
-        )
-
     @PostMapping("/upload")
     fun upload(@RequestParam("files") files: List<MultipartFile>): ResponseEntity<ImportSummary> {
         val summary = activityService.uploadFiles(files)

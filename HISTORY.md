@@ -90,23 +90,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Split ingestion/processing into 4 decoupled, Admin-managed jobs: (1) GPX/TCX/ZIP Import (with detailed ignored-file log & content preview), (2) Fast City Discovery (`Incremental` / `Force All`), (3) City Street Segment Import (`Incremental` / `Force All` + per-city), and (4) Coverage Recalculation (`Incremental` / `Force All` + per-city).
   - Enforced single-instance lock per job type and full Start/Pause/Resume/Stop/Restart controls with live progress in Admin.
 
-## 2026-12-07 — Overpass Health Monitoring & Geofabrik PBF Manager
+## 2026-12-07
 - Added Overpass mirror health monitoring, effectiveness-based sorting, country-aware filtering (`overpass.osm.ch` restricted to Switzerland/Liechtenstein), and persistent stats in `./data/overpass_mirror_stats.json`.
 - Added nightly `@Scheduled(cron = "0 0 3 * * *")` incremental segment import in `CitySegmentImportService`.
 - Added Geofabrik PBF Manager (`GeofabrikPbfService`, `AdminController`, `AdminPage`) with sequential download queue, HTTP `Range` pause/resume, speed & ETA reporting, `osmium` import, and manual file deletion.
-
-## 2026-12-07 — Performance, Algorithms & Codebase Cleanup
-- **Project Cleanup:**
-  - Removed accidental git tracking of duplicate/derived build artifacts in `backend/bin/` and added `backend/bin/` to `.gitignore`.
-  - Removed dead geometry HTTP fetch (`/streets/{id}/geometry`) and unused local variables in `mobile/lib/main.dart`; verified clean `flutter analyze`.
-- **Matching Optimization & Valhalla Integration:**
-  - Optimized `ActivityService.getActivityStreets(id)`: replaced unindexed spheroid geography buffers with index-accelerated PostGIS GiST bounding box filtering (`act.geom && ST_Expand(seg.geom, 0.0004)`), planar degree filtering (`ST_DWithin`), and clipped track buffering.
-  - Added `matchActivityWithValhalla(id)` and `GET /api/v1/activities/{id}/matched-osm-ways` in `ActivityController` using `ValhallaMapMatchingService`.
-- **Coverage Recalculation Performance & Automation:**
-  - Optimized PostGIS queries in `StreetCoverageService` (`recalculateNearActivityIds`, `recalculateCoverage`, `startRecalculateAsync`) by placing `ST_Expand` on the outer `seg.geom` to enable index scans on `activities(geom)`.
-  - Implemented Spring `ActivitiesImportedEvent` published by `ActivityService` and `BatchUploadWatcherService` for automatic, decoupled incremental coverage recalculation upon activity ingestion.
-  - Added database migration `V5__coverage_indexes_and_views.sql`: created partial GiST index `idx_activities_foot_geom` for foot activities, `idx_street_coverage_covered_ratio`, and corrected `city_coverage_summary` materialized view to calculate whole-street completion length ratio rather than individual segment threshold.
-- **City Detection & Boundary Enhancements:**
-  - Updated `CityAutoDiscoveryService` with multi-point track sampling (start point, midpoint, end point) to reliably discover all traversed cities when activities cross municipal boundaries.
-  - Expanded Nominatim reverse geocode administrative hierarchy tags (`city`, `town`, `village`, `municipality`, `suburb`, `city_district`, `borough`, `hamlet`, `county`).
-  - Improved `StreetCoverageService.backfillCityBoundaryFromNominatim` by scanning up to 5 GeoJSON search results for `Polygon`/`MultiPolygon` features, and added geometry simplification to concave hull fallback.

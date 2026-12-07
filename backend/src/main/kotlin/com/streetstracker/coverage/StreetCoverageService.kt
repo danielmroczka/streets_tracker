@@ -125,20 +125,6 @@ class StreetCoverageService(
         return getRecalculateStatus()
     }
 
-    @org.springframework.context.event.EventListener
-    fun onActivitiesImported(event: com.streetstracker.gpx.ActivitiesImportedEvent) {
-        if (event.activityIds.isEmpty()) return
-        Thread.startVirtualThread {
-            runCatching {
-                log.info("Triggering incremental coverage recalculation for {} new activity/activities", event.activityIds.size)
-                val updated = recalculateNearActivityIds(event.activityIds)
-                log.info("Incremental coverage recalculation completed: {} segments updated", updated)
-            }.onFailure { ex ->
-                log.warn("Incremental coverage recalculation failed: {}", ex.message)
-            }
-        }
-    }
-
     fun recalculateNearActivityIds(activityIds: List<Long>): Int {
         if (activityIds.isEmpty()) return 0
         val placeholders = activityIds.joinToString(",") { "?" }
@@ -154,18 +140,15 @@ class StreetCoverageService(
                 NOW()
             FROM street_segments seg
             JOIN LATERAL (
-                SELECT ST_Buffer(
-                    ST_Collect(
-                        ST_SimplifyPreserveTopology(
-                            ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                            0.00003
-                        )
-                    ),
-                    ?,
-                    ?
+                SELECT ST_Union(
+                    ST_Buffer(
+                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                        ?,
+                        ?
+                    )
                 ) AS union_geom
                 FROM activities act
-                WHERE act.geom && ST_Expand(seg.geom, 0.0004)
+                WHERE seg.geom && ST_Expand(act.geom, 0.0004)
                   AND ST_DWithin(seg.geom, act.geom, ?)
                   AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
             ) buffered ON buffered.union_geom IS NOT NULL
@@ -260,7 +243,7 @@ class StreetCoverageService(
                                             ?
                                         ) AS union_geom
                                         FROM activities act
-                                        WHERE act.geom && ST_Expand(seg.geom, 0.0004)
+                                        WHERE seg.geom && ST_Expand(act.geom, 0.0004)
                                           AND ST_DWithin(seg.geom, act.geom, ?)
                                           AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
                                     ) buffered ON buffered.union_geom IS NOT NULL
@@ -370,7 +353,7 @@ class StreetCoverageService(
                                                 ?
                                             ) AS union_geom
                                             FROM activities act
-                                            WHERE act.geom && ST_Expand(seg.geom, 0.0004)
+                                            WHERE seg.geom && ST_Expand(act.geom, 0.0004)
                                               AND ST_DWithin(seg.geom, act.geom, ?)
                                               AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
                                         ) buffered ON buffered.union_geom IS NOT NULL
@@ -422,9 +405,6 @@ class StreetCoverageService(
      */
     fun recalculateCoverage(cityId: Long? = null): RecalculateSummary {
         val cityFilter = if (cityId != null) "WHERE s.city_id = ?" else ""
-        val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
-        val quadSegs = runtimeConfigService.getRecalcQuadSegs()
-        val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
         val sql = """
             INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
             SELECT
@@ -435,20 +415,9 @@ class StreetCoverageService(
             FROM street_segments seg
             JOIN streets s ON s.id = seg.street_id
             JOIN LATERAL (
-                SELECT ST_Buffer(
-                    ST_Collect(
-                        ST_SimplifyPreserveTopology(
-                            ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                            0.00003
-                        )
-                    ),
-                    ?,
-                    ?
-                ) AS union_geom
+                SELECT ST_Union(ST_Buffer(act.geom::geography, 35.0)::geometry) AS union_geom
                 FROM activities act
-                WHERE act.geom && ST_Expand(seg.geom, 0.0004)
-                  AND ST_DWithin(seg.geom, act.geom, ?)
-                  AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+                WHERE ST_DWithin(seg.geom::geography, act.geom::geography, 35.0)
             ) buffered ON buffered.union_geom IS NOT NULL
             $cityFilter
             ON CONFLICT (segment_id) DO UPDATE SET
@@ -457,10 +426,12 @@ class StreetCoverageService(
                 updated_at = NOW()
         """.trimIndent()
 
-        val params = if (cityId != null) arrayOf<Any>(bufferDeg, quadSegs, dWithinDeg, cityId) else arrayOf<Any>(bufferDeg, quadSegs, dWithinDeg)
-        val updated = jdbcTemplate.update(sql, *params)
+        val updated = if (cityId != null) {
+            jdbcTemplate.update(sql, cityId)
+        } else {
+            jdbcTemplate.update(sql)
+        }
 
-        refreshCityCoverageSummaryView()
         log.info("Recalculated street coverage: {} segments updated", updated)
         return RecalculateSummary(updated)
     }
@@ -731,7 +702,7 @@ class StreetCoverageService(
                 if (!country.isNullOrBlank()) "$cityName, $country" else cityName,
                 java.nio.charset.StandardCharsets.UTF_8
             )
-            val url = "https://nominatim.openstreetmap.org/search?q=$q&polygon_geojson=1&format=json&limit=5"
+            val url = "https://nominatim.openstreetmap.org/search?q=$q&polygon_geojson=1&format=json&limit=1"
             val client = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(java.time.Duration.ofSeconds(10))
                 .build()
@@ -745,61 +716,16 @@ class StreetCoverageService(
             if (resp.statusCode() !in 200..299) return
             val arr = objectMapper.readTree(resp.body())
             if (!arr.isArray || arr.isEmpty) return
-            val match = (0 until arr.size()).firstNotNullOfOrNull { i ->
-                val node = arr.get(i)
-                val geojson = node.get("geojson")
-                val type = geojson?.path("type")?.asText()
-                if (type == "Polygon" || type == "MultiPolygon") geojson else null
-            } ?: return
+            val geojson = arr[0].get("geojson") ?: return
+            val type = geojson.path("type").asText()
+            if (type != "Polygon" && type != "MultiPolygon") return
             jdbcTemplate.update(
                 "UPDATE cities SET boundary = ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)) WHERE id = ?",
-                match.toString(),
+                geojson.toString(),
                 cityId
             )
         }.onFailure { ex ->
             log.warn("Could not backfill boundary for cityId={}: {}", cityId, ex.message)
-        }
-    }
-
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 120_000, initialDelay = 30_000)
-    fun backfillMissingCityBoundaries() {
-        val missingIds = jdbcTemplate.queryForList(
-            "SELECT id FROM cities WHERE boundary IS NULL ORDER BY id LIMIT 10",
-            Long::class.java
-        )
-        if (missingIds.isEmpty()) return
-        log.info("Backfilling missing boundary polygons for {} cities in background...", missingIds.size)
-        for (cityId in missingIds) {
-            backfillCityBoundaryFromNominatim(cityId)
-            val stillNull = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM cities WHERE id = ? AND boundary IS NULL",
-                Long::class.java,
-                cityId
-            ) ?: 0L
-            if (stillNull > 0L) {
-                jdbcTemplate.update(
-                    """
-                    UPDATE cities
-                    SET boundary = (
-                        SELECT ST_Multi(ST_CollectionExtract(
-                            ST_ConcaveHull(
-                                ST_Collect(ST_Simplify(seg.geom, 0.0002)),
-                                0.15,
-                                false
-                            ),
-                            3
-                        ))
-                        FROM street_segments seg
-                        JOIN streets st ON st.id = seg.street_id
-                        WHERE st.city_id = ?
-                    )
-                    WHERE id = ? AND boundary IS NULL
-                    """.trimIndent(),
-                    cityId,
-                    cityId
-                )
-            }
-            Thread.sleep(1100)
         }
     }
 

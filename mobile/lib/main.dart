@@ -366,6 +366,21 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
         current = StreetCoverage.fromJson(
           jsonDecode(responses[0].body) as Map<String, dynamic>,
         );
+        final geomRes = await http.get(
+          Uri.parse('$apiBaseUrl/streets/${current.streetId}/geometry'),
+        );
+        if (geomRes.statusCode == 200) {
+          final geomJson = jsonDecode(geomRes.body) as Map<String, dynamic>;
+          List<List<LatLng>> parseLines(dynamic raw) => (raw as List<dynamic>)
+              .map((line) => (line as List<dynamic>)
+                  .map((p) => LatLng(
+                        (p['lat'] as num).toDouble(),
+                        (p['lon'] as num).toDouble(),
+                      ))
+                  .toList())
+              .toList();
+          // Geometry is loaded per-street in _streetGeoms when toggled on the map.
+        }
       }
 
       List<StreetCoverage> nearby = const [];
