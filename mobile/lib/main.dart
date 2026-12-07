@@ -379,8 +379,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                       ))
                   .toList())
               .toList();
-          streetSegs = parseLines(geomJson['segments']);
-          coveredSegs = parseLines(geomJson['coveredSegments']);
+          // Geometry is loaded per-street in _streetGeoms when toggled on the map.
         }
       }
 
