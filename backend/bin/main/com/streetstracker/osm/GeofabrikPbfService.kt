@@ -318,6 +318,24 @@ class GeofabrikPbfService(
         return Files.exists(path)
     }
 
+    private fun ensureFilteredPbf(sourcePbf: Path, suffix: String, filterExpr: String): Path {
+        val filtered = sourcePbf.resolveSibling("${sourcePbf.fileName}.$suffix.osm.pbf")
+        if (Files.exists(filtered) && Files.getLastModifiedTime(filtered) >= Files.getLastModifiedTime(sourcePbf)) {
+            return filtered
+        }
+        val tmp = sourcePbf.resolveSibling("${sourcePbf.fileName}.$suffix.tmp.osm.pbf")
+        log.info("Building cached {} PBF from {}...", suffix, sourcePbf.fileName)
+        val exit = ProcessBuilder(
+            "osmium", "tags-filter", sourcePbf.toString(), filterExpr, "-o", tmp.toString(), "--overwrite"
+        ).redirectErrorStream(true).start().waitFor()
+        if (exit != 0) {
+            Files.deleteIfExists(tmp)
+            error("osmium tags-filter ($suffix) exited with code $exit")
+        }
+        Files.move(tmp, filtered, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        return filtered
+    }
+
     fun importCityFromPbf(cityName: String, country: String): OsmImportSummary? {
         val target = resolveFilePath(country) ?: return null
         if (!Files.exists(target)) return null
@@ -328,8 +346,115 @@ class GeofabrikPbfService(
             log.warn("Local PBF exists for '{}', but osmium-tool is not installed; falling back to Overpass", country)
             return null
         }
-        log.info("Local PBF available for '{}' ({}); ready for local extraction of '{}'", country, target.fileName, cityName)
-        return null
+
+        return runCatching {
+            val boundariesPbf = ensureFilteredPbf(target, "boundaries", "r/boundary=administrative")
+            val streetsPbf = ensureFilteredPbf(
+                target,
+                "streets",
+                "w/highway=residential,living_street,pedestrian,footway,tertiary,secondary,primary,unclassified"
+            )
+
+            // Find city bounding box from boundaries PBF
+            val bProc = ProcessBuilder("osmium", "export", boundariesPbf.toString(), "-f", "geojsonseq")
+                .redirectErrorStream(false).start()
+            var bbox: DoubleArray? = null
+            BufferedReader(InputStreamReader(bProc.inputStream)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val clean = line?.trim()?.trimStart('\u001E').orEmpty()
+                    if (clean.isEmpty()) continue
+                    val node = objectMapper.readTree(clean)
+                    val name = node.path("properties").path("name").asText("").trim()
+                    if (!name.equals(cityName, ignoreCase = true)) continue
+                    val geom = node.path("geometry")
+                    var minLon = 180.0; var minLat = 90.0; var maxLon = -180.0; var maxLat = -90.0
+                    fun scanCoords(arr: com.fasterxml.jackson.databind.JsonNode) {
+                        if (arr.isArray && arr.size() >= 2 && arr[0].isNumber && arr[1].isNumber) {
+                            val lon = arr[0].asDouble(); val lat = arr[1].asDouble()
+                            if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon
+                            if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat
+                        } else if (arr.isArray) {
+                            arr.forEach { scanCoords(it) }
+                        }
+                    }
+                    scanCoords(geom.path("coordinates"))
+                    if (minLon <= maxLon && minLat <= maxLat) {
+                        bbox = doubleArrayOf(minLon, minLat, maxLon, maxLat)
+                        break
+                    }
+                }
+            }
+            bProc.waitFor()
+            val box = bbox ?: return@runCatching null
+
+            val cityTmp = Files.createTempFile("city-", ".osm.pbf")
+            try {
+                val exExit = ProcessBuilder(
+                    "osmium", "extract", "-b", "${box[0]},${box[1]},${box[2]},${box[3]}",
+                    streetsPbf.toString(), "-o", cityTmp.toString(), "--overwrite"
+                ).redirectErrorStream(true).start().waitFor()
+                if (exExit != 0) return@runCatching null
+
+                val sProc = ProcessBuilder("osmium", "export", cityTmp.toString(), "-f", "geojsonseq", "-a", "id")
+                    .redirectErrorStream(false).start()
+                val ways = mutableListOf<Triple<Long, String, List<Pair<Double, Double>>>>()
+                val wayHighways = HashMap<Long, String?>()
+                BufferedReader(InputStreamReader(sProc.inputStream)).use { reader ->
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        val clean = line?.trim()?.trimStart('\u001E').orEmpty()
+                        if (clean.isEmpty()) continue
+                        val node = objectMapper.readTree(clean)
+                        val props = node.path("properties")
+                        val streetName = props.path("name").asText("").trim()
+                        if (streetName.isEmpty()) continue
+                        val geom = node.path("geometry")
+                        if (geom.path("type").asText() != "LineString") continue
+                        val coords = geom.path("coordinates").mapNotNull { c ->
+                            if (c.isArray && c.size() >= 2) c[1].asDouble() to c[0].asDouble() else null
+                        }
+                        if (coords.size < 2) continue
+                        val osmWayId = props.path("@id").asLong(0L)
+                        wayHighways[osmWayId] = props.path("highway").asText(null)
+                        ways.add(Triple(osmWayId, streetName, coords))
+                    }
+                }
+                sProc.waitFor()
+                if (ways.isEmpty()) return@runCatching OsmImportSummary(0L, cityName, 0, 0)
+
+                val cityId = jdbcTemplate.queryForObject(
+                    "INSERT INTO cities (name, country) VALUES (?, ?) RETURNING id",
+                    Long::class.java, cityName, country
+                ) ?: error("Failed to insert city")
+                val streetIds = HashMap<String, Long>()
+                var segmentsCount = 0
+                for ((osmWayId, streetName, coords) in ways) {
+                    val streetId = streetIds.getOrPut(streetName) {
+                        jdbcTemplate.queryForObject(
+                            "INSERT INTO streets (city_id, name, highway) VALUES (?, ?, ?) RETURNING id",
+                            Long::class.java, cityId, streetName, wayHighways[osmWayId]
+                        ) ?: error("Failed to insert street")
+                    }
+                    val wkt = coords.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") { (lat, lon) -> "$lon $lat" }
+                    jdbcTemplate.update(
+                        "INSERT INTO street_segments (street_id, osm_way_id, geom, length_m) VALUES (?, ?, ST_GeomFromText(?, 4326), ST_Length(ST_GeomFromText(?, 4326)::geography))",
+                        streetId, osmWayId, wkt, wkt
+                    )
+                    segmentsCount++
+                }
+                jdbcTemplate.update(
+                    "UPDATE streets s SET total_length_m = COALESCE((SELECT SUM(seg.length_m) FROM street_segments seg WHERE seg.street_id = s.id), 0) WHERE s.city_id = ?",
+                    cityId
+                )
+                log.info("Imported '{}' ({}) from local PBF: streets={}, segments={}", cityName, country, streetIds.size, segmentsCount)
+                OsmImportSummary(cityId, cityName, streetIds.size, segmentsCount)
+            } finally {
+                Files.deleteIfExists(cityTmp)
+            }
+        }.onFailure {
+            log.warn("Local PBF extraction failed for '{}' ({}): {}; falling back to Overpass", cityName, country, it.message)
+        }.getOrNull()
     }
 
     fun deletePbf(country: String): PbfCountryStatusDto {

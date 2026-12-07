@@ -35,3 +35,7 @@ The mobile companion app uses live GPS (or manual coordinates/parameters) to tel
 ## Getting Started
 
 > *Project is currently in the specification and architecture phase. See [PLAN.md](PLAN.md) for Phase 0 & Phase 1 setup steps.*
+
+## Optional Host Dependencies
+
+- **`osmium-tool`** (Linux: `sudo apt install osmium-tool`) — Optional CLI required only if you want to use the **Geofabrik PBF Manager** in Admin to extract city streets locally from downloaded `.osm.pbf` country files instead of querying Overpass API.
