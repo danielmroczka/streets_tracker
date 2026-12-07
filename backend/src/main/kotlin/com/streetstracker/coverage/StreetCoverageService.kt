@@ -259,12 +259,23 @@ class StreetCoverageService(
                                         firstId
                                     ).firstOrNull()
                                 }
+                                val chunkStartMs = System.currentTimeMillis()
                                 val updated = try {
                                     jdbcTemplate.update(sql, *params)
                                 } catch (ex: Exception) {
                                     log.warn("Recalc chunk failed ({}), retrying once...", ex.message)
                                     Thread.sleep(500)
                                     jdbcTemplate.update(sql, *params)
+                                }
+                                val chunkElapsedMs = System.currentTimeMillis() - chunkStartMs
+                                if (chunkElapsedMs > 5000L) {
+                                    log.warn(
+                                        "Slow recalc chunk: city='{}', segments={}..{}, took {} ms",
+                                        currentRecalcCity ?: "?",
+                                        chunk.first(),
+                                        chunk.last(),
+                                        chunkElapsedMs
+                                    )
                                 }
                                 updatedSegments.addAndGet(updated)
                                 val proc = processedSegments.addAndGet(chunk.size)
