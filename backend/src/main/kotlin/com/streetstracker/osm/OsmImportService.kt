@@ -10,6 +10,8 @@ import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.nio.charset.StandardCharsets
 import java.time.Duration
 
@@ -28,13 +30,16 @@ class OsmImportService(
     private val log = LoggerFactory.getLogger(javaClass)
 
     private val overpassEndpoints = listOf(
-        "https://overpass.kumi.systems/api",
         "https://overpass-api.de/api",
-        "https://lz4.overpass-api.de/api",
         "https://z.overpass-api.de/api",
+        "https://lz4.overpass-api.de/api",
+        "https://overpass.openstreetmap.fr/api",
+        "https://overpass.kumi.systems/api",
         "https://overpass.private.coffee/api",
         "https://maps.mail.ru/osm/tools/overpass/api"
     )
+    private val cooldownUntilMs = ConcurrentHashMap<String, Long>()
+    private val roundRobinIdx = AtomicInteger(0)
 
     fun importCityStreets(cityName: String, country: String? = null, fastOnly: Boolean = false): OsmImportSummary {
         val query = """
@@ -141,7 +146,12 @@ class OsmImportService(
     private fun fetchFromOverpassWithFallback(cityName: String, query: String, fastOnly: Boolean = false): String {
         val errors = mutableListOf<String>()
         val formBody = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
-        val endpoints = if (fastOnly) listOf(overpassEndpoints.first()) else overpassEndpoints
+        val now = System.currentTimeMillis()
+        val healthy = overpassEndpoints.filter { (cooldownUntilMs[it] ?: 0L) <= now }
+            .ifEmpty { overpassEndpoints }
+        val start = Math.floorMod(roundRobinIdx.getAndIncrement(), healthy.size)
+        val rotated = healthy.drop(start) + healthy.take(start)
+        val endpoints = if (fastOnly) listOf(rotated.first()) else rotated
         for (baseUrl in endpoints) {
             log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
             val result = runCatching {
@@ -166,6 +176,7 @@ class OsmImportService(
                 return result.getOrThrow()
             }
             val msg = result.exceptionOrNull()?.message ?: "Unknown error"
+            cooldownUntilMs[baseUrl] = System.currentTimeMillis() + 60_000L
             log.warn("Overpass endpoint {} failed: {}", baseUrl, msg)
             errors.add("$baseUrl -> $msg")
         }
