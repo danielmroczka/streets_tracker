@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgis/postgis:17-3.5
-    container_name: streets_tracker_db
+    container_name: streets_tracker_db2
     restart: unless-stopped
     environment:
       POSTGRES_DB: streets_tracker

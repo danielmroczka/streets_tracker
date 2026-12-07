@@ -17,7 +17,8 @@ class RouteControllerTest {
             startLon: Double,
             targetKm: Double,
             endLat: Double?,
-            endLon: Double?
+            endLon: Double?,
+            variant: Int
         ): OptimalRouteDto = OptimalRouteDto(
             totalDistanceKm = 4.8,
             newCoverageKm = 3.9,

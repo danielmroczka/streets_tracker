@@ -1,6 +1,7 @@
 package com.streetstracker.coverage
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.admin.RuntimeConfigService
 import com.streetstracker.gpx.TrackPoint
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
@@ -57,17 +58,54 @@ data class StreetGeometryDto(
     val coveredSegments: List<List<TrackPoint>>
 )
 
+data class CityStreetProgressDto(
+    val name: String,
+    val coveredPercent: Int
+)
+
+data class CityActivitySummaryDto(
+    val id: Long,
+    val name: String?,
+    val startedAt: String?
+)
+
+data class CityDetailsDto(
+    val boundary: List<TrackPoint>,
+    val completedStreets: List<String>,
+    val inProgressStreets: List<CityStreetProgressDto>,
+    val activities: List<CityActivitySummaryDto> = emptyList()
+)
+
 @Service
 class StreetCoverageService(
     private val jdbcTemplate: JdbcTemplate,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val runtimeConfigService: RuntimeConfigService
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val recalculating = AtomicBoolean(false)
+    private val recalcPaused = AtomicBoolean(false)
+
+    fun isRecalculatePaused(): Boolean = recalcPaused.get()
+    fun getCurrentRecalcCity(): String? = currentRecalcCity
+    fun getCurrentRecalcSegmentId(): Long? = currentRecalcSegmentId
+
+    fun pauseRecalculate(): RecalculateStatusDto {
+        recalcPaused.set(true)
+        return getRecalculateStatus()
+    }
+
+    fun resumeRecalculate(): RecalculateStatusDto {
+        recalcPaused.set(false)
+        return getRecalculateStatus()
+    }
     private val totalSegments = AtomicInteger(0)
     private val processedSegments = AtomicInteger(0)
     private val updatedSegments = AtomicInteger(0)
     @Volatile private var lastRecalcError: String? = null
+    @Volatile private var currentRecalcCity: String? = null
+    @Volatile private var currentRecalcSegmentId: Long? = null
+    @Volatile private var lastCompletedSegmentId: Long = 0L
 
     fun getRecalculateStatus(): RecalculateStatusDto = RecalculateStatusDto(
         running = recalculating.get(),
@@ -87,33 +125,58 @@ class StreetCoverageService(
         return getRecalculateStatus()
     }
 
-    fun startRecalculateAsync(cityId: Long? = null): RecalculateStatusDto {
+    fun startRecalculateAsync(
+        cityId: Long? = null,
+        resume: Boolean = false,
+        onlyMissing: Boolean = false
+    ): RecalculateStatusDto {
         if (recalculating.compareAndSet(false, true)) {
             Thread.startVirtualThread {
                 try {
                     lastRecalcError = null
-                    processedSegments.set(0)
-                    updatedSegments.set(0)
+                    val resumeFromId = if (resume) lastCompletedSegmentId else 0L
+                    if (!resume) {
+                        processedSegments.set(0)
+                        updatedSegments.set(0)
+                        lastCompletedSegmentId = 0L
+                    }
                     val ids = if (cityId != null) {
                         jdbcTemplate.queryForList(
-                            "SELECT seg.id FROM street_segments seg JOIN streets s ON s.id = seg.street_id WHERE s.city_id = ? ORDER BY seg.id",
+                            "SELECT seg.id FROM street_segments seg JOIN streets s ON s.id = seg.street_id WHERE s.city_id = ? AND seg.id > ? ORDER BY seg.id",
                             Long::class.java,
-                            cityId
+                            cityId,
+                            resumeFromId
+                        )
+                    } else if (onlyMissing) {
+                        jdbcTemplate.queryForList(
+                            "SELECT seg.id FROM street_segments seg LEFT JOIN street_coverage cov ON cov.segment_id = seg.id WHERE cov.segment_id IS NULL AND seg.id > ? ORDER BY seg.id",
+                            Long::class.java,
+                            resumeFromId
                         )
                     } else {
-                        jdbcTemplate.queryForList("SELECT id FROM street_segments ORDER BY id", Long::class.java)
+                        jdbcTemplate.queryForList(
+                            "SELECT id FROM street_segments WHERE id > ? ORDER BY id",
+                            Long::class.java,
+                            resumeFromId
+                        )
                     }
                     totalSegments.set(ids.size)
                     log.info("Starting async coverage recalculation for cityId={} ({} segments)", cityId, ids.size)
 
-                    val batchSize = 50
+                    val batchSize = runtimeConfigService.getRecalcBatchSize()
                     val chunks = ids.chunked(batchSize)
-                    val workerCount = 4
+                    val workerCount = runtimeConfigService.getRecalcWorkers()
                     val executor = java.util.concurrent.Executors.newFixedThreadPool(workerCount)
                     try {
                         val futures = chunks.map { chunk ->
                             executor.submit {
+                                while (recalcPaused.get() && recalculating.get()) {
+                                    Thread.sleep(250)
+                                }
                                 if (!recalculating.get()) return@submit
+                                val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
+                                val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
+                                val quadSegs = runtimeConfigService.getRecalcQuadSegs()
                                 val placeholders = chunk.joinToString(",") { "?" }
                                 val sql = """
                                     INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
@@ -127,13 +190,14 @@ class StreetCoverageService(
                                         SELECT ST_Union(
                                             ST_Buffer(
                                                 ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                                                0.00028,
-                                                2
+                                                ?,
+                                                ?
                                             )
                                         ) AS union_geom
                                         FROM activities act
                                         WHERE seg.geom && ST_Expand(act.geom, 0.0004)
-                                          AND ST_DWithin(seg.geom::geography, act.geom::geography, 25.0)
+                                          AND ST_DWithin(seg.geom, act.geom, ?)
+                                          AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
                                     ) buffered ON buffered.union_geom IS NOT NULL
                                     WHERE seg.id IN ($placeholders)
                                     ON CONFLICT (segment_id) DO UPDATE SET
@@ -141,9 +205,22 @@ class StreetCoverageService(
                                         covered_geom = EXCLUDED.covered_geom,
                                         updated_at = NOW()
                                 """.trimIndent()
-                                val updated = jdbcTemplate.update(sql, *chunk.toTypedArray())
+                                val params = arrayOf<Any>(bufferDeg, quadSegs, dWithinDeg, *chunk.toTypedArray())
+                                val firstId = chunk.firstOrNull()
+                                if (firstId != null) {
+                                    currentRecalcSegmentId = firstId
+                                    currentRecalcCity = jdbcTemplate.query(
+                                        "SELECT c.name FROM street_segments seg JOIN streets s ON s.id = seg.street_id JOIN cities c ON c.id = s.city_id WHERE seg.id = ? LIMIT 1",
+                                        { rs, _ -> rs.getString("name") },
+                                        firstId
+                                    ).firstOrNull()
+                                }
+                                val updated = jdbcTemplate.update(sql, *params)
                                 updatedSegments.addAndGet(updated)
                                 processedSegments.addAndGet(chunk.size)
+                                chunk.maxOrNull()?.let { maxId ->
+                                    if (maxId > lastCompletedSegmentId) lastCompletedSegmentId = maxId
+                                }
                             }
                         }
                         futures.forEach { it.get() }
@@ -153,7 +230,7 @@ class StreetCoverageService(
                     log.info("Finished async coverage recalculation: processed={}, updated={}", processedSegments.get(), updatedSegments.get())
                 } catch (ex: Exception) {
                     lastRecalcError = ex.message
-                    log.error("Async coverage recalculation failed: {}", ex.message)
+                    log.error("Async coverage recalculation failed: {}", ex.message, ex)
                 } finally {
                     recalculating.set(false)
                 }
@@ -272,7 +349,15 @@ class StreetCoverageService(
         }, lon, lat, lon, lat, radiusMeters)
     }
 
+    @Volatile private var cachedCitySummaries: List<CityCoverageDto>? = null
+    @Volatile private var cachedCitySummariesExpiresAtMs: Long = 0L
+
     fun getCityCoverageSummaries(): List<CityCoverageDto> {
+        val now = System.currentTimeMillis()
+        val cached = cachedCitySummaries
+        if (cached != null && now < cachedCitySummariesExpiresAtMs) {
+            return cached
+        }
         val sql = """
             SELECT
                 c.id AS city_id,
@@ -303,22 +388,30 @@ class StreetCoverageService(
                 coveredLengthM = covered,
                 coveredRatio = if (total > 0) covered / total else 0.0
             )
+        }.also { result ->
+            cachedCitySummaries = result
+            cachedCitySummariesExpiresAtMs = System.currentTimeMillis() + 30_000L
         }
     }
 
     fun getCityActivityTracks(cityId: Long, tolerance: Double = 0.0001): List<List<TrackPoint>> {
         val safeTolerance = tolerance.coerceIn(0.00001, 0.005)
         val sql = """
+            WITH city_box AS (
+                SELECT COALESCE(
+                    (SELECT boundary FROM cities WHERE id = ?),
+                    (SELECT ST_SetSRID(ST_Extent(seg.geom), 4326)
+                     FROM street_segments seg
+                     JOIN streets s ON s.id = seg.street_id
+                     WHERE s.city_id = ?)
+                ) AS geom
+            )
             SELECT act.id AS activity_id, ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
             FROM activities act
+            CROSS JOIN city_box
             CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(act.geom, ?)) AS dp
-            WHERE EXISTS (
-                SELECT 1
-                FROM street_segments seg
-                JOIN streets s ON s.id = seg.street_id
-                WHERE s.city_id = ?
-                  AND ST_DWithin(seg.geom::geography, act.geom::geography, 50.0)
-            )
+            WHERE city_box.geom IS NOT NULL
+              AND act.geom && city_box.geom
             ORDER BY act.id, (dp).path
         """.trimIndent()
 
@@ -327,9 +420,155 @@ class StreetCoverageService(
             val actId = rs.getLong("activity_id")
             val point = TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
             grouped.computeIfAbsent(actId) { mutableListOf() }.add(point)
-        }, safeTolerance, cityId)
+        }, cityId, cityId, safeTolerance)
 
         return grouped.values.toList()
+    }
+
+    fun getAlmostFinishedStreets(): List<CityStreetProgressDto> {
+        val sql = """
+            SELECT
+                s.name,
+                ROUND((SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / NULLIF(SUM(seg.length_m), 0.0)) * 100)::int AS pct
+            FROM streets s
+            JOIN street_segments seg ON seg.street_id = s.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            GROUP BY s.id, s.name
+            HAVING SUM(seg.length_m) > 0
+               AND (SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) >= 0.80
+               AND (SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) < 0.99
+            ORDER BY pct DESC, s.name ASC
+            LIMIT 100
+        """.trimIndent()
+        return jdbcTemplate.query(sql) { rs, _ ->
+            CityStreetProgressDto(
+                name = rs.getString("name") ?: "",
+                coveredPercent = rs.getInt("pct")
+            )
+        }
+    }
+
+    fun getCityDetails(cityId: Long): CityDetailsDto {
+        val hasBoundary = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM cities WHERE id = ? AND boundary IS NOT NULL",
+            Long::class.java,
+            cityId
+        ) ?: 0L
+        if (hasBoundary == 0L) {
+            backfillCityBoundaryFromNominatim(cityId)
+        }
+
+        val boundarySql = """
+            WITH city_poly AS (
+                SELECT COALESCE(
+                    (SELECT ST_GeometryN(boundary, 1) FROM cities WHERE id = ? AND boundary IS NOT NULL),
+                    (SELECT ST_GeometryN(ST_CollectionExtract(ST_ConcaveHull(ST_Collect(seg.geom), 0.15, false), 3), 1)
+                     FROM street_segments seg
+                     JOIN streets s ON s.id = seg.street_id
+                     WHERE s.city_id = ?)
+                ) AS geom
+            )
+            SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
+            FROM city_poly, LATERAL ST_DumpPoints(ST_ExteriorRing(city_poly.geom)) AS dp
+            WHERE city_poly.geom IS NOT NULL
+        """.trimIndent()
+
+        val boundary = jdbcTemplate.query(boundarySql, { rs, _ ->
+            TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
+        }, cityId, cityId)
+
+        val streetsSql = """
+            SELECT
+                s.name,
+                CASE WHEN SUM(seg.length_m) > 0
+                    THEN LEAST(100, ROUND((SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) * 100)::int)
+                    ELSE 0
+                END AS pct
+            FROM streets s
+            JOIN street_segments seg ON seg.street_id = s.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            WHERE s.city_id = ?
+            GROUP BY s.id, s.name
+            HAVING SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) > 0
+            ORDER BY pct DESC, s.name ASC
+        """.trimIndent()
+
+        val completed = mutableListOf<String>()
+        val inProgress = mutableListOf<CityStreetProgressDto>()
+        jdbcTemplate.query(streetsSql, { rs ->
+            val name = rs.getString("name") ?: ""
+            val pct = rs.getInt("pct")
+            if (name.isNotBlank()) {
+                if (pct >= 99) completed.add(name) else inProgress.add(CityStreetProgressDto(name, pct))
+            }
+        }, cityId)
+
+        val activitiesSql = """
+            WITH city_box AS (
+                SELECT COALESCE(
+                    (SELECT boundary FROM cities WHERE id = ?),
+                    (SELECT ST_SetSRID(ST_Extent(seg.geom), 4326)
+                     FROM street_segments seg
+                     JOIN streets s ON s.id = seg.street_id
+                     WHERE s.city_id = ?)
+                ) AS geom
+            )
+            SELECT act.id, act.name, act.started_at
+            FROM activities act, city_box
+            WHERE city_box.geom IS NOT NULL
+              AND act.geom && city_box.geom
+            ORDER BY act.started_at DESC NULLS LAST, act.id DESC
+            LIMIT 200
+        """.trimIndent()
+
+        val activities = jdbcTemplate.query(activitiesSql, { rs, _ ->
+            CityActivitySummaryDto(
+                id = rs.getLong("id"),
+                name = rs.getString("name"),
+                startedAt = rs.getTimestamp("started_at")?.toInstant()?.toString()
+            )
+        }, cityId, cityId)
+
+        return CityDetailsDto(boundary, completed, inProgress, activities)
+    }
+
+    private fun backfillCityBoundaryFromNominatim(cityId: Long) {
+        runCatching {
+            val row = jdbcTemplate.query(
+                "SELECT name, country FROM cities WHERE id = ?",
+                { rs, _ -> rs.getString("name") to rs.getString("country") },
+                cityId
+            ).firstOrNull() ?: return
+            val (cityName, country) = row
+            val q = java.net.URLEncoder.encode(
+                if (!country.isNullOrBlank()) "$cityName, $country" else cityName,
+                java.nio.charset.StandardCharsets.UTF_8
+            )
+            val url = "https://nominatim.openstreetmap.org/search?q=$q&polygon_geojson=1&format=json&limit=1"
+            val client = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(10))
+                .build()
+            val req = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(url))
+                .timeout(java.time.Duration.ofSeconds(15))
+                .header("User-Agent", "StreetsTracker/0.1 (local-first)")
+                .GET()
+                .build()
+            val resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+            if (resp.statusCode() !in 200..299) return
+            val arr = objectMapper.readTree(resp.body())
+            if (!arr.isArray || arr.isEmpty) return
+            val geojson = arr[0].get("geojson") ?: return
+            val type = geojson.path("type").asText()
+            if (type != "Polygon" && type != "MultiPolygon") return
+            jdbcTemplate.update(
+                "UPDATE cities SET boundary = ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)) WHERE id = ?",
+                geojson.toString(),
+                cityId
+            )
+        }.onFailure { ex ->
+            log.warn("Could not backfill boundary for cityId={}: {}", cityId, ex.message)
+        }
     }
 
     fun geocodeAddress(query: String): GeocodeResultDto? {

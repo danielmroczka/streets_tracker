@@ -30,10 +30,13 @@ class OsmImportService(
     private val overpassEndpoints = listOf(
         "https://overpass.kumi.systems/api",
         "https://overpass-api.de/api",
+        "https://lz4.overpass-api.de/api",
+        "https://z.overpass-api.de/api",
+        "https://overpass.private.coffee/api",
         "https://maps.mail.ru/osm/tools/overpass/api"
     )
 
-    fun importCityStreets(cityName: String, country: String? = null): OsmImportSummary {
+    fun importCityStreets(cityName: String, country: String? = null, fastOnly: Boolean = false): OsmImportSummary {
         val query = """
             [out:json][timeout:60];
             area["name"="${escapeOverpass(cityName)}"]["boundary"="administrative"]->.searchArea;
@@ -45,7 +48,7 @@ class OsmImportService(
             out skel qt;
         """.trimIndent()
 
-        val responseBody = fetchFromOverpassWithFallback(cityName, query)
+        val responseBody = fetchFromOverpassWithFallback(cityName, query, fastOnly)
 
         val root = objectMapper.readTree(responseBody)
         val elements = root.path("elements")
@@ -135,15 +138,16 @@ class OsmImportService(
         .connectTimeout(Duration.ofSeconds(10))
         .build()
 
-    private fun fetchFromOverpassWithFallback(cityName: String, query: String): String {
+    private fun fetchFromOverpassWithFallback(cityName: String, query: String, fastOnly: Boolean = false): String {
         val errors = mutableListOf<String>()
         val formBody = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
-        for (baseUrl in overpassEndpoints) {
+        val endpoints = if (fastOnly) listOf(overpassEndpoints.first()) else overpassEndpoints
+        for (baseUrl in endpoints) {
             log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
             val result = runCatching {
                 val req = HttpRequest.newBuilder()
                     .uri(URI.create("$baseUrl/interpreter"))
-                    .timeout(Duration.ofSeconds(45))
+                    .timeout(Duration.ofSeconds(20))
                     .header("User-Agent", "StreetsTracker/0.1 (local-first)")
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(formBody))
@@ -152,7 +156,11 @@ class OsmImportService(
                 if (resp.statusCode() !in 200..299) {
                     error("HTTP ${resp.statusCode()}")
                 }
-                resp.body()
+                val body = resp.body()
+                if (body.trimStart().startsWith("<")) {
+                    error("HTML error response (not JSON)")
+                }
+                body
             }
             if (result.isSuccess) {
                 return result.getOrThrow()
