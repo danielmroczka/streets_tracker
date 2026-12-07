@@ -22,6 +22,14 @@ data class OsmImportSummary(
     val segmentsImported: Int
 )
 
+data class MirrorHealthDto(
+    val url: String,
+    val successes: Int,
+    val failures: Int,
+    val consecutiveFails: Int,
+    val inCooldown: Boolean
+)
+
 @Service
 class OsmImportService(
     private val jdbcTemplate: JdbcTemplate,
@@ -34,12 +42,36 @@ class OsmImportService(
         "https://z.overpass-api.de/api",
         "https://lz4.overpass-api.de/api",
         "https://overpass.openstreetmap.fr/api",
+        "https://overpass.osm.ch/api",
+        "https://overpass.osm.jp/api",
+        "https://overpass.nchc.org.tw/api",
         "https://overpass.kumi.systems/api",
         "https://overpass.private.coffee/api",
         "https://maps.mail.ru/osm/tools/overpass/api"
     )
-    private val cooldownUntilMs = ConcurrentHashMap<String, Long>()
-    private val roundRobinIdx = AtomicInteger(0)
+    private data class MirrorStats(
+        var successes: Int = 0,
+        var failures: Int = 0,
+        var consecutiveFails: Int = 0,
+        var cooldownUntilMs: Long = 0L
+    ) {
+        val score: Double get() = (successes + 1.0) / (successes + failures + 2.0)
+    }
+    private val mirrorStats = ConcurrentHashMap<String, MirrorStats>()
+
+    fun getMirrorHealth(): List<MirrorHealthDto> {
+        val now = System.currentTimeMillis()
+        return overpassEndpoints.map { url ->
+            val st = mirrorStats[url]
+            MirrorHealthDto(
+                url = url,
+                successes = st?.successes ?: 0,
+                failures = st?.failures ?: 0,
+                consecutiveFails = st?.consecutiveFails ?: 0,
+                inCooldown = (st?.cooldownUntilMs ?: 0L) > now
+            )
+        }
+    }
 
     fun importCityStreets(cityName: String, country: String? = null, fastOnly: Boolean = false): OsmImportSummary {
         val query = """
@@ -148,11 +180,13 @@ class OsmImportService(
         val errors = mutableListOf<String>()
         val formBody = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
         val now = System.currentTimeMillis()
-        val healthy = overpassEndpoints.filter { (cooldownUntilMs[it] ?: 0L) <= now }
-            .ifEmpty { overpassEndpoints }
-        val start = Math.floorMod(roundRobinIdx.getAndIncrement(), healthy.size)
-        val rotated = healthy.drop(start) + healthy.take(start)
-        val endpoints = if (fastOnly) listOf(rotated.first()) else rotated
+        val ordered = overpassEndpoints.sortedWith(
+            compareBy<String> { (mirrorStats[it]?.cooldownUntilMs ?: 0L) > now }
+                .thenByDescending { mirrorStats[it]?.score ?: 0.5 }
+        )
+        val healthy = ordered.filter { (mirrorStats[it]?.cooldownUntilMs ?: 0L) <= now }
+            .ifEmpty { listOf(ordered.first()) }
+        val endpoints = if (fastOnly) listOf(healthy.first()) else healthy
         for (baseUrl in endpoints) {
             log.info("Fetching OSM streets for city='{}' from {}...", cityName, baseUrl)
             val result = runCatching {
@@ -174,10 +208,28 @@ class OsmImportService(
                 body
             }
             if (result.isSuccess) {
+                mirrorStats.compute(baseUrl) { _, s ->
+                    (s ?: MirrorStats()).apply {
+                        successes++
+                        consecutiveFails = 0
+                        cooldownUntilMs = 0L
+                    }
+                }
                 return result.getOrThrow()
             }
             val msg = result.exceptionOrNull()?.message ?: "Unknown error"
-            cooldownUntilMs[baseUrl] = System.currentTimeMillis() + 60_000L
+            mirrorStats.compute(baseUrl) { _, s ->
+                val st = s ?: MirrorStats()
+                st.failures++
+                st.consecutiveFails++
+                val backoffMs = when {
+                    st.consecutiveFails >= 3 -> 600_000L // 10 min
+                    st.consecutiveFails == 2 -> 120_000L // 2 min
+                    else -> 30_000L // 30 sec
+                }
+                st.cooldownUntilMs = System.currentTimeMillis() + backoffMs
+                st
+            }
             log.warn("Overpass endpoint {} failed: {}", baseUrl, msg)
             errors.add("$baseUrl -> $msg")
         }
