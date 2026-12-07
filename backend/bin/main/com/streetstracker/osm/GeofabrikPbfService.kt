@@ -41,70 +41,47 @@ class GeofabrikPbfService(
     private val executor = Executors.newSingleThreadExecutor()
     private val httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
-        .followRedirects(HttpClient.Redirect.NORMAL)
+        .followRedirects(HttpClient.Redirect.ALWAYS)
         .build()
 
     private val countryStates = ConcurrentHashMap<String, Pair<String, String?>>()
 
-    private val geofabrikMap = mapOf(
-        "poland" to "https://download.geofabrik.de/europe/poland-latest.osm.pbf",
-        "polska" to "https://download.geofabrik.de/europe/poland-latest.osm.pbf",
-        "germany" to "https://download.geofabrik.de/europe/germany-latest.osm.pbf",
-        "deutschland" to "https://download.geofabrik.de/europe/germany-latest.osm.pbf",
-        "united kingdom" to "https://download.geofabrik.de/europe/great-britain-latest.osm.pbf",
-        "uk" to "https://download.geofabrik.de/europe/great-britain-latest.osm.pbf",
-        "great britain" to "https://download.geofabrik.de/europe/great-britain-latest.osm.pbf",
-        "france" to "https://download.geofabrik.de/europe/france-latest.osm.pbf",
-        "czechia" to "https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf",
-        "czech republic" to "https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf",
-        "česko" to "https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf",
-        "slovakia" to "https://download.geofabrik.de/europe/slovakia-latest.osm.pbf",
-        "slovensko" to "https://download.geofabrik.de/europe/slovakia-latest.osm.pbf",
-        "austria" to "https://download.geofabrik.de/europe/austria-latest.osm.pbf",
-        "österreich" to "https://download.geofabrik.de/europe/austria-latest.osm.pbf",
-        "italy" to "https://download.geofabrik.de/europe/italy-latest.osm.pbf",
-        "italia" to "https://download.geofabrik.de/europe/italy-latest.osm.pbf",
-        "spain" to "https://download.geofabrik.de/europe/spain-latest.osm.pbf",
-        "españa" to "https://download.geofabrik.de/europe/spain-latest.osm.pbf",
-        "netherlands" to "https://download.geofabrik.de/europe/netherlands-latest.osm.pbf",
-        "nederland" to "https://download.geofabrik.de/europe/netherlands-latest.osm.pbf",
-        "belgium" to "https://download.geofabrik.de/europe/belgium-latest.osm.pbf",
-        "belgië / belgique / belgien" to "https://download.geofabrik.de/europe/belgium-latest.osm.pbf",
-        "switzerland" to "https://download.geofabrik.de/europe/switzerland-latest.osm.pbf",
-        "schweiz / suisse / svizzera / svizra" to "https://download.geofabrik.de/europe/switzerland-latest.osm.pbf",
-        "liechtenstein" to "https://download.geofabrik.de/europe/liechtenstein-latest.osm.pbf",
-        "sweden" to "https://download.geofabrik.de/europe/sweden-latest.osm.pbf",
-        "sverige" to "https://download.geofabrik.de/europe/sweden-latest.osm.pbf",
-        "norway" to "https://download.geofabrik.de/europe/norway-latest.osm.pbf",
-        "norge" to "https://download.geofabrik.de/europe/norway-latest.osm.pbf",
-        "denmark" to "https://download.geofabrik.de/europe/denmark-latest.osm.pbf",
-        "danmark" to "https://download.geofabrik.de/europe/denmark-latest.osm.pbf",
-        "finland" to "https://download.geofabrik.de/europe/finland-latest.osm.pbf",
-        "suomi / finland" to "https://download.geofabrik.de/europe/finland-latest.osm.pbf",
-        "lithuania" to "https://download.geofabrik.de/europe/lithuania-latest.osm.pbf",
-        "lietuva" to "https://download.geofabrik.de/europe/lithuania-latest.osm.pbf",
-        "latvia" to "https://download.geofabrik.de/europe/latvia-latest.osm.pbf",
-        "latvija" to "https://download.geofabrik.de/europe/latvia-latest.osm.pbf",
-        "estonia" to "https://download.geofabrik.de/europe/estonia-latest.osm.pbf",
-        "eesti" to "https://download.geofabrik.de/europe/estonia-latest.osm.pbf",
-        "ukraine" to "https://download.geofabrik.de/europe/ukraine-latest.osm.pbf",
-        "україна" to "https://download.geofabrik.de/europe/ukraine-latest.osm.pbf",
-        "hungary" to "https://download.geofabrik.de/europe/hungary-latest.osm.pbf",
-        "magyarország" to "https://download.geofabrik.de/europe/hungary-latest.osm.pbf",
-        "romania" to "https://download.geofabrik.de/europe/romania-latest.osm.pbf",
-        "românia" to "https://download.geofabrik.de/europe/romania-latest.osm.pbf",
-        "croatia" to "https://download.geofabrik.de/europe/croatia-latest.osm.pbf",
-        "hrvatska" to "https://download.geofabrik.de/europe/croatia-latest.osm.pbf",
-        "portugal" to "https://download.geofabrik.de/europe/portugal-latest.osm.pbf",
-        "ireland" to "https://download.geofabrik.de/europe/ireland-and-northern-ireland-latest.osm.pbf",
-        "éire / ireland" to "https://download.geofabrik.de/europe/ireland-and-northern-ireland-latest.osm.pbf",
-        "greece" to "https://download.geofabrik.de/europe/greece-latest.osm.pbf",
-        "ελλάδα" to "https://download.geofabrik.de/europe/greece-latest.osm.pbf",
-        "luxembourg" to "https://download.geofabrik.de/europe/luxembourg-latest.osm.pbf",
-        "united states" to "https://download.geofabrik.de/north-america/us-latest.osm.pbf",
-        "usa" to "https://download.geofabrik.de/north-america/us-latest.osm.pbf",
-        "canada" to "https://download.geofabrik.de/north-america/canada-latest.osm.pbf"
-    )
+    private val geofabrikMap: Map<String, String> = buildMap {
+        fun add(path: String, vararg aliases: String) {
+            val url = "https://download.geofabrik.de/$path-latest.osm.pbf"
+            aliases.forEach { put(it, url) }
+        }
+        add("europe/poland", "poland", "polska")
+        add("europe/germany", "germany", "deutschland")
+        add("europe/great-britain", "united kingdom", "uk", "great britain")
+        add("europe/france", "france")
+        add("europe/czech-republic", "czechia", "czech republic", "česko")
+        add("europe/slovakia", "slovakia", "slovensko")
+        add("europe/austria", "austria", "österreich")
+        add("europe/italy", "italy", "italia")
+        add("europe/spain", "spain", "españa")
+        add("europe/netherlands", "netherlands", "nederland")
+        add("europe/belgium", "belgium", "belgië / belgique / belgien")
+        add("europe/switzerland", "switzerland", "schweiz / suisse / svizzera / svizra")
+        add("europe/liechtenstein", "liechtenstein")
+        add("europe/sweden", "sweden", "sverige")
+        add("europe/norway", "norway", "norge")
+        add("europe/denmark", "denmark", "danmark")
+        add("europe/finland", "finland", "suomi / finland")
+        add("europe/lithuania", "lithuania", "lietuva")
+        add("europe/latvia", "latvia", "latvija")
+        add("europe/estonia", "estonia", "eesti")
+        add("europe/ukraine", "ukraine", "україна")
+        add("europe/hungary", "hungary", "magyarország")
+        add("europe/romania", "romania", "românia")
+        add("europe/croatia", "croatia", "hrvatska")
+        add("europe/portugal", "portugal")
+        add("europe/ireland-and-northern-ireland", "ireland", "éire / ireland")
+        add("europe/greece", "greece", "ελλάδα")
+        add("europe/luxembourg", "luxembourg")
+        add("north-america/us", "united states", "usa")
+        add("north-america/canada", "canada")
+    }
 
     private fun pbfDir(): Path {
         val dir = Paths.get(pbfDirConfig).toAbsolutePath().normalize()
