@@ -673,6 +673,9 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   List<ActivitySummary> _activities = const [];
   int? _totalCount;
   final Set<int> _selectedIds = {};
+  DateTime? _filterFrom;
+  DateTime? _filterTo;
+  String? _filterLabel;
 
   @override
   void initState() {
@@ -705,8 +708,12 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       _statusMessage = null;
     });
     try {
+      final qp = <String, String>{};
+      if (_filterFrom != null) qp['from'] = _fmtDate(_filterFrom!);
+      if (_filterTo != null) qp['to'] = _fmtDate(_filterTo!);
+      final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp.isEmpty ? null : qp);
       final responses = await Future.wait([
-        http.get(Uri.parse('$apiBaseUrl/activities')),
+        http.get(uri),
         http.get(Uri.parse('$apiBaseUrl/activities/count')),
       ]);
       final res = responses[0];
@@ -731,6 +738,71 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     } finally {
       setState(() => _loading = false);
     }
+  }
+
+  String _fmtDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDay() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _filterFrom ?? DateTime.now(),
+      firstDate: DateTime(2005),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (picked == null) return;
+    setState(() {
+      _filterFrom = picked;
+      _filterTo = picked;
+      _filterLabel = _fmtDate(picked);
+    });
+    await _loadActivities();
+  }
+
+  Future<void> _pickRange() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2005),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+      initialDateRange: (_filterFrom != null && _filterTo != null)
+          ? DateTimeRange(start: _filterFrom!, end: _filterTo!)
+          : null,
+    );
+    if (picked == null) return;
+    setState(() {
+      _filterFrom = picked.start;
+      _filterTo = picked.end;
+      _filterLabel = '${_fmtDate(picked.start)} → ${_fmtDate(picked.end)}';
+    });
+    await _loadActivities();
+  }
+
+  Future<void> _pickMonth() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _filterFrom ?? DateTime.now(),
+      firstDate: DateTime(2005),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+      helpText: 'Select any day in the target month',
+    );
+    if (picked == null) return;
+    final first = DateTime(picked.year, picked.month, 1);
+    final last = DateTime(picked.year, picked.month + 1, 0);
+    setState(() {
+      _filterFrom = first;
+      _filterTo = last;
+      _filterLabel = '${picked.year}-${picked.month.toString().padLeft(2, '0')}';
+    });
+    await _loadActivities();
+  }
+
+  Future<void> _clearDateFilter() async {
+    setState(() {
+      _filterFrom = null;
+      _filterTo = null;
+      _filterLabel = null;
+    });
+    await _loadActivities();
   }
 
   Future<void> _uploadGpxFiles() async {
@@ -839,6 +911,36 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                 ),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.today, size: 16),
+                  label: const Text('Day'),
+                  onPressed: _loading ? null : _pickDay,
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.date_range, size: 16),
+                  label: const Text('Range'),
+                  onPressed: _loading ? null : _pickRange,
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.calendar_month, size: 16),
+                  label: const Text('Month'),
+                  onPressed: _loading ? null : _pickMonth,
+                ),
+                if (_filterLabel != null)
+                  Chip(
+                    label: Text(_filterLabel!),
+                    onDeleted: _loading ? null : _clearDateFilter,
+                  ),
+              ],
+            ),
+          ),
           Expanded(
             child: ListView.builder(
               itemCount: _activities.length,

@@ -33,8 +33,10 @@ class ActivityController(
     @GetMapping
     fun list(
         @RequestParam(defaultValue = "200") limit: Int,
-        @RequestParam(defaultValue = "0") offset: Int
-    ): List<ActivityDto> = activityService.listActivities(limit, offset)
+        @RequestParam(defaultValue = "0") offset: Int,
+        @RequestParam(required = false) from: String?,
+        @RequestParam(required = false) to: String?
+    ): List<ActivityDto> = activityService.listActivities(limit, offset, from, to)
 
     @GetMapping("/lifemap")
     fun lifeMap(): List<List<TrackPoint>> = activityService.getLifeMapTracks()

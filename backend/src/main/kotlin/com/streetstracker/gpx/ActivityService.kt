@@ -53,15 +53,29 @@ class ActivityService(
     fun countActivities(): Long =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities", Long::class.java) ?: 0L
 
-    fun listActivities(limit: Int = 200, offset: Int = 0): List<ActivityDto> {
+    fun listActivities(limit: Int = 200, offset: Int = 0, from: String? = null, to: String? = null): List<ActivityDto> {
         val safeLimit = limit.coerceIn(1, 1000)
         val safeOffset = offset.coerceAtLeast(0)
+        val conditions = mutableListOf<String>()
+        val params = mutableListOf<Any>()
+        if (!from.isNullOrBlank()) {
+            conditions.add("COALESCE(started_at, imported_at) >= ?::date")
+            params.add(from.trim())
+        }
+        if (!to.isNullOrBlank()) {
+            conditions.add("COALESCE(started_at, imported_at) < (?::date + INTERVAL '1 day')")
+            params.add(to.trim())
+        }
+        val whereClause = if (conditions.isEmpty()) "" else "WHERE " + conditions.joinToString(" AND ")
         val sql = """
             SELECT id, name, activity_type, started_at, distance_m, imported_at
             FROM activities
+            $whereClause
             ORDER BY started_at DESC NULLS LAST, id DESC
             LIMIT ? OFFSET ?
         """.trimIndent()
+        params.add(safeLimit)
+        params.add(safeOffset)
 
         return jdbcTemplate.query(sql, { rs, _ ->
             ActivityDto(
@@ -72,7 +86,7 @@ class ActivityService(
                 distanceM = rs.getObject("distance_m")?.let { (it as Number).toDouble() },
                 importedAt = rs.getTimestamp("imported_at").toInstant()
             )
-        }, safeLimit, safeOffset)
+        }, *params.toTypedArray())
     }
 
     fun uploadFiles(files: List<MultipartFile>): ImportSummary {
