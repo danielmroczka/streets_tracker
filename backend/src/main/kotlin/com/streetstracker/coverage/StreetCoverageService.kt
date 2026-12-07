@@ -125,6 +125,50 @@ class StreetCoverageService(
         return getRecalculateStatus()
     }
 
+    fun recalculateNearActivityIds(activityIds: List<Long>): Int {
+        if (activityIds.isEmpty()) return 0
+        val placeholders = activityIds.joinToString(",") { "?" }
+        val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
+        val quadSegs = runtimeConfigService.getRecalcQuadSegs()
+        val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
+        val sql = """
+            INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
+            SELECT
+                seg.id AS segment_id,
+                LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
+                ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
+                NOW()
+            FROM street_segments seg
+            JOIN LATERAL (
+                SELECT ST_Union(
+                    ST_Buffer(
+                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                        ?,
+                        ?
+                    )
+                ) AS union_geom
+                FROM activities act
+                WHERE seg.geom && ST_Expand(act.geom, 0.0004)
+                  AND ST_DWithin(seg.geom, act.geom, ?)
+                  AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+            ) buffered ON buffered.union_geom IS NOT NULL
+            WHERE EXISTS (
+                SELECT 1 FROM activities a
+                WHERE a.id IN ($placeholders)
+                  AND seg.geom && ST_Expand(a.geom, 0.0004)
+                  AND ST_DWithin(seg.geom, a.geom, ?)
+            )
+            ON CONFLICT (segment_id) DO UPDATE SET
+                covered_ratio = EXCLUDED.covered_ratio,
+                covered_geom = EXCLUDED.covered_geom,
+                updated_at = NOW()
+        """.trimIndent()
+        val params = arrayOf<Any>(bufferDeg, quadSegs, dWithinDeg, *activityIds.toTypedArray(), dWithinDeg)
+        val updated = jdbcTemplate.update(sql, *params)
+        refreshCityCoverageSummaryView()
+        return updated
+    }
+
     fun startRecalculateAsync(
         cityId: Long? = null,
         resume: Boolean = false,
@@ -234,6 +278,7 @@ class StreetCoverageService(
                         executor.shutdownNow()
                     }
                     log.info("Finished async coverage recalculation: processed={}, updated={}", processedSegments.get(), updatedSegments.get())
+                    refreshCityCoverageSummaryView()
                 } catch (ex: Exception) {
                     lastRecalcError = ex.message
                     log.error("Async coverage recalculation failed: {}", ex.message, ex)
@@ -358,6 +403,15 @@ class StreetCoverageService(
     @Volatile private var cachedCitySummaries: List<CityCoverageDto>? = null
     @Volatile private var cachedCitySummariesExpiresAtMs: Long = 0L
 
+    fun refreshCityCoverageSummaryView() {
+        runCatching {
+            jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY city_coverage_summary")
+        }.onFailure {
+            runCatching { jdbcTemplate.execute("REFRESH MATERIALIZED VIEW city_coverage_summary") }
+        }
+        cachedCitySummaries = null
+    }
+
     fun getCityCoverageSummaries(): List<CityCoverageDto> {
         val now = System.currentTimeMillis()
         val cached = cachedCitySummaries
@@ -365,20 +419,9 @@ class StreetCoverageService(
             return cached
         }
         val sql = """
-            SELECT
-                c.id AS city_id,
-                c.name AS city_name,
-                c.country,
-                COUNT(DISTINCT s.id) AS total_streets,
-                COUNT(DISTINCT CASE WHEN cov.covered_ratio >= 0.99 THEN s.id END) AS covered_streets,
-                COALESCE(SUM(seg.length_m), 0.0) AS total_length_m,
-                COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m
-            FROM cities c
-            LEFT JOIN streets s ON s.city_id = c.id
-            LEFT JOIN street_segments seg ON seg.street_id = s.id
-            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
-            GROUP BY c.id, c.name, c.country
-            ORDER BY c.name ASC
+            SELECT city_id, city_name, country, total_streets, covered_streets, total_length_m, covered_length_m
+            FROM city_coverage_summary
+            ORDER BY city_name ASC
         """.trimIndent()
 
         return jdbcTemplate.query(sql) { rs, _ ->

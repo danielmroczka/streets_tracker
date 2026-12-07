@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'batch_upload_page.dart';
-import 'main.dart' show appBuildTime, appVersion;
+import 'main.dart' show appBuildTime, appVersion, themeModeNotifier;
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.apiBaseUrl});
@@ -187,6 +187,15 @@ class _AdminPageState extends State<AdminPage> {
       appBar: AppBar(
         title: const Text('Admin Panel'),
         actions: [
+          IconButton(
+            icon: Icon(themeModeNotifier.value == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
+            tooltip: 'Toggle Dark Mode',
+            onPressed: () {
+              themeModeNotifier.value =
+                  themeModeNotifier.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+              setState(() {});
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadAll,

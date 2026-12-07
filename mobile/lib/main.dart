@@ -34,6 +34,8 @@ const String appBuildTime = String.fromEnvironment(
   defaultValue: '2026-12-06 11:49',
 );
 
+final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(ThemeMode.light);
+
 void main() {
   runApp(const StreetsTrackerApp());
 }
@@ -43,8 +45,16 @@ class StreetsTrackerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Streets Tracker',
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeModeNotifier,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'Streets Tracker',
+        themeMode: mode,
+        darkTheme: ThemeData(
+          colorSchemeSeed: const Color(0xFF0284C7),
+          brightness: Brightness.dark,
+          useMaterial3: true,
+        ),
       theme: ThemeData(
         colorSchemeSeed: const Color(0xFF0284C7),
         useMaterial3: true,
@@ -67,6 +77,7 @@ class StreetsTrackerApp extends StatelessWidget {
         ),
       ),
       home: const SelectionArea(child: HomeShell()),
+    ),
     );
   }
 }
@@ -187,7 +198,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   final _streetMapController = MapController();
   int _radiusM = 500;
   bool _liveHunt = false;
-  Timer? _liveHuntTimer;
+  StreamSubscription<Position>? _liveHuntSub;
   final Set<int> _selectedStreetIds = {};
   final Map<int, ({List<List<LatLng>> segments, List<List<LatLng>> covered})> _streetGeoms = {};
 
@@ -224,7 +235,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   }
   @override
   void dispose() {
-    _liveHuntTimer?.cancel();
+    _liveHuntSub?.cancel();
     _addressController.dispose();
     _latController.dispose();
     _lonController.dispose();
@@ -464,14 +475,19 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                   label: const Text('Live Hunt'),
                   selected: _liveHunt,
                   onSelected: (enabled) {
-                    _liveHuntTimer?.cancel();
+                    _liveHuntSub?.cancel();
                     setState(() => _liveHunt = enabled);
                     if (enabled) {
                       _useLiveGps();
-                      _liveHuntTimer = Timer.periodic(
-                        const Duration(seconds: 10),
-                        (_) => _useLiveGps(),
-                      );
+                      _liveHuntSub = Geolocator.getPositionStream(
+                        locationSettings: const LocationSettings(distanceFilter: 15),
+                      ).listen((pos) {
+                        if (!mounted) return;
+                        _latController.text = pos.latitude.toStringAsFixed(6);
+                        _lonController.text = pos.longitude.toStringAsFixed(6);
+                        _streetMapController.move(LatLng(pos.latitude, pos.longitude), 15);
+                        _checkStreets();
+                      });
                     }
                   },
                 ),
