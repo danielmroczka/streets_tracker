@@ -215,7 +215,13 @@ class StreetCoverageService(
                                         firstId
                                     ).firstOrNull()
                                 }
-                                val updated = jdbcTemplate.update(sql, *params)
+                                val updated = try {
+                                    jdbcTemplate.update(sql, *params)
+                                } catch (ex: Exception) {
+                                    log.warn("Recalc chunk failed ({}), retrying once...", ex.message)
+                                    Thread.sleep(500)
+                                    jdbcTemplate.update(sql, *params)
+                                }
                                 updatedSegments.addAndGet(updated)
                                 processedSegments.addAndGet(chunk.size)
                                 chunk.maxOrNull()?.let { maxId ->
