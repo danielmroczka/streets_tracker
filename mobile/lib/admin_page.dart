@@ -40,6 +40,7 @@ class _AdminPageState extends State<AdminPage> {
   int _segSucceeded = 0;
   String? _segCurrentCity;
   List<({String filename, String reason, String preview})> _ignoredLog = const [];
+  List<({String url, int successes, int failures, bool inCooldown})> _mirrors = const [];
 
   // Config controllers
   final _batchSizeCtrl = TextEditingController(text: '50');
@@ -107,6 +108,15 @@ class _AdminPageState extends State<AdminPage> {
           _segTotal = (seg['total'] as num?)?.toInt() ?? 0;
           _segSucceeded = (seg['succeeded'] as num?)?.toInt() ?? 0;
           _segCurrentCity = seg['currentItem'] as String?;
+          final rawMirrors = data['overpassMirrors'] as List<dynamic>? ?? [];
+          _mirrors = rawMirrors
+              .map((m) => (
+                    url: m['url'].toString(),
+                    successes: (m['successes'] as num?)?.toInt() ?? 0,
+                    failures: (m['failures'] as num?)?.toInt() ?? 0,
+                    inCooldown: m['inCooldown'] == true,
+                  ))
+              .toList();
           _recalcRunning = recalc['running'] == true;
           _recalcPaused = data['recalculationPaused'] == true;
           _recalcProcessed = (recalc['processedSegments'] as num?)?.toInt() ?? 0;
@@ -437,6 +447,34 @@ class _AdminPageState extends State<AdminPage> {
                   icon: const Icon(Icons.merge_type),
                   label: const Text('Merge Duplicate Cities'),
                 ),
+                if (_mirrors.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Overpass Mirrors Health',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (final m in _mirrors)
+                          ListTile(
+                            dense: true,
+                            leading: Icon(
+                              m.inCooldown ? Icons.pause_circle : Icons.check_circle,
+                              color: m.inCooldown ? Colors.orange : Colors.green,
+                              size: 18,
+                            ),
+                            title: Text(m.url, style: const TextStyle(fontSize: 12)),
+                            trailing: Text(
+                              'OK: ${m.successes} / Err: ${m.failures}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (_ignoredLog.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Row(

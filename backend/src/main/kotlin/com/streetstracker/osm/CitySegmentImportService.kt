@@ -2,6 +2,7 @@ package com.streetstracker.osm
 
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -33,6 +34,14 @@ class CitySegmentImportService(
     @Volatile private var currentMode = "incremental"
     @Volatile private var currentCity: String? = null
     @Volatile private var lastError: String? = null
+
+    @Scheduled(cron = "0 0 3 * * *")
+    fun nightlyIncrementalImport() {
+        if (!running.get()) {
+            log.info("Starting nightly incremental city segment import...")
+            start("incremental")
+        }
+    }
 
     fun getStatus(): JobStatusDto = JobStatusDto(
         jobType = "segment_import",

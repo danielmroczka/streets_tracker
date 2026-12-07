@@ -12,6 +12,8 @@ import com.streetstracker.osm.CityAutoDiscoveryService
 import com.streetstracker.osm.CityDiscoveryStatusDto
 import com.streetstracker.osm.CitySegmentImportService
 import com.streetstracker.osm.JobStatusDto
+import com.streetstracker.osm.MirrorHealthDto
+import com.streetstracker.osm.OsmImportService
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -29,7 +31,8 @@ data class AdminTasksDto(
     val currentSegmentId: Long?,
     val cityDiscovery: CityDiscoveryStatusDto,
     val segmentImport: JobStatusDto,
-    val batchImport: BatchUploadStatusDto
+    val batchImport: BatchUploadStatusDto,
+    val overpassMirrors: List<MirrorHealthDto> = emptyList()
 )
 
 @RestController
@@ -41,7 +44,8 @@ class AdminController(
     private val citySegmentImportService: CitySegmentImportService,
     private val batchUploadWatcherService: BatchUploadWatcherService,
     private val activityService: ActivityService,
-    private val jdbcTemplate: JdbcTemplate
+    private val jdbcTemplate: JdbcTemplate,
+    private val osmImportService: OsmImportService
 ) {
 
     @GetMapping("/config")
@@ -59,7 +63,8 @@ class AdminController(
         currentSegmentId = streetCoverageService.getCurrentRecalcSegmentId(),
         cityDiscovery = cityAutoDiscoveryService.getStatus(),
         segmentImport = citySegmentImportService.getStatus(),
-        batchImport = batchUploadWatcherService.getStatus()
+        batchImport = batchUploadWatcherService.getStatus(),
+        overpassMirrors = osmImportService.getMirrorHealth()
     )
 
     @GetMapping("/import-log")

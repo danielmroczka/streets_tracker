@@ -22,6 +22,14 @@ data class OsmImportSummary(
     val segmentsImported: Int
 )
 
+data class MirrorHealthDto(
+    val url: String,
+    val successes: Int,
+    val failures: Int,
+    val consecutiveFails: Int,
+    val inCooldown: Boolean
+)
+
 @Service
 class OsmImportService(
     private val jdbcTemplate: JdbcTemplate,
@@ -50,6 +58,20 @@ class OsmImportService(
         val score: Double get() = (successes + 1.0) / (successes + failures + 2.0)
     }
     private val mirrorStats = ConcurrentHashMap<String, MirrorStats>()
+
+    fun getMirrorHealth(): List<MirrorHealthDto> {
+        val now = System.currentTimeMillis()
+        return overpassEndpoints.map { url ->
+            val st = mirrorStats[url]
+            MirrorHealthDto(
+                url = url,
+                successes = st?.successes ?: 0,
+                failures = st?.failures ?: 0,
+                consecutiveFails = st?.consecutiveFails ?: 0,
+                inCooldown = (st?.cooldownUntilMs ?: 0L) > now
+            )
+        }
+    }
 
     fun importCityStreets(cityName: String, country: String? = null, fastOnly: Boolean = false): OsmImportSummary {
         val query = """
