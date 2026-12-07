@@ -143,7 +143,11 @@ class GeofabrikPbfService(
             val exists = path != null && Files.exists(path)
             val size = if (exists) Files.size(path) else null
             val modified = if (exists) Instant.ofEpochMilli(Files.getLastModifiedTime(path).toMillis()).toString() else null
-            val (status, msg) = countryStates[country] ?: ("idle" to null)
+            val (status, rawMsg) = countryStates[country] ?: ("idle" to null)
+            val cacheReady = exists &&
+                Files.exists(path!!.resolveSibling("${path.fileName}.boundaries.osm.pbf")) &&
+                Files.exists(path.resolveSibling("${path.fileName}.streets.osm.pbf"))
+            val msg = rawMsg ?: if (cacheReady) "PBF scan complete (ready for local import)" else null
             PbfCountryStatusDto(
                 country = country,
                 geofabrikUrl = url,
