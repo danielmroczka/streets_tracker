@@ -556,7 +556,15 @@ class _AdminPageState extends State<AdminPage> {
                                                 await _loadTasks();
                                               },
                                             ),
-                                          if (p.downloaded && p.status == 'idle')
+                                          if (p.downloaded && (p.progressMessage?.startsWith('PBF scan complete') ?? false))
+                                            const Tooltip(
+                                              message: 'PBF imported',
+                                              child: Padding(
+                                                padding: EdgeInsets.symmetric(horizontal: 8),
+                                                child: Icon(Icons.check_circle, size: 20, color: Colors.green),
+                                              ),
+                                            ),
+                                          if (p.downloaded && (p.status == 'idle' || p.status == 'error') && !(p.progressMessage?.startsWith('PBF scan complete') ?? false))
                                             IconButton(
                                               tooltip: 'Import from PBF',
                                               icon: const Icon(Icons.publish, size: 20),
