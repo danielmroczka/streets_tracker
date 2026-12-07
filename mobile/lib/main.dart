@@ -385,8 +385,6 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
 
       setState(() {
         _currentStreet = current;
-        _streetSegments = streetSegs;
-        _coveredSegments = coveredSegs;
         _nearbyStreets = nearby;
         _loading = false;
       });
