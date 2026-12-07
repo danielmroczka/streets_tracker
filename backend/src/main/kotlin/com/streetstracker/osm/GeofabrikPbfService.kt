@@ -273,37 +273,15 @@ class GeofabrikPbfService(
                     throw RuntimeException("osmium-tool is not installed on host (install via: sudo apt install osmium-tool)")
                 }
 
-                countryStates[country] = "importing" to "Exporting highway ways from PBF..."
-                val proc = ProcessBuilder(
-                    "osmium", "export", target.toString(),
-                    "-f", "geojsonseq",
-                    "-a", "id"
-                ).redirectErrorStream(false).start()
-
-                var processed = 0L
-                BufferedReader(InputStreamReader(proc.inputStream)).use { reader ->
-                    var line: String?
-                    while (reader.readLine().also { line = it } != null) {
-                        val trimmed = line?.trim().orEmpty()
-                        if (trimmed.isEmpty()) continue
-                        val clean = trimmed.trimStart('\u001E')
-                        val node = objectMapper.readTree(clean)
-                        val props = node.path("properties")
-                        val highway = props.path("highway").asText("")
-                        val name = props.path("name").asText("").trim()
-                        if (highway.isEmpty() || name.isEmpty()) continue
-                        if (highway !in setOf("residential", "living_street", "pedestrian", "footway", "tertiary", "secondary", "primary", "unclassified")) continue
-                        processed++
-                        if (processed % 10000L == 0L) {
-                            countryStates[country] = "importing" to "Scanned $processed named streets..."
-                        }
-                    }
-                }
-                val exit = proc.waitFor()
-                if (exit != 0) {
-                    throw RuntimeException("osmium export exited with code $exit")
-                }
-                countryStates[country] = "idle" to "PBF scan complete ($processed named streets)"
+                countryStates[country] = "importing" to "Building boundaries cache from PBF..."
+                ensureFilteredPbf(target, "boundaries", "r/boundary=administrative")
+                countryStates[country] = "importing" to "Building streets cache from PBF..."
+                ensureFilteredPbf(
+                    target,
+                    "streets",
+                    "w/highway=residential,living_street,pedestrian,footway,tertiary,secondary,primary,unclassified"
+                )
+                countryStates[country] = "idle" to "PBF scan complete (ready for local import)"
             } catch (e: Exception) {
                 countryStates[country] = "error" to "Import failed: ${e.message}"
                 log.warn("PBF import failed for '{}': {}", country, e.message)
