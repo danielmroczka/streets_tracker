@@ -221,9 +221,6 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
       } catch (_) {}
     }
   }
-  List<List<LatLng>> _streetSegments = const [];
-  List<List<LatLng>> _coveredSegments = const [];
-
   @override
   void dispose() {
     _liveHuntTimer?.cancel();
