@@ -261,11 +261,26 @@ class StreetCoverageService(
                                 }
                                 val chunkStartMs = System.currentTimeMillis()
                                 val updated = try {
-                                    jdbcTemplate.update(sql, *params)
+                                    jdbcTemplate.execute("SET statement_timeout = 30000")
+                                    try {
+                                        jdbcTemplate.update(sql, *params)
+                                    } finally {
+                                        runCatching { jdbcTemplate.execute("RESET statement_timeout") }
+                                    }
                                 } catch (ex: Exception) {
-                                    log.warn("Recalc chunk failed ({}), retrying once...", ex.message)
+                                    log.warn("Recalc chunk failed ({}), skipping/retrying once...", ex.message)
                                     Thread.sleep(500)
-                                    jdbcTemplate.update(sql, *params)
+                                    try {
+                                        jdbcTemplate.execute("SET statement_timeout = 30000")
+                                        try {
+                                            jdbcTemplate.update(sql, *params)
+                                        } finally {
+                                            runCatching { jdbcTemplate.execute("RESET statement_timeout") }
+                                        }
+                                    } catch (ex2: Exception) {
+                                        log.warn("Recalc chunk retry failed ({}), skipping chunk {}..{}", ex2.message, chunk.first(), chunk.last())
+                                        0
+                                    }
                                 }
                                 val chunkElapsedMs = System.currentTimeMillis() - chunkStartMs
                                 if (chunkElapsedMs > 5000L) {
