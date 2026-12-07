@@ -100,6 +100,11 @@ class _HomeShellState extends State<HomeShell> {
     if (idx != -1) {
       _selectedIndex = idx;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SystemNavigator.routeInformationUpdated(
+        uri: Uri(path: '/', fragment: _tabSlugs[_selectedIndex]),
+      );
+    });
   }
 
   static const _pages = [
