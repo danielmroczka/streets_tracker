@@ -35,7 +35,7 @@ data class PbfCountryStatusDto(
 class GeofabrikPbfService(
     private val jdbcTemplate: JdbcTemplate,
     private val objectMapper: ObjectMapper,
-    @Value("\${streets.pbf.dir:./data/pbf}") private val pbfDirConfig: String
+    @param:Value("\${streets.pbf.dir:./data/pbf}") private val pbfDirConfig: String
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val executor = Executors.newSingleThreadExecutor()

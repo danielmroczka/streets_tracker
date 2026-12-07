@@ -64,7 +64,7 @@ class OsmImportService(
         runCatching {
             if (java.nio.file.Files.exists(statsFile)) {
                 val root = objectMapper.readTree(statsFile.toFile())
-                root.fields().forEach { (url, node) ->
+                root.properties().forEach { (url, node) ->
                     mirrorStats[url] = MirrorStats(
                         successes = node.path("successes").asInt(0),
                         failures = node.path("failures").asInt(0)
