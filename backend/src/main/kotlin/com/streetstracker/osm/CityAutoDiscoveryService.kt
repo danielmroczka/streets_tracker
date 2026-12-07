@@ -77,6 +77,7 @@ class CityAutoDiscoveryService(
             currentCity = null
 
             var importedAny = false
+            val seenCityNames = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             val retryQueue = LinkedBlockingQueue<Pair<String, String?>>()
             val mainDone = AtomicBoolean(false)
             val retryExecutor = Executors.newFixedThreadPool(1)
@@ -107,6 +108,7 @@ class CityAutoDiscoveryService(
                     Thread.sleep(1100) // Respect Nominatim 1 req/sec policy
                     val (cityName, country) = reverseGeocodeCity(lat, lon) ?: return@runCatching
                     currentCity = cityName
+                    if (!seenCityNames.add(cityName.trim().lowercase())) return@runCatching
                     val exists = jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM cities WHERE LOWER(name) = LOWER(?)",
                         Int::class.java,
