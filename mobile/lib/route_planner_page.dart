@@ -50,6 +50,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
   List<({List<LatLng> points, bool isRepetition})> _routeSegments = [];
+  String? _selectedStreetName;
 
   @override
   void dispose() {
@@ -174,6 +175,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           .where((seg) => seg.points.length >= 2)
           .toList();
       _routePoints = points;
+      _selectedStreetName = null;
     });
   }
 
@@ -571,6 +573,44 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                 ),
               ],
             ),
+                      if (_routePoints.isNotEmpty)
+                        Positioned(
+                          left: 10,
+                          bottom: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 14,
+                                  height: 4,
+                                  child: ColoredBox(color: Colors.blueAccent),
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'New coverage',
+                                  style: TextStyle(color: Colors.white, fontSize: 11),
+                                ),
+                                SizedBox(width: 10),
+                                SizedBox(
+                                  width: 14,
+                                  height: 4,
+                                  child: ColoredBox(color: Colors.redAccent),
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Repetition',
+                                  style: TextStyle(color: Colors.white, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -595,6 +635,37 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
+                                if (_routeHistory.length > 1) ...[
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    height: 34,
+                                    child: ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      itemCount: _routeHistory.length,
+                                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                                      itemBuilder: (context, index) {
+                                        final item = _routeHistory[index];
+                                        final km = (item['totalDistanceKm'] as num?)?.toDouble() ?? 0.0;
+                                        final ratio = (item['newCoverageRatio'] as num?)?.toDouble() ?? 0.0;
+                                        final completedCount = (item['completedStreets'] as List<dynamic>? ?? []).length;
+                                        return ChoiceChip(
+                                          label: Text(
+                                            'V${index + 1}: ${km.toStringAsFixed(1)}km • ${(ratio * 100).round()}% • +$completedCount',
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                          selected: _historyIndex == index,
+                                          visualDensity: VisualDensity.compact,
+                                          onSelected: (_) {
+                                            setState(() {
+                                              _historyIndex = index;
+                                              _applyRouteData(item, pushHistory: false);
+                                            });
+                                          },
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
                                 const SizedBox(height: 8),
                                 SizedBox(
                                   width: double.infinity,
@@ -647,9 +718,28 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 ),
                                 const SizedBox(height: 4),
                                 for (final name in _completedStreets)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 2),
-                                    child: Text('- $name', style: const TextStyle(fontSize: 13)),
+                                  InkWell(
+                                    onTap: () => setState(() {
+                                      _selectedStreetName = _selectedStreetName == name ? null : name;
+                                    }),
+                                    child: Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                      margin: const EdgeInsets.only(bottom: 2),
+                                      decoration: BoxDecoration(
+                                        color: _selectedStreetName == name
+                                            ? Colors.blueAccent.withValues(alpha: 0.14)
+                                            : null,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        '- $name',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: _selectedStreetName == name ? FontWeight.w600 : FontWeight.normal,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 const SizedBox(height: 10),
                                 Text(
@@ -658,26 +748,46 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 ),
                                 const SizedBox(height: 4),
                                 for (final detail in _progressedStreetDetails)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 2),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            '- ${detail.split('||').first}',
-                                            style: const TextStyle(fontSize: 13),
+                                  InkWell(
+                                    onTap: () {
+                                      final streetName = detail.split('||').first;
+                                      setState(() {
+                                        _selectedStreetName = _selectedStreetName == streetName ? null : streetName;
+                                      });
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                      margin: const EdgeInsets.only(bottom: 2),
+                                      decoration: BoxDecoration(
+                                        color: _selectedStreetName == detail.split('||').first
+                                            ? Colors.blueAccent.withValues(alpha: 0.14)
+                                            : null,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '- ${detail.split('||').first}',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: _selectedStreetName == detail.split('||').first
+                                                    ? FontWeight.w600
+                                                    : FontWeight.normal,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                        Text(
-                                          detail.split('||').last,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.blueAccent,
+                                          Text(
+                                            detail.split('||').last,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.blueAccent,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                               ],

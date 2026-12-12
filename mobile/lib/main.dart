@@ -1000,7 +1000,7 @@ class _CitiesPageState extends State<CitiesPage> {
   double? _recalcProgress;
   Timer? _pollTimer;
   List<CityCoverage> _cities = const [];
-  String _sortBy = 'pct';
+  String _sortBy = 'streets';
   bool _sortAsc = false;
   String _searchQuery = '';
   String? _selectedCountry;
@@ -1076,8 +1076,10 @@ class _CitiesPageState extends State<CitiesPage> {
     }).toList();
     copy.sort((a, b) {
       int cmp;
-      if (_sortBy == 'pct') {
-        cmp = a.coveredRatio.compareTo(b.coveredRatio);
+      if (_sortBy == 'streets') {
+        cmp = a.streetCoverageRatio.compareTo(b.streetCoverageRatio);
+      } else if (_sortBy == 'km') {
+        cmp = a.lengthCoverageRatio.compareTo(b.lengthCoverageRatio);
       } else {
         cmp = a.cityName.toLowerCase().compareTo(b.cityName.toLowerCase());
       }
@@ -1343,13 +1345,27 @@ class _CitiesPageState extends State<CitiesPage> {
                   ),
                   const SizedBox(width: 8),
                   ChoiceChip(
-                    label: Text('Coverage % ${_sortBy == 'pct' ? (_sortAsc ? '↑' : '↓') : ''}'),
-                    selected: _sortBy == 'pct',
+                    label: Text('Coverage (streets) ${_sortBy == 'streets' ? (_sortAsc ? '↑' : '↓') : ''}'),
+                    selected: _sortBy == 'streets',
                     onSelected: (_) => setState(() {
-                      if (_sortBy == 'pct') {
+                      if (_sortBy == 'streets') {
                         _sortAsc = !_sortAsc;
                       } else {
-                        _sortBy = 'pct';
+                        _sortBy = 'streets';
+                        _sortAsc = false;
+                      }
+                      _currentPage = 0;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Text('Coverage (km) ${_sortBy == 'km' ? (_sortAsc ? '↑' : '↓') : ''}'),
+                    selected: _sortBy == 'km',
+                    onSelected: (_) => setState(() {
+                      if (_sortBy == 'km') {
+                        _sortAsc = !_sortAsc;
+                      } else {
+                        _sortBy = 'km';
                         _sortAsc = false;
                       }
                       _currentPage = 0;

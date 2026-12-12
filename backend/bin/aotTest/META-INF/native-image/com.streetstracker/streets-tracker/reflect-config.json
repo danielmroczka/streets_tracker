@@ -225,7 +225,9 @@
         "name": "list",
         "parameterTypes": [
           "int",
-          "int"
+          "int",
+          "java.lang.String",
+          "java.lang.String"
         ]
       },
       {
@@ -267,6 +269,18 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "deletePbf",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "downloadPbf",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
         "name": "getConfig",
         "parameterTypes": [ ]
       },
@@ -279,8 +293,28 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "importPbf",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "listPbfCountries",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "mergeDuplicateCities",
         "parameterTypes": [ ]
+      },
+      {
+        "name": "pauseDiscovery",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "pausePbf",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
       },
       {
         "name": "pauseRecalculate",
@@ -297,6 +331,16 @@
         ]
       },
       {
+        "name": "resumeDiscovery",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "resumePbf",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
         "name": "resumeRecalculate",
         "parameterTypes": [ ]
       },
@@ -305,11 +349,19 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "startDiscovery",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "startSegmentImport",
         "parameterTypes": [
           "java.lang.String",
           "java.lang.Long"
         ]
+      },
+      {
+        "name": "stopDiscovery",
+        "parameterTypes": [ ]
       },
       {
         "name": "stopRecalculate",
@@ -336,7 +388,9 @@
           "com.streetstracker.osm.CitySegmentImportService",
           "com.streetstracker.gpx.BatchUploadWatcherService",
           "com.streetstracker.gpx.ActivityService",
-          "org.springframework.jdbc.core.JdbcTemplate"
+          "org.springframework.jdbc.core.JdbcTemplate",
+          "com.streetstracker.osm.OsmImportService",
+          "com.streetstracker.osm.GeofabrikPbfService"
         ]
       }
     ]
@@ -376,6 +430,14 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component8",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component9",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "com.streetstracker.coverage.RecalculateStatusDto",
@@ -384,7 +446,9 @@
           "java.lang.Long",
           "com.streetstracker.osm.CityDiscoveryStatusDto",
           "com.streetstracker.osm.JobStatusDto",
-          "com.streetstracker.gpx.BatchUploadStatusDto"
+          "com.streetstracker.gpx.BatchUploadStatusDto",
+          "java.util.List",
+          "java.util.List"
         ]
       },
       {
@@ -398,6 +462,8 @@
           "com.streetstracker.osm.CityDiscoveryStatusDto",
           "com.streetstracker.osm.JobStatusDto",
           "com.streetstracker.gpx.BatchUploadStatusDto",
+          "java.util.List",
+          "java.util.List",
           "int",
           "java.lang.Object"
         ]
@@ -416,6 +482,14 @@
       },
       {
         "name": "getCurrentSegmentId",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getOverpassMirrors",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPbfCountries",
         "parameterTypes": [ ]
       },
       {
@@ -1987,12 +2061,34 @@
     "name": "com.streetstracker.osm.CitySegmentImportService",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "nightlyIncrementalImport",
+        "parameterTypes": [ ]
+      }
+    ],
     "queriedMethods": [
       {
         "name": "<init>",
         "parameterTypes": [
           "org.springframework.jdbc.core.JdbcTemplate",
           "com.streetstracker.osm.OsmImportService"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.osm.GeofabrikPbfService",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "org.springframework.jdbc.core.JdbcTemplate",
+          "com.fasterxml.jackson.databind.ObjectMapper",
+          "java.lang.String"
         ]
       }
     ]
@@ -2109,7 +2205,79 @@
     ]
   },
   {
+    "name": "com.streetstracker.osm.MirrorHealthDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.lang.String",
+          "int",
+          "int",
+          "int",
+          "boolean"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.osm.MirrorHealthDto",
+          "java.lang.String",
+          "int",
+          "int",
+          "int",
+          "boolean",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getConsecutiveFails",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getFailures",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getInCooldown",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getSuccesses",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getUrl",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "com.streetstracker.osm.OsmImportService",
+    "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
     "queriedMethods": [
@@ -2117,7 +2285,8 @@
         "name": "<init>",
         "parameterTypes": [
           "org.springframework.jdbc.core.JdbcTemplate",
-          "com.fasterxml.jackson.databind.ObjectMapper"
+          "com.fasterxml.jackson.databind.ObjectMapper",
+          "com.streetstracker.osm.GeofabrikPbfService"
         ]
       }
     ]
@@ -2179,6 +2348,107 @@
       },
       {
         "name": "getStreetsImported",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.osm.PbfCountryStatusDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component6",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component7",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component8",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "boolean",
+          "java.lang.Long",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.osm.PbfCountryStatusDto",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "boolean",
+          "java.lang.Long",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getCountry",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDownloaded",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getFileName",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getFileSizeBytes",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getGeofabrikUrl",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getLastModified",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getProgressMessage",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStatus",
         "parameterTypes": [ ]
       }
     ]

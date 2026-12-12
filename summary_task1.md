@@ -1,0 +1,2 @@
+- Active student user account email: student-03-67fe1b02d074@qwiklabs.net
+- Active Google Cloud project ID: qwiklabs-gcp-04-8d68a58e27ac

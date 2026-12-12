@@ -34,4 +34,10 @@ class CityCoverage {
   }
 
   int get coveredPercent => (coveredRatio * 100).round();
+
+  double get streetCoverageRatio =>
+      totalStreets > 0 ? coveredStreets / totalStreets : 0.0;
+
+  double get lengthCoverageRatio =>
+      totalLengthM > 0 ? coveredLengthM / totalLengthM : 0.0;
 }

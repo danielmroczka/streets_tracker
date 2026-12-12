@@ -186,6 +186,8 @@ class RouteOptimizerService(
             }
 
             if (bestEdge == null) break
+            // Never bounce back and forth on an already-visited segment just to pad distance
+            if (bestEdge.segmentId in visitedSegmentIds && bestEdge.segmentId == lastSegmentId) break
             // Stop exploring once we've covered most of target distance and no new streets remain
             if (currentDistM >= targetM * 0.75 && bestScore <= 0.0) break
 
