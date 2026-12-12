@@ -2,6 +2,7 @@ package com.streetstracker.osm
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.coverage.StreetCoverageService
+import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
@@ -50,6 +51,29 @@ class CityAutoDiscoveryService(
     private val importedCities = AtomicInteger(0)
     @Volatile private var currentCity: String? = null
     private val paused = AtomicBoolean(false)
+
+    @PostConstruct
+    fun ensureDiscoveryTable() {
+        runCatching {
+            jdbcTemplate.execute(
+                """
+                CREATE TABLE IF NOT EXISTS city_discovery_cells (
+                    cell_key TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    attempt_count INT NOT NULL DEFAULT 0,
+                    next_retry_at TIMESTAMPTZ,
+                    last_error TEXT,
+                    city_name TEXT,
+                    country TEXT,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+                """.trimIndent()
+            )
+            jdbcTemplate.execute(
+                "CREATE INDEX IF NOT EXISTS idx_city_discovery_cells_retry ON city_discovery_cells (status, next_retry_at)"
+            )
+        }
+    }
 
     fun isPaused(): Boolean = paused.get()
     fun pause(): CityDiscoveryStatusDto { if (running.get()) paused.set(true); return getStatus() }

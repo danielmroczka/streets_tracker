@@ -1991,6 +1991,10 @@
       {
         "name": "discoverAndImportMissingCities",
         "parameterTypes": [ ]
+      },
+      {
+        "name": "ensureDiscoveryTable",
+        "parameterTypes": [ ]
       }
     ],
     "queriedMethods": [
@@ -2934,12 +2938,38 @@
     "name": "com.streetstracker.StreetsTrackerApplication",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
+    "allPublicMethods": true,
+    "allDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "flywayMigrationStrategy",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.StreetsTrackerApplication$$SpringCGLIB$$0",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
     "queriedMethods": [
       {
         "name": "<init>",
         "parameterTypes": [ ]
       }
     ]
+  },
+  {
+    "name": "com.streetstracker.StreetsTrackerApplication$$SpringCGLIB$$FastClass$$0",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "com.streetstracker.StreetsTrackerApplication$$SpringCGLIB$$FastClass$$1",
+    "allDeclaredConstructors": true
   },
   {
     "name": "com.streetstracker.StreetsTrackerApplicationTests"
@@ -9470,6 +9500,11 @@
   {
     "name": "org.springframework.boot.autoconfigure.flyway.FlywayMigrationInitializerDatabaseInitializerDetector",
     "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.boot.autoconfigure.flyway.FlywayMigrationStrategy",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
   },
   {
     "name": "org.springframework.boot.autoconfigure.freemarker.FreeMarkerTemplateAvailabilityProvider",
