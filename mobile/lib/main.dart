@@ -13,6 +13,8 @@ import 'admin_page.dart';
 import 'lifemap_page.dart';
 import 'route_planner_page.dart';
 import 'city_map_page.dart';
+import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
+import 'widgets/empty_state.dart';
 import 'models/activity_summary.dart';
 import 'models/city_coverage.dart';
 import 'models/street_coverage.dart';
@@ -33,7 +35,7 @@ const String appBuildTime = String.fromEnvironment(
   defaultValue: '2026-12-06 11:49',
 );
 
-final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(ThemeMode.light);
+final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(loadSavedThemeMode());
 
 void main() {
   runApp(const StreetsTrackerApp());
@@ -50,9 +52,35 @@ class StreetsTrackerApp extends StatelessWidget {
         title: 'Streets Tracker',
         themeMode: mode,
         darkTheme: ThemeData(
-          colorSchemeSeed: const Color(0xFF0284C7),
+          colorSchemeSeed: const Color(0xFF0EA5E9),
           brightness: Brightness.dark,
           useMaterial3: true,
+          scaffoldBackgroundColor: const Color(0xFF0F172A),
+          cardTheme: CardThemeData(
+            elevation: 0,
+            color: const Color(0xFF1E293B),
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+            ),
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            isDense: true,
+            filled: true,
+            fillColor: const Color(0xFF1E293B),
+          ),
+          appBarTheme: const AppBarTheme(
+            centerTitle: false,
+            elevation: 0,
+            backgroundColor: Color(0xFF0F172A),
+            scrolledUnderElevation: 1,
+          ),
+          navigationBarTheme: const NavigationBarThemeData(
+            backgroundColor: Color(0xFF0F172A),
+            indicatorColor: Color(0xFF0369A1),
+          ),
         ),
       theme: ThemeData(
         colorSchemeSeed: const Color(0xFF0284C7),
@@ -146,7 +174,9 @@ class _HomeShellState extends State<HomeShell> {
                   heroTag: 'theme_toggle',
                   tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
                   onPressed: () {
-                    themeModeNotifier.value = isDark ? ThemeMode.light : ThemeMode.dark;
+                    final next = isDark ? ThemeMode.light : ThemeMode.dark;
+                    themeModeNotifier.value = next;
+                    saveThemeMode(next);
                   },
                   child: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
                 );
@@ -392,15 +422,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
           Uri.parse('$apiBaseUrl/streets/${current.streetId}/geometry'),
         );
         if (geomRes.statusCode == 200) {
-          final geomJson = jsonDecode(geomRes.body) as Map<String, dynamic>;
-          List<List<LatLng>> parseLines(dynamic raw) => (raw as List<dynamic>)
-              .map((line) => (line as List<dynamic>)
-                  .map((p) => LatLng(
-                        (p['lat'] as num).toDouble(),
-                        (p['lon'] as num).toDouble(),
-                      ))
-                  .toList())
-              .toList();
+          jsonDecode(geomRes.body);
           // Geometry is loaded per-street in _streetGeoms when toggled on the map.
         }
       }
@@ -698,6 +720,37 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   DateTime? _filterFrom;
   DateTime? _filterTo;
   String? _filterLabel;
+  bool _showMiniMaps = loadPref('show_mini_maps') == 'true';
+  final Map<int, List<LatLng>> _trackCache = {};
+  final Set<int> _loadingTracks = {};
+
+  Future<void> _ensureTrackLoaded(int activityId) async {
+    if (_trackCache.containsKey(activityId) || _loadingTracks.contains(activityId)) return;
+    _loadingTracks.add(activityId);
+    try {
+      final res = await http.get(Uri.parse('$apiBaseUrl/activities/$activityId/track'));
+      if (res.statusCode == 200 && mounted) {
+        final list = jsonDecode(res.body) as List<dynamic>;
+        final pts = list
+            .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+            .toList();
+        setState(() {
+          _trackCache[activityId] = pts;
+        });
+      }
+    } catch (_) {
+    } finally {
+      _loadingTracks.remove(activityId);
+    }
+  }
+
+  IconData _activityIcon(String? type) {
+    final t = (type ?? '').toLowerCase();
+    if (t.contains('run')) return Icons.directions_run;
+    if (t.contains('walk') || t.contains('hike')) return Icons.directions_walk;
+    if (t.contains('ride') || t.contains('cycl') || t.contains('bike')) return Icons.directions_bike;
+    return Icons.route;
+  }
 
   @override
   void initState() {
@@ -960,6 +1013,15 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                     label: Text(_filterLabel!),
                     onDeleted: _loading ? null : _clearDateFilter,
                   ),
+                FilterChip(
+                  avatar: const Icon(Icons.map_outlined, size: 16),
+                  label: const Text('Mini-maps'),
+                  selected: _showMiniMaps,
+                  onSelected: (v) {
+                    setState(() => _showMiniMaps = v);
+                    savePref('show_mini_maps', v.toString());
+                  },
+                ),
               ],
             ),
           ),
@@ -970,34 +1032,120 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                 final act = _activities[index];
                 final checked = _selectedIds.contains(act.id);
                 final km = ((act.distanceM ?? 0) / 1000).toStringAsFixed(2);
-                return ListTile(
-                  leading: Checkbox(
-                    value: checked,
-                    onChanged: (val) {
-                      setState(() {
-                        if (val == true) {
-                          _selectedIds.add(act.id);
-                        } else {
-                          _selectedIds.remove(act.id);
-                        }
-                      });
-                    },
-                  ),
-                  title: Text(act.name ?? 'Activity #${act.id}'),
-                  subtitle: Text(
-                    '${act.activityType ?? 'unknown'} • $km km • ${act.startedAt?.toLocal().toString().split('.').first ?? ''}',
-                  ),
-                  trailing: const Icon(Icons.map_outlined),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => ActivityMapPage(
-                          activity: act,
-                          apiBaseUrl: apiBaseUrl,
+                if (_showMiniMaps) {
+                  _ensureTrackLoaded(act.id);
+                }
+                final trackPts = _trackCache[act.id];
+                return Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ActivityMapPage(
+                            activity: act,
+                            apiBaseUrl: apiBaseUrl,
+                          ),
                         ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: checked,
+                            onChanged: (val) {
+                              setState(() {
+                                if (val == true) {
+                                  _selectedIds.add(act.id);
+                                } else {
+                                  _selectedIds.remove(act.id);
+                                }
+                              });
+                            },
+                          ),
+                          if (_showMiniMaps) ...[
+                            Container(
+                              width: 64,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: trackPts != null && trackPts.length >= 2
+                                  ? CustomPaint(painter: _MiniTrackPainter(trackPts))
+                                  : const Center(
+                                      child: Icon(Icons.route, size: 18, color: Colors.grey),
+                                    ),
+                            ),
+                            const SizedBox(width: 12),
+                          ] else ...[
+                            CircleAvatar(
+                              radius: 18,
+                              child: Icon(_activityIcon(act.activityType), size: 18),
+                            ),
+                            const SizedBox(width: 12),
+                          ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  act.name ?? 'Activity #${act.id}',
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${act.activityType ?? 'unknown'} • $km km • ${act.startedAt?.toLocal().toString().split('.').first ?? ''}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                if (act.cityName != null ||
+                                    act.newCoverageKm != null ||
+                                    act.completedStreets != null) ...[
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      if (act.cityName != null)
+                                        Chip(
+                                          label: Text(act.cityName!, style: const TextStyle(fontSize: 11)),
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                      if (act.newCoverageKm != null)
+                                        Chip(
+                                          label: Text(
+                                            '+${act.newCoverageKm!.toStringAsFixed(2)} km new',
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                      if (act.completedStreets != null)
+                                        Chip(
+                                          label: Text(
+                                            '+${act.completedStreets} streets',
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right),
+                        ],
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 );
               },
             ),
@@ -1006,6 +1154,52 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       ),
     );
   }
+}
+
+class _MiniTrackPainter extends CustomPainter {
+  final List<LatLng> points;
+
+  _MiniTrackPainter(this.points);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length < 2) return;
+    double minLat = points.first.latitude, maxLat = points.first.latitude;
+    double minLon = points.first.longitude, maxLon = points.first.longitude;
+    for (final p in points) {
+      if (p.latitude < minLat) minLat = p.latitude;
+      if (p.latitude > maxLat) maxLat = p.latitude;
+      if (p.longitude < minLon) minLon = p.longitude;
+      if (p.longitude > maxLon) maxLon = p.longitude;
+    }
+    final latSpan = (maxLat - minLat).abs() < 1e-6 ? 1e-6 : (maxLat - minLat);
+    final lonSpan = (maxLon - minLon).abs() < 1e-6 ? 1e-6 : (maxLon - minLon);
+    const pad = 6.0;
+    final w = size.width - pad * 2;
+    final h = size.height - pad * 2;
+
+    final paint = Paint()
+      ..color = Colors.blueAccent
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    Offset toOffset(LatLng pt) => Offset(
+          pad + ((pt.longitude - minLon) / lonSpan) * w,
+          pad + (1.0 - (pt.latitude - minLat) / latSpan) * h,
+        );
+
+    var prev = toOffset(points.first);
+    for (int i = 1; i < points.length; i++) {
+      final curr = toOffset(points[i]);
+      canvas.drawLine(prev, curr, paint);
+      prev = curr;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniTrackPainter oldDelegate) => oldDelegate.points != points;
 }
 
 class CitiesPage extends StatefulWidget {
@@ -1022,11 +1216,11 @@ class _CitiesPageState extends State<CitiesPage> {
   double? _recalcProgress;
   Timer? _pollTimer;
   List<CityCoverage> _cities = const [];
-  String _sortBy = 'streets';
+  String _sortBy = loadPref('cities_sort_by') ?? 'streets';
   bool _sortAsc = false;
   String _searchQuery = '';
   String? _selectedCountry;
-  bool _onlyInProgress = false;
+  bool _onlyInProgress = loadPref('cities_in_progress') == 'true';
   final _citySearchCtrl = TextEditingController();
   int _pageSize = 25;
   int _currentPage = 0;
@@ -1380,6 +1574,7 @@ class _CitiesPageState extends State<CitiesPage> {
                         _sortBy = 'streets';
                         _sortAsc = false;
                       }
+                      savePref('cities_sort_by', _sortBy);
                       _currentPage = 0;
                     }),
                   ),
@@ -1394,6 +1589,7 @@ class _CitiesPageState extends State<CitiesPage> {
                         _sortBy = 'km';
                         _sortAsc = false;
                       }
+                      savePref('cities_sort_by', _sortBy);
                       _currentPage = 0;
                     }),
                   ),
@@ -1401,10 +1597,13 @@ class _CitiesPageState extends State<CitiesPage> {
                   FilterChip(
                     label: const Text('In progress'),
                     selected: _onlyInProgress,
-                    onSelected: (v) => setState(() {
-                      _onlyInProgress = v;
-                      _currentPage = 0;
-                    }),
+                    onSelected: (v) {
+                      setState(() {
+                        _onlyInProgress = v;
+                        _currentPage = 0;
+                      });
+                      savePref('cities_in_progress', v.toString());
+                    },
                   ),
                   const Spacer(),
                   const Text('Per page: '),
@@ -1536,12 +1735,16 @@ class _CitiesPageState extends State<CitiesPage> {
                                         value: c.streetCoverageRatio.clamp(0.0, 1.0),
                                         minHeight: 6,
                                         borderRadius: BorderRadius.circular(4),
+                                        color: coverageColor(c.streetCoverageRatio),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
                                       '${(c.streetCoverageRatio * 100).round()}%',
-                                      style: Theme.of(context).textTheme.labelSmall,
+                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                            color: coverageColor(c.streetCoverageRatio),
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ],
                                 ),

@@ -236,7 +236,10 @@ class _AdminPageState extends State<AdminPage> {
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: TabBarView(
                 children: [
                   ListView(
                     padding: const EdgeInsets.all(16),
@@ -686,6 +689,8 @@ class _AdminPageState extends State<AdminPage> {
             ),
           ],
         ),
+                ),
+              ),
       ),
     );
   }

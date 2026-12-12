@@ -6,6 +6,9 @@ class ActivitySummary {
   final DateTime? startedAt;
   final double? distanceM;
   final DateTime importedAt;
+  final String? cityName;
+  final double? newCoverageKm;
+  final int? completedStreets;
 
   const ActivitySummary({
     required this.id,
@@ -14,6 +17,9 @@ class ActivitySummary {
     this.startedAt,
     this.distanceM,
     required this.importedAt,
+    this.cityName,
+    this.newCoverageKm,
+    this.completedStreets,
   });
 
   factory ActivitySummary.fromJson(Map<String, dynamic> json) {
@@ -26,6 +32,9 @@ class ActivitySummary {
           : null,
       distanceM: (json['distanceM'] as num?)?.toDouble(),
       importedAt: DateTime.parse(json['importedAt'] as String),
+      cityName: json['cityName'] as String?,
+      newCoverageKm: (json['newCoverageKm'] as num?)?.toDouble(),
+      completedStreets: (json['completedStreets'] as num?)?.toInt(),
     );
   }
 }

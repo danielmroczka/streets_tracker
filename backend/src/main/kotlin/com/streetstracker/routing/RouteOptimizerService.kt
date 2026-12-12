@@ -129,14 +129,15 @@ class RouteOptimizerService(
                 points = emptyList()
             )
 
-        val targetKey = if (endLat != null && endLon != null) {
-            findNearestNode(nodes, adjacency, endLat, endLon) ?: startKey
+        val hasExplicitEnd = endLat != null && endLon != null
+        val targetKey = if (hasExplicitEnd) {
+            findNearestNode(nodes, adjacency, endLat!!, endLon!!) ?: startKey
         } else {
             startKey
         }
 
         val targetM = targetKm * 1000.0
-        val maxBudgetM = targetM
+        val maxBudgetM = if (hasExplicitEnd) targetM * 1.05 else targetM
 
         val traversedEdges = mutableListOf<GraphEdge>()
         val visitedSegmentIds = mutableSetOf<Long>()
@@ -160,7 +161,11 @@ class RouteOptimizerService(
                 val nextDist = currentDistM + edge.lengthM
                 if (nextDist > maxBudgetM) continue
 
-                val returnDist = shortestPathDistance(adjacency, edge.to, targetKey, visitedSegmentIds)
+                val returnDist = if (hasExplicitEnd) {
+                    shortestPathDistance(adjacency, edge.to, targetKey, visitedSegmentIds)
+                } else {
+                    0.0
+                }
                 if (returnDist.isInfinite() || nextDist + returnDist > maxBudgetM) continue
 
                 // Prefer unvisited segments with high uncovered length; penalize immediate U-turns
@@ -175,9 +180,9 @@ class RouteOptimizerService(
                 val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * 5.0 else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
                 val deadEndPenalty = if (isDeadEnd) edge.lengthM * 3.0 else 0.0
-                val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) 350.0 else 0.0
-                val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.5..0.98) 500.0 else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) 200.0 else 0.0
-                val jitter = if (rng != null) rng.nextDouble() * 120.0 else 0.0
+                val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) 800.0 else 0.0
+                val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.5..0.99) 900.0 else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) 350.0 else 0.0
+                val jitter = if (rng != null) rng.nextDouble() * 700.0 else 0.0
 
                 val score = newReward * 3.0 + sameStreetBonus + nearCompletionBonus - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1) + jitter
                 if (score > bestScore) {
@@ -187,8 +192,9 @@ class RouteOptimizerService(
             }
 
             if (bestEdge == null) break
-            // Stop exploring once we've covered most of target distance and no new streets remain
-            if (currentDistM >= targetM * 0.75 && bestScore <= 0.0) break
+            // Stop exploring once we've reached target distance (or -5% when explicit end is set and no new streets remain)
+            if (!hasExplicitEnd && currentDistM >= targetM) break
+            if (hasExplicitEnd && currentDistM >= targetM * 0.95 && bestScore <= 0.0) break
 
             if (bestScore <= 0.0 || (bestEdge.segmentId in visitedSegmentIds && bestEdge.segmentId == lastSegmentId)) {
                 val bridge = shortestPathToNearestUncovered(
@@ -218,8 +224,8 @@ class RouteOptimizerService(
             currentKey = bestEdge.to
         }
 
-        // Phase 2: Route back to targetKey using shortest path (preferring unwalked edges)
-        if (currentKey != targetKey) {
+        // Phase 2: Route back to targetKey only when explicit end is declared
+        if (hasExplicitEnd && currentKey != targetKey) {
             val returnPath = shortestPathEdges(adjacency, currentKey, targetKey, visitedSegmentIds)
             for (edge in returnPath) {
                 traversedEdges.add(edge)
