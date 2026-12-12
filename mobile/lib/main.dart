@@ -132,7 +132,29 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_selectedIndex],
+      body: Stack(
+        children: [
+          _pages[_selectedIndex],
+          Positioned(
+            right: 12,
+            bottom: 12,
+            child: ValueListenableBuilder<ThemeMode>(
+              valueListenable: themeModeNotifier,
+              builder: (context, mode, _) {
+                final isDark = mode == ThemeMode.dark;
+                return FloatingActionButton.small(
+                  heroTag: 'theme_toggle',
+                  tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                  onPressed: () {
+                    themeModeNotifier.value = isDark ? ThemeMode.light : ThemeMode.dark;
+                  },
+                  child: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -1004,6 +1026,7 @@ class _CitiesPageState extends State<CitiesPage> {
   bool _sortAsc = false;
   String _searchQuery = '';
   String? _selectedCountry;
+  bool _onlyInProgress = false;
   final _citySearchCtrl = TextEditingController();
   int _pageSize = 25;
   int _currentPage = 0;
@@ -1070,6 +1093,9 @@ class _CitiesPageState extends State<CitiesPage> {
     final q = _searchQuery.trim().toLowerCase();
     final copy = _cities.where((c) {
       if (_selectedCountry != null && c.country != _selectedCountry) return false;
+      if (_onlyInProgress && (c.coveredStreets <= 0 || c.coveredStreets >= c.totalStreets)) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return c.cityName.toLowerCase().contains(q) ||
           (c.country?.toLowerCase().contains(q) ?? false);
@@ -1371,6 +1397,15 @@ class _CitiesPageState extends State<CitiesPage> {
                       _currentPage = 0;
                     }),
                   ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: const Text('In progress'),
+                    selected: _onlyInProgress,
+                    onSelected: (v) => setState(() {
+                      _onlyInProgress = v;
+                      _currentPage = 0;
+                    }),
+                  ),
                   const Spacer(),
                   const Text('Per page: '),
                   DropdownButton<int>(
@@ -1401,8 +1436,35 @@ class _CitiesPageState extends State<CitiesPage> {
                       final start = page * _pageSize;
                       final end = (start + _pageSize).clamp(0, sorted.length);
                       final pageItems = sorted.sublist(start, end);
+                      final sumCoveredStreets = sorted.fold<int>(0, (acc, c) => acc + c.coveredStreets);
+                      final sumTotalStreets = sorted.fold<int>(0, (acc, c) => acc + c.totalStreets);
+                      final sumCoveredKm = sorted.fold<double>(0, (acc, c) => acc + c.coveredLengthM / 1000.0);
+                      final sumTotalKm = sorted.fold<double>(0, (acc, c) => acc + c.totalLengthM / 1000.0);
                       return Column(
                         children: [
+                          Card(
+                            margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Cities: ${sorted.length}',
+                                    style: const TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                  Text(
+                                    'Streets: $sumCoveredStreets / $sumTotalStreets',
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                  Text(
+                                    'Distance: ${sumCoveredKm.toStringAsFixed(1)} / ${sumTotalKm.toStringAsFixed(1)} km',
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                           Expanded(
                             child: ListView.builder(
                               itemCount: pageItems.length,
@@ -1460,7 +1522,54 @@ class _CitiesPageState extends State<CitiesPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 8),
-                                LinearProgressIndicator(value: c.coveredRatio),
+                                Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 52,
+                                      child: Text(
+                                        'Streets',
+                                        style: Theme.of(context).textTheme.labelSmall,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: LinearProgressIndicator(
+                                        value: c.streetCoverageRatio.clamp(0.0, 1.0),
+                                        minHeight: 6,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${(c.streetCoverageRatio * 100).round()}%',
+                                      style: Theme.of(context).textTheme.labelSmall,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 52,
+                                      child: Text(
+                                        'Dist',
+                                        style: Theme.of(context).textTheme.labelSmall,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: LinearProgressIndicator(
+                                        value: c.lengthCoverageRatio.clamp(0.0, 1.0),
+                                        minHeight: 6,
+                                        borderRadius: BorderRadius.circular(4),
+                                        color: Colors.teal,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${(c.lengthCoverageRatio * 100).round()}%',
+                                      style: Theme.of(context).textTheme.labelSmall,
+                                    ),
+                                  ],
+                                ),
                                 const SizedBox(height: 8),
                                 Text(
                                   '${c.coveredPercent}% • ${c.coveredStreets} / ${c.totalStreets} streets • $coveredKm / $totalKm km',

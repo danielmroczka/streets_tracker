@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -24,6 +25,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _startLonController = TextEditingController(text: '21.0122');
   final _endLatController = TextEditingController();
   final _endLonController = TextEditingController();
+  final _addressController = TextEditingController();
   final _mapController = MapController();
 
   double _targetKm = 5.0;
@@ -31,6 +33,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   String _pickMode = 'start';
   bool _showCoords = false;
   bool _loading = false;
+  bool _geocoding = false;
+  Timer? _autocompleteTimer;
+  List<({String label, double lat, double lon})> _addressSuggestions = [];
+  final List<({String label, double lat, double lon})> _savedPoints = [
+    (label: 'Warsaw Center', lat: 52.2297, lon: 21.0122),
+  ];
   String? _error;
 
   final List<Map<String, dynamic>> _routeHistory = [];
@@ -50,6 +58,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
   List<({List<LatLng> points, bool isRepetition})> _routeSegments = [];
+  Map<String, LatLng> _streetCenters = {};
   String? _selectedStreetName;
 
   @override
@@ -58,7 +67,127 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _startLonController.dispose();
     _endLatController.dispose();
     _endLonController.dispose();
+    _addressController.dispose();
+    _autocompleteTimer?.cancel();
     super.dispose();
+  }
+
+  void _onAddressChanged(String value) {
+    _autocompleteTimer?.cancel();
+    final q = value.trim();
+    if (q.length < 3) {
+      if (_addressSuggestions.isNotEmpty) {
+        setState(() => _addressSuggestions = []);
+      }
+      return;
+    }
+    _autocompleteTimer = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+          'q': q,
+          'format': 'json',
+          'limit': '5',
+        });
+        final res = await http.get(
+          uri,
+          headers: {'User-Agent': 'com.streetstracker.mobile'},
+        );
+        if (res.statusCode == 200 && mounted) {
+          final list = jsonDecode(res.body) as List<dynamic>;
+          setState(() {
+            _addressSuggestions = list
+                .map((e) => (
+                      label: (e['display_name'] ?? '').toString(),
+                      lat: double.parse(e['lat'].toString()),
+                      lon: double.parse(e['lon'].toString()),
+                    ))
+                .toList();
+          });
+        }
+      } catch (_) {}
+    });
+  }
+
+  void _applyPoint(double lat, double lon) {
+    final point = LatLng(lat, lon);
+    setState(() {
+      if (_pickMode == 'end') {
+        _endLatController.text = lat.toStringAsFixed(5);
+        _endLonController.text = lon.toStringAsFixed(5);
+      } else {
+        _startLatController.text = lat.toStringAsFixed(5);
+        _startLonController.text = lon.toStringAsFixed(5);
+      }
+      _addressSuggestions = [];
+      _resetRouteHistory();
+    });
+    _mapController.move(point, 14);
+  }
+
+  void _saveCurrentStartPoint() {
+    final lat = double.tryParse(_startLatController.text.trim());
+    final lon = double.tryParse(_startLonController.text.trim());
+    if (lat == null || lon == null) return;
+    final label = _addressController.text.trim().isNotEmpty
+        ? _addressController.text.trim().split(',').first
+        : '${lat.toStringAsFixed(3)}, ${lon.toStringAsFixed(3)}';
+    setState(() {
+      _savedPoints.removeWhere((p) => (p.lat - lat).abs() < 0.0005 && (p.lon - lon).abs() < 0.0005);
+      _savedPoints.insert(0, (label: label, lat: lat, lon: lon));
+      if (_savedPoints.length > 5) _savedPoints.removeLast();
+    });
+  }
+
+  Future<void> _geocodeAndSetPoint() async {
+    final query = _addressController.text.trim();
+    if (query.isEmpty) return;
+
+    setState(() {
+      _geocoding = true;
+      _error = null;
+    });
+
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': query,
+        'format': 'json',
+        'limit': '1',
+      });
+      final res = await http.get(
+        uri,
+        headers: {'User-Agent': 'com.streetstracker.mobile'},
+      );
+      if (res.statusCode != 200) {
+        throw Exception('HTTP ${res.statusCode}');
+      }
+      final list = jsonDecode(res.body) as List<dynamic>;
+      if (list.isEmpty) {
+        setState(() => _error = 'Address not found: $query');
+        return;
+      }
+      final first = list.first as Map<String, dynamic>;
+      final lat = double.parse(first['lat'].toString());
+      final lon = double.parse(first['lon'].toString());
+      final point = LatLng(lat, lon);
+
+      setState(() {
+        if (_pickMode == 'end') {
+          _endLatController.text = lat.toStringAsFixed(5);
+          _endLonController.text = lon.toStringAsFixed(5);
+        } else {
+          _startLatController.text = lat.toStringAsFixed(5);
+          _startLonController.text = lon.toStringAsFixed(5);
+        }
+        _resetRouteHistory();
+      });
+      _mapController.move(point, 14);
+    } catch (e) {
+      setState(() => _error = 'Failed to geocode address: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _geocoding = false);
+      }
+    }
   }
 
   Future<void> _useCurrentGps() async {
@@ -175,6 +304,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           .where((seg) => seg.points.length >= 2)
           .toList();
       _routePoints = points;
+      final rawCenters = data['streetCenters'] as Map<String, dynamic>? ?? {};
+      _streetCenters = rawCenters.map(
+        (k, v) => MapEntry(
+          k,
+          LatLng((v['lat'] as num).toDouble(), (v['lon'] as num).toDouble()),
+        ),
+      );
       _selectedStreetName = null;
     });
   }
@@ -298,6 +434,98 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   ),
                   const SizedBox(height: 6),
                 ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _addressController,
+                        decoration: InputDecoration(
+                          hintText: _pickMode == 'end'
+                              ? 'Search End address or place...'
+                              : 'Search Start address or place...',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        ),
+                        textInputAction: TextInputAction.search,
+                        onChanged: _onAddressChanged,
+                        onSubmitted: (_) => _geocodeAndSetPoint(),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filledTonal(
+                      onPressed: _geocoding ? null : _geocodeAndSetPoint,
+                      tooltip: 'Set ${_pickMode == 'end' ? 'End' : 'Start'} from address',
+                      icon: _geocoding
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.search, size: 18),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                if (_addressSuggestions.isNotEmpty) ...[
+                  Container(
+                    constraints: const BoxConstraints(maxHeight: 150),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      border: Border.all(color: Theme.of(context).dividerColor),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _addressSuggestions.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final item = _addressSuggestions[index];
+                        return ListTile(
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          leading: const Icon(Icons.place, size: 16),
+                          title: Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onTap: () {
+                            _addressController.text = item.label.split(',').first;
+                            _applyPoint(item.lat, item.lon);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                SizedBox(
+                  height: 30,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(Icons.bookmark_add_outlined, size: 14),
+                        label: const Text('Save Start', style: TextStyle(fontSize: 11)),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _saveCurrentStartPoint,
+                      ),
+                      const SizedBox(width: 6),
+                      for (final pt in _savedPoints) ...[
+                        ActionChip(
+                          avatar: const Icon(Icons.bookmark, size: 14),
+                          label: Text(pt.label, style: const TextStyle(fontSize: 11)),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _applyPoint(pt.lat, pt.lon),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     ChoiceChip(
@@ -719,9 +947,15 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 const SizedBox(height: 4),
                                 for (final name in _completedStreets)
                                   InkWell(
-                                    onTap: () => setState(() {
-                                      _selectedStreetName = _selectedStreetName == name ? null : name;
-                                    }),
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedStreetName = _selectedStreetName == name ? null : name;
+                                      });
+                                      final center = _streetCenters[name];
+                                      if (center != null) {
+                                        _mapController.move(center, 16);
+                                      }
+                                    },
                                     child: Container(
                                       width: double.infinity,
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -754,6 +988,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                       setState(() {
                                         _selectedStreetName = _selectedStreetName == streetName ? null : streetName;
                                       });
+                                      final center = _streetCenters[streetName];
+                                      if (center != null) {
+                                        _mapController.move(center, 16);
+                                      }
                                     },
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),

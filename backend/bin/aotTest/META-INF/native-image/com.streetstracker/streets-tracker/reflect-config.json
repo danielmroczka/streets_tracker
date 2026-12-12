@@ -2472,6 +2472,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component11",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "component2",
         "parameterTypes": [ ]
       },
@@ -2515,6 +2519,7 @@
           "java.util.List",
           "java.util.List",
           "java.util.List",
+          "java.util.Map",
           "java.util.List"
         ]
       },
@@ -2531,6 +2536,7 @@
           "java.util.List",
           "java.util.List",
           "java.util.List",
+          "java.util.Map",
           "java.util.List",
           "int",
           "java.lang.Object"
@@ -2566,6 +2572,10 @@
       },
       {
         "name": "getSegments",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStreetCenters",
         "parameterTypes": [ ]
       },
       {

@@ -35,6 +35,7 @@ data class OptimalRouteDto(
     val progressedStreets: List<String> = emptyList(),
     val progressedStreetDetails: List<StreetProgressDto> = emptyList(),
     val segments: List<RouteSegmentDto> = emptyList(),
+    val streetCenters: Map<String, TrackPoint> = emptyMap(),
     val points: List<TrackPoint>
 )
 
@@ -186,10 +187,28 @@ class RouteOptimizerService(
             }
 
             if (bestEdge == null) break
-            // Never bounce back and forth on an already-visited segment just to pad distance
-            if (bestEdge.segmentId in visitedSegmentIds && bestEdge.segmentId == lastSegmentId) break
             // Stop exploring once we've covered most of target distance and no new streets remain
             if (currentDistM >= targetM * 0.75 && bestScore <= 0.0) break
+
+            if (bestScore <= 0.0 || (bestEdge.segmentId in visitedSegmentIds && bestEdge.segmentId == lastSegmentId)) {
+                val bridge = shortestPathToNearestUncovered(
+                    adjacency = adjacency,
+                    fromKey = currentKey,
+                    targetKey = targetKey,
+                    visitedSegmentIds = visitedSegmentIds,
+                    remainingBudgetM = maxBudgetM - currentDistM
+                )
+                if (bridge.isEmpty()) break
+                for (edge in bridge) {
+                    traversedEdges.add(edge)
+                    visitedSegmentIds.add(edge.segmentId)
+                    currentDistM += edge.lengthM
+                    lastSegmentId = edge.segmentId
+                    lastStreetName = edge.streetName
+                    currentKey = edge.to
+                }
+                continue
+            }
 
             traversedEdges.add(bestEdge)
             visitedSegmentIds.add(bestEdge.segmentId)
@@ -228,6 +247,7 @@ class RouteOptimizerService(
         var totalM = 0.0
         var newM = 0.0
         var repM = 0.0
+        val streetCenters = mutableMapOf<String, TrackPoint>()
         val streetNames = mutableListOf<String>()
         val seenStreets = mutableSetOf<String>()
         val streetUncoveredM = mutableMapOf<String, Double>()
@@ -262,6 +282,9 @@ class RouteOptimizerService(
 
             if (edge.streetName.isNotBlank() && seenStreets.add(edge.streetName)) {
                 streetNames.add(edge.streetName)
+            }
+            if (edge.streetName.isNotBlank() && edge.points.isNotEmpty()) {
+                streetCenters.putIfAbsent(edge.streetName, edge.points[edge.points.size / 2])
             }
 
             if (points.isEmpty()) {
@@ -304,6 +327,7 @@ class RouteOptimizerService(
             progressedStreets = progressedStreets,
             progressedStreetDetails = progressedStreetDetails,
             segments = routeSegments,
+            streetCenters = streetCenters,
             points = points
         )
     }
@@ -340,6 +364,7 @@ class RouteOptimizerService(
 
         var newM = 0.0
         var repM = 0.0
+        val streetCenters = mutableMapOf<String, TrackPoint>()
         val streetNames = mutableListOf<String>()
         val seenStreets = mutableSetOf<String>()
         val streetUncoveredM = mutableMapOf<String, Double>()
@@ -439,6 +464,58 @@ class RouteOptimizerService(
         }
 
         return nodes to adjacency
+    }
+
+    private fun shortestPathToNearestUncovered(
+        adjacency: Map<String, List<GraphEdge>>,
+        fromKey: String,
+        targetKey: String,
+        visitedSegmentIds: Set<Long>,
+        remainingBudgetM: Double
+    ): List<GraphEdge> {
+        val dist = HashMap<String, Double>()
+        val prevEdge = HashMap<String, GraphEdge>()
+        val pq = java.util.PriorityQueue<Pair<String, Double>>(compareBy { it.second })
+
+        dist[fromKey] = 0.0
+        pq.add(fromKey to 0.0)
+
+        while (pq.isNotEmpty()) {
+            val (u, d) = pq.poll()
+            if (d > (dist[u] ?: Double.POSITIVE_INFINITY)) continue
+            if (d > remainingBudgetM) break
+
+            if (u != fromKey) {
+                val hasUncovered = adjacency[u].orEmpty().any { edge ->
+                    edge.segmentId !in visitedSegmentIds &&
+                        edge.uncoveredLengthM > 0.0 &&
+                        d + edge.lengthM <= remainingBudgetM &&
+                        shortestPathDistance(adjacency, edge.to, targetKey, visitedSegmentIds)
+                            .let { ret -> !ret.isInfinite() && d + edge.lengthM + ret <= remainingBudgetM }
+                }
+                if (hasUncovered) {
+                    val path = mutableListOf<GraphEdge>()
+                    var cur = u
+                    while (cur != fromKey) {
+                        val edge = prevEdge[cur] ?: break
+                        path.add(edge)
+                        cur = edge.from
+                    }
+                    path.reverse()
+                    return path
+                }
+            }
+
+            for (edge in adjacency[u].orEmpty()) {
+                val nd = d + edge.lengthM
+                if (nd <= remainingBudgetM && nd < (dist[edge.to] ?: Double.POSITIVE_INFINITY)) {
+                    dist[edge.to] = nd
+                    prevEdge[edge.to] = edge
+                    pq.add(edge.to to nd)
+                }
+            }
+        }
+        return emptyList()
     }
 
     private fun shortestPathDistance(
