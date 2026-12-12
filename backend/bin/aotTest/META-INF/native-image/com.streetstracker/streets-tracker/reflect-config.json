@@ -285,6 +285,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "getDiscoveryErrors",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "getImportLog",
         "parameterTypes": [ ]
       },
@@ -346,6 +350,10 @@
       },
       {
         "name": "resumeSegmentImport",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "retryDiscoveryErrors",
         "parameterTypes": [ ]
       },
       {
@@ -730,7 +738,8 @@
           "double",
           "java.lang.Double",
           "java.lang.Double",
-          "int"
+          "int",
+          "java.lang.String"
         ]
       }
     ],
@@ -1554,6 +1563,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component7",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "long",
@@ -1561,7 +1574,8 @@
           "java.lang.String",
           "java.time.Instant",
           "java.lang.Double",
-          "java.time.Instant"
+          "java.time.Instant",
+          "java.lang.String"
         ]
       },
       {
@@ -1574,12 +1588,17 @@
           "java.time.Instant",
           "java.lang.Double",
           "java.time.Instant",
+          "java.lang.String",
           "int",
           "java.lang.Object"
         ]
       },
       {
         "name": "getActivityType",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCityName",
         "parameterTypes": [ ]
       },
       {
@@ -2074,6 +2093,97 @@
           "org.springframework.jdbc.core.JdbcTemplate",
           "com.streetstracker.osm.OsmImportService"
         ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.osm.DiscoveryCellErrorDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component6",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component7",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.lang.String",
+          "java.lang.String",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.osm.DiscoveryCellErrorDto",
+          "java.lang.String",
+          "java.lang.String",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getAttemptCount",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCellKey",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCityName",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCountry",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getLastError",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getNextRetryAt",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStatus",
+        "parameterTypes": [ ]
       }
     ]
   },

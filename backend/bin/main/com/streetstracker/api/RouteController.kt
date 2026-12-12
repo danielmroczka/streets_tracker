@@ -26,7 +26,8 @@ class RouteController(
         @RequestParam(defaultValue = "5.0") targetKm: Double,
         @RequestParam(required = false) endLat: Double?,
         @RequestParam(required = false) endLon: Double?,
-        @RequestParam(defaultValue = "0") variant: Int
+        @RequestParam(defaultValue = "0") variant: Int,
+        @RequestParam(required = false) waypoints: String?
     ): OptimalRouteDto =
         routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -34,8 +35,20 @@ class RouteController(
             targetKm = targetKm,
             endLat = endLat,
             endLon = endLon,
-            variant = variant
+            variant = variant,
+            waypoints = parseWaypoints(waypoints)
         )
+
+    private fun parseWaypoints(raw: String?): List<com.streetstracker.gpx.TrackPoint> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(";").mapNotNull { pair ->
+            val parts = pair.split(",")
+            if (parts.size != 2) return@mapNotNull null
+            val lat = parts[0].trim().toDoubleOrNull() ?: return@mapNotNull null
+            val lon = parts[1].trim().toDoubleOrNull() ?: return@mapNotNull null
+            com.streetstracker.gpx.TrackPoint(lat, lon)
+        }
+    }
 
     @GetMapping("/optimize/gpx")
     fun exportGpx(

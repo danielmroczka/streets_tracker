@@ -31,6 +31,7 @@ class _AdminPageState extends State<AdminPage> {
   String? _recalcCurrentCity;
   int? _recalcCurrentSegmentId;
   String _cityDiscoveryStatus = 'idle';
+  List<({String cellKey, int attemptCount, String? lastError, String? cityName})> _discoveryErrors = [];
   String _batchImportStatus = 'idle';
 
   bool _segRunning = false;
@@ -96,6 +97,17 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _loadTasks() async {
     try {
       final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/tasks'));
+      final errRes = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/errors'));
+      final parsedErrors = errRes.statusCode == 200
+          ? (jsonDecode(errRes.body) as List<dynamic>)
+              .map((e) => (
+                    cellKey: e['cellKey'].toString(),
+                    attemptCount: (e['attemptCount'] as num?)?.toInt() ?? 0,
+                    lastError: e['lastError'] as String?,
+                    cityName: e['cityName'] as String?,
+                  ))
+              .toList()
+          : _discoveryErrors;
       if (res.statusCode == 200 && mounted) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final recalc = data['recalculation'] as Map<String, dynamic>? ?? {};
@@ -137,6 +149,7 @@ class _AdminPageState extends State<AdminPage> {
           _recalcUpdated = (recalc['updatedSegments'] as num?)?.toInt() ?? 0;
           _recalcCurrentCity = data['currentCity'] as String?;
           _recalcCurrentSegmentId = (data['currentSegmentId'] as num?)?.toInt();
+          _discoveryErrors = parsedErrors;
           _cityDiscoveryStatus = discovery['running'] == true
               ? 'Running (${discovery['importedCities'] ?? 0} imported)'
               : 'Idle';
@@ -337,9 +350,50 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                 ),
                 Card(
-                  child: ListTile(
-                    title: const Text('City Auto-Discovery'),
-                    subtitle: Text(_cityDiscoveryStatus),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'City Auto-Discovery',
+                                    style: TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(_cityDiscoveryStatus, style: Theme.of(context).textTheme.bodySmall),
+                                ],
+                              ),
+                            ),
+                            if (_discoveryErrors.isNotEmpty)
+                              FilledButton.tonalIcon(
+                                onPressed: () async {
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/retry'));
+                                  await _loadTasks();
+                                },
+                                icon: const Icon(Icons.refresh, size: 16),
+                                label: Text('Retry Failed (${_discoveryErrors.length})'),
+                              ),
+                          ],
+                        ),
+                        if (_discoveryErrors.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          for (final err in _discoveryErrors.take(5))
+                            Text(
+                              '• ${err.cityName ?? err.cellKey} (attempts: ${err.attemptCount}): ${err.lastError ?? 'Unknown error'}',
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
                 Card(

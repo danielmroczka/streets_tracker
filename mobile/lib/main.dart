@@ -36,6 +36,8 @@ const String appBuildTime = String.fromEnvironment(
 );
 
 final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(loadSavedThemeMode());
+final ValueNotifier<String?> routeTargetCityNotifier = ValueNotifier(null);
+final ValueNotifier<int?> tabIndexNotifier = ValueNotifier(null);
 
 void main() {
   runApp(const StreetsTrackerApp());
@@ -132,6 +134,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    tabIndexNotifier.addListener(_onTabIndexRequested);
     final rawUrl = Uri.base.toString();
     final fragment = rawUrl.contains('#')
         ? rawUrl.split('#').last.replaceAll('/', '').trim()
@@ -147,14 +150,34 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
-  static const _pages = [
-    ActivitiesPage(),
-    CitiesPage(),
-    StreetCheckPage(),
-    RoutePlannerPage(apiBaseUrl: apiBaseUrl),
-    LifeMapPage(apiBaseUrl: apiBaseUrl),
-    if (kIsWeb) StravaSyncPage(apiBaseUrl: apiBaseUrl),
-    AdminPage(apiBaseUrl: apiBaseUrl),
+  void _onTabIndexRequested() {
+    final idx = tabIndexNotifier.value;
+    if (idx != null && idx >= 0 && idx < _pages.length) {
+      setState(() => _selectedIndex = idx);
+      SystemNavigator.routeInformationUpdated(
+        uri: Uri(path: '/', fragment: _tabSlugs[idx]),
+      );
+      tabIndexNotifier.value = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    tabIndexNotifier.removeListener(_onTabIndexRequested);
+    super.dispose();
+  }
+
+  static final _pages = [
+    const ActivitiesPage(),
+    const CitiesPage(),
+    const StreetCheckPage(),
+    RoutePlannerPage(
+      apiBaseUrl: apiBaseUrl,
+      targetPlaceNotifier: routeTargetCityNotifier,
+    ),
+    const LifeMapPage(apiBaseUrl: apiBaseUrl),
+    if (kIsWeb) const StravaSyncPage(apiBaseUrl: apiBaseUrl),
+    const AdminPage(apiBaseUrl: apiBaseUrl),
   ];
 
   @override
@@ -1708,6 +1731,15 @@ class _CitiesPageState extends State<CitiesPage> {
                                             if (mounted) {
                                               setState(() => _statusMessage = 'Segment import started for ${c.cityName}');
                                             }
+                                          },
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.route),
+                                          tooltip: 'Plan route here',
+                                          onPressed: () {
+                                            final query = c.country != null ? '${c.cityName}, ${c.country}' : c.cityName;
+                                            routeTargetCityNotifier.value = query;
+                                            tabIndexNotifier.value = 3;
                                           },
                                         ),
                                         IconButton(

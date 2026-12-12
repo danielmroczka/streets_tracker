@@ -7,12 +7,26 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import java.sql.Timestamp
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.min
+
+data class DiscoveryCellErrorDto(
+    val cellKey: String,
+    val status: String,
+    val attemptCount: Int,
+    val lastError: String?,
+    val cityName: String?,
+    val country: String?,
+    val nextRetryAt: String?
+)
 
 data class CityDiscoveryStatusDto(
     val running: Boolean,
@@ -31,7 +45,6 @@ class CityAutoDiscoveryService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
-    private val attemptedCells = ConcurrentHashMap.newKeySet<String>()
     private val totalCandidates = AtomicInteger(0)
     private val processedCandidates = AtomicInteger(0)
     private val importedCities = AtomicInteger(0)
@@ -84,21 +97,23 @@ class CityAutoDiscoveryService(
 
             var importedAny = false
             val seenCityNames = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-            val retryQueue = LinkedBlockingQueue<Pair<String, String?>>()
+            val retryQueue = LinkedBlockingQueue<Triple<String, String, String?>>()
             val mainDone = AtomicBoolean(false)
             val retryExecutor = Executors.newFixedThreadPool(1)
             val retryFutures = (1..1).map {
                 retryExecutor.submit {
                     while (!mainDone.get() || retryQueue.isNotEmpty()) {
                         val item = retryQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
-                        val (rCity, rCountry) = item
+                        val (rCellKey, rCity, rCountry) = item
                         runCatching {
                             osmImportService.importCityStreets(rCity, rCountry, fastOnly = false)
                         }.onSuccess {
                             importedAny = true
                             importedCities.incrementAndGet()
+                            recordCellOutcome(rCellKey, "SUCCEEDED", rCity, rCountry, null)
                         }.onFailure { ex ->
                             log.warn("Retry import failed for '{}': {}", rCity, ex.message)
+                            recordCellOutcome(rCellKey, "FAILED", rCity, rCountry, ex.message)
                         }
                         Thread.sleep(1500)
                     }
@@ -106,21 +121,40 @@ class CityAutoDiscoveryService(
             }
 
             for ((lat, lon) in points) {
+                while (paused.get() && running.get()) {
+                    Thread.sleep(500)
+                }
+                if (!running.get()) break
+
                 processedCandidates.incrementAndGet()
                 val cellKey = "${"%.2f".format(lat)},${"%.2f".format(lon)}"
-                if (!attemptedCells.add(cellKey)) continue
+                if (!shouldAttemptCell(cellKey)) continue
 
                 runCatching {
                     Thread.sleep(1100) // Respect Nominatim 1 req/sec policy
-                    val (cityName, country) = reverseGeocodeCity(lat, lon) ?: return@runCatching
+                    val resolved = reverseGeocodeCity(lat, lon)
+                    if (resolved == null) {
+                        recordCellOutcome(cellKey, "NO_CITY", null, null, null)
+                        return@runCatching
+                    }
+                    val (cityName, country) = resolved
                     currentCity = cityName
-                    if (!seenCityNames.add(cityName.trim().lowercase())) return@runCatching
+                    val cityKey = "${cityName.trim().lowercase()}|${country?.trim()?.lowercase().orEmpty()}"
+                    if (!seenCityNames.add(cityKey)) return@runCatching
                     val exists = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM cities WHERE LOWER(name) = LOWER(?)",
+                        """
+                        SELECT COUNT(*) FROM cities
+                        WHERE LOWER(name) = LOWER(?)
+                          AND LOWER(COALESCE(country, '')) = LOWER(COALESCE(?, ''))
+                        """.trimIndent(),
                         Int::class.java,
-                        cityName
+                        cityName,
+                        country
                     ) ?: 0
-                    if (exists > 0) return@runCatching
+                    if (exists > 0) {
+                        recordCellOutcome(cellKey, "SUCCEEDED", cityName, country, null)
+                        return@runCatching
+                    }
 
                     log.info("Auto-discovered new city '{}' ({}) from ({}, {})", cityName, country, lat, lon)
                     val fastRes = runCatching {
@@ -129,11 +163,13 @@ class CityAutoDiscoveryService(
                     if (fastRes.isSuccess) {
                         importedCities.incrementAndGet()
                         importedAny = true
+                        recordCellOutcome(cellKey, "SUCCEEDED", cityName, country, null)
                     } else {
-                        retryQueue.offer(cityName to country)
+                        retryQueue.offer(Triple(cellKey, cityName, country))
                     }
                 }.onFailure { ex ->
                     log.warn("Auto-discovery failed for ({}, {}): {}", lat, lon, ex.message)
+                    recordCellOutcome(cellKey, "FAILED", currentCity, null, ex.message)
                 }
             }
             mainDone.set(true)
@@ -149,6 +185,105 @@ class CityAutoDiscoveryService(
         } finally {
             running.set(false)
         }
+    }
+
+    internal fun shouldAttemptCell(cellKey: String): Boolean {
+        val rows = jdbcTemplate.query(
+            "SELECT status, attempt_count, next_retry_at FROM city_discovery_cells WHERE cell_key = ?",
+            { rs, _ ->
+                Triple(
+                    rs.getString("status"),
+                    rs.getInt("attempt_count"),
+                    rs.getTimestamp("next_retry_at")?.toInstant()
+                )
+            },
+            cellKey
+        )
+        if (rows.isEmpty()) return true
+        val (status, attempts, nextRetryAt) = rows.first()
+        if (status == "SUCCEEDED") return false
+        if (attempts >= MAX_CELL_ATTEMPTS) return false
+        return nextRetryAt == null || !nextRetryAt.isAfter(Instant.now())
+    }
+
+    internal fun recordCellOutcome(
+        cellKey: String,
+        status: String,
+        cityName: String?,
+        country: String?,
+        error: String?
+    ) {
+        val currentAttempts = jdbcTemplate.query(
+            "SELECT attempt_count FROM city_discovery_cells WHERE cell_key = ?",
+            { rs, _ -> rs.getInt("attempt_count") },
+            cellKey
+        ).firstOrNull() ?: 0
+
+        val nextAttempts = if (status == "SUCCEEDED") currentAttempts else currentAttempts + 1
+        val nextRetryAt = when (status) {
+            "SUCCEEDED" -> null
+            "NO_CITY" -> Instant.now().plus(24, ChronoUnit.HOURS)
+            else -> Instant.now().plus(backoffMinutes(nextAttempts), ChronoUnit.MINUTES)
+        }
+
+        jdbcTemplate.update(
+            """
+            INSERT INTO city_discovery_cells (cell_key, status, attempt_count, next_retry_at, last_error, city_name, country, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+            ON CONFLICT (cell_key) DO UPDATE SET
+                status = EXCLUDED.status,
+                attempt_count = EXCLUDED.attempt_count,
+                next_retry_at = EXCLUDED.next_retry_at,
+                last_error = EXCLUDED.last_error,
+                city_name = COALESCE(EXCLUDED.city_name, city_discovery_cells.city_name),
+                country = COALESCE(EXCLUDED.country, city_discovery_cells.country),
+                updated_at = NOW()
+            """.trimIndent(),
+            cellKey,
+            status,
+            nextAttempts,
+            nextRetryAt?.let { Timestamp.from(it) },
+            error?.take(500),
+            cityName,
+            country
+        )
+    }
+
+    internal fun backoffMinutes(attemptCount: Int): Long {
+        val shift = min(attemptCount.coerceAtLeast(1), 6)
+        return 1L shl shift
+    }
+
+    companion object {
+        const val MAX_CELL_ATTEMPTS = 8
+    }
+
+    fun getFailedCells(): List<DiscoveryCellErrorDto> {
+        return jdbcTemplate.query(
+            """
+            SELECT cell_key, status, attempt_count, last_error, city_name, country, next_retry_at
+            FROM city_discovery_cells
+            WHERE status = 'FAILED'
+            ORDER BY updated_at DESC
+            LIMIT 100
+            """.trimIndent()
+        ) { rs, _ ->
+            DiscoveryCellErrorDto(
+                cellKey = rs.getString("cell_key"),
+                status = rs.getString("status"),
+                attemptCount = rs.getInt("attempt_count"),
+                lastError = rs.getString("last_error"),
+                cityName = rs.getString("city_name"),
+                country = rs.getString("country"),
+                nextRetryAt = rs.getTimestamp("next_retry_at")?.toInstant()?.toString()
+            )
+        }
+    }
+
+    fun retryFailedCells(): Int {
+        return jdbcTemplate.update(
+            "UPDATE city_discovery_cells SET attempt_count = 0, next_retry_at = NOW(), updated_at = NOW() WHERE status = 'FAILED'"
+        )
     }
 
     private fun reverseGeocodeCity(lat: Double, lon: Double): Pair<String, String?>? {

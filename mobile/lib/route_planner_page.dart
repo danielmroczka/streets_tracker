@@ -12,9 +12,14 @@ import 'package:latlong2/latlong.dart';
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 
 class RoutePlannerPage extends StatefulWidget {
-  const RoutePlannerPage({super.key, required this.apiBaseUrl});
+  const RoutePlannerPage({
+    super.key,
+    required this.apiBaseUrl,
+    this.targetPlaceNotifier,
+  });
 
   final String apiBaseUrl;
+  final ValueNotifier<String?>? targetPlaceNotifier;
 
   @override
   State<RoutePlannerPage> createState() => _RoutePlannerPageState();
@@ -40,6 +45,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     (label: 'Warsaw Center', lat: 52.2297, lon: 21.0122),
   ];
   String? _error;
+  final List<LatLng> _waypoints = [];
 
   final List<Map<String, dynamic>> _routeHistory = [];
   int _historyIndex = -1;
@@ -62,7 +68,23 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   String? _selectedStreetName;
 
   @override
+  void initState() {
+    super.initState();
+    widget.targetPlaceNotifier?.addListener(_onTargetPlaceChanged);
+  }
+
+  void _onTargetPlaceChanged() {
+    final place = widget.targetPlaceNotifier?.value;
+    if (place != null && place.isNotEmpty) {
+      _addressController.text = place;
+      _pickMode = 'start';
+      _geocodeAndSetPoint();
+    }
+  }
+
+  @override
   void dispose() {
+    widget.targetPlaceNotifier?.removeListener(_onTargetPlaceChanged);
     _startLatController.dispose();
     _startLonController.dispose();
     _endLatController.dispose();
@@ -239,6 +261,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         'startLon': startLon.toString(),
         'targetKm': _targetKm.toStringAsFixed(1),
         'variant': _variant.toString(),
+        if (_waypoints.isNotEmpty)
+          'waypoints': _waypoints
+              .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')
+              .join(';'),
         if (endLat != null && endLon != null) ...{
           'endLat': endLat.toString(),
           'endLon': endLon.toString(),
@@ -548,6 +574,22 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     ),
                     const SizedBox(width: 6),
                     ChoiceChip(
+                      label: Text(_waypoints.isEmpty ? 'Waypoint' : 'Waypoint (${_waypoints.length})'),
+                      selected: _pickMode == 'waypoint',
+                      onSelected: (_) => setState(() => _pickMode = 'waypoint'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    if (_waypoints.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.clear, size: 16),
+                        tooltip: 'Clear waypoints',
+                        onPressed: () => setState(() {
+                          _waypoints.clear();
+                          _resetRouteHistory();
+                        }),
+                      ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
                       label: const Text('Edit'),
                       selected: _pickMode == 'edit',
                       onSelected: (_) => setState(() => _pickMode = 'edit'),
@@ -693,6 +735,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     if (_pickMode == 'start') {
                       _startLatController.text = point.latitude.toStringAsFixed(5);
                       _startLonController.text = point.longitude.toStringAsFixed(5);
+                    } else if (_pickMode == 'waypoint') {
+                      _waypoints.add(point);
                     } else {
                       _endLatController.text = point.latitude.toStringAsFixed(5);
                       _endLonController.text = point.longitude.toStringAsFixed(5);

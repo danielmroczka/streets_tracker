@@ -136,6 +136,17 @@ class AdminController(
     @PostMapping("/jobs/discovery/stop")
     fun stopDiscovery(): CityDiscoveryStatusDto = cityAutoDiscoveryService.stop()
 
+    @GetMapping("/jobs/discovery/errors")
+    fun getDiscoveryErrors(): List<com.streetstracker.osm.DiscoveryCellErrorDto> =
+        cityAutoDiscoveryService.getFailedCells()
+
+    @PostMapping("/jobs/discovery/retry")
+    fun retryDiscoveryErrors(): Map<String, Any> {
+        val resetCount = cityAutoDiscoveryService.retryFailedCells()
+        Thread.startVirtualThread { cityAutoDiscoveryService.discoverAndImportMissingCities() }
+        return mapOf("resetCount" to resetCount, "status" to cityAutoDiscoveryService.getStatus())
+    }
+
     @PostMapping("/cities/merge-duplicates")
     fun mergeDuplicateCities(): Map<String, Int> {
         val dupGroups = jdbcTemplate.query(

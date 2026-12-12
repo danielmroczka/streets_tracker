@@ -78,7 +78,8 @@ class RouteOptimizerService(
         targetKm: Double,
         endLat: Double? = null,
         endLon: Double? = null,
-        variant: Int = 0
+        variant: Int = 0,
+        waypoints: List<TrackPoint> = emptyList()
     ): OptimalRouteDto {
         val clampedTargetKm = targetKm.coerceIn(0.5, 50.0)
         val searchRadiusM = max(1500.0, clampedTargetKm * 650.0)
@@ -94,7 +95,8 @@ class RouteOptimizerService(
             targetKm = clampedTargetKm,
             endLat = endLat,
             endLon = endLon,
-            variant = variant
+            variant = variant,
+            waypoints = waypoints
         )
     }
 
@@ -105,7 +107,8 @@ class RouteOptimizerService(
         targetKm: Double,
         endLat: Double? = null,
         endLon: Double? = null,
-        variant: Int = 0
+        variant: Int = 0,
+        waypoints: List<TrackPoint> = emptyList()
     ): OptimalRouteDto {
         if (segments.isEmpty()) {
             return OptimalRouteDto(
@@ -147,6 +150,22 @@ class RouteOptimizerService(
         var lastStreetName: String? = null
 
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
+
+        // Phase 0: Visit requested intermediate waypoints in order
+        for (wp in waypoints) {
+            val wpKey = findNearestNode(nodes, adjacency, wp.lat, wp.lon) ?: continue
+            if (wpKey == currentKey) continue
+            val leg = shortestPathEdges(adjacency, currentKey, wpKey, visitedSegmentIds)
+            for (edge in leg) {
+                if (currentDistM + edge.lengthM > maxBudgetM) break
+                traversedEdges.add(edge)
+                visitedSegmentIds.add(edge.segmentId)
+                currentDistM += edge.lengthM
+                lastSegmentId = edge.segmentId
+                lastStreetName = edge.streetName
+                currentKey = edge.to
+            }
+        }
 
         // Phase 1: Explore high-reward (unwalked) edges while keeping enough budget to reach targetKey
         val maxSteps = 1500
