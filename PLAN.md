@@ -37,3 +37,9 @@
 - [x] Overpass mirror health tracking, effectiveness sorting, country-aware filtering, and persistent stats (`./data/overpass_mirror_stats.json`).
 - [x] Nightly 03:00 cron for incremental `CitySegmentImportService`.
 - [x] Geofabrik PBF Manager in Admin with sequential download queue, HTTP `Range` pause/resume, speed + ETA, `osmium` import, and manual delete.
+
+## Phase 6: UX Polish, Route Optimizer Refinement & Discovery Resilience
+- [x] Cities coverage sorting by street coverage (default) and distance coverage, dual color-coded progress bars, summary card, `In progress` filter, and `Plan route here` jump.
+- [x] Route Optimizer: Nominatim address search/autocomplete, saved start presets, intermediate `waypoints`, ±5% explicit-end vs. exact-target open-end rules, uncovered-street bridging, variant comparison chips, map legend, and street polyline highlight on click.
+- [x] Activities Strava-style cards with city name lookup and configurable `Mini-maps` preview, persistent Dark Mode & filter preferences, and desktop `960px` max-width Admin layout.
+- [x] Persistent `city_discovery_cells` (`V5` + `@PostConstruct`) with exponential backoff, `(name, country)` city uniqueness, Flyway auto-repair, and Admin discovery error viewer/retry.

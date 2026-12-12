@@ -36,19 +36,20 @@ Track which streets a user has walked across multiple cities, visualize exact se
 - **Nearby Streets Overview:**
   - Show coverage status of adjacent/nearby streets within a configurable radius.
 - **Browser-Based Activity & Coverage Management (Flutter Web):**
-  - View and manage already-imported activities (list, inspect metadata, view route on OpenStreetMap, see which streets were completed/covered in a given activity, delete).
+  - View and manage already-imported activities (list with Strava-style cards, city name badge, configurable `Mini-maps` polyline preview, inspect metadata, view route on OpenStreetMap, see which streets were completed/covered in a given activity, delete).
   - Multi-file GPX upload and batch deletion directly from the browser.
-  - View city-level street coverage results and summaries based on imported activities, and click any city to view its boundary, all its activities (with single-activity filter) on an OpenStreetMap map, and completed/in-progress streets.
+  - View city-level street coverage results and summaries (total cities/streets/km summary card, default sorting by street-count coverage `coveredStreets / totalStreets`, distance coverage `coveredLengthM / totalLengthM`, and name, `In progress` filter, dual color-coded progress bars, persistent filter/sort settings, and `Plan route here` quick jump to Routes), and click any city to view its boundary, all its activities (with single-activity filter) on an OpenStreetMap map, and completed/in-progress streets.
 - **Optimal Route Planning:**
   - Generate walking routes based on parameters:
-    - Target distance (km)
-    - Start point and optional end point (loop or point-to-point)
-  - **Optimization goals:** Maximize *new* street coverage, minimize total time/distance, and minimize repetition of already-walked streets.
-  - **Route Output & Export:** Display a right-side street report (completed streets and progressed streets with `+%` gain), color-code new vs. repeated segments with direction arrows, support route variants/history and manual waypoint editing, and export the route as a `<city>-<timestamp>.gpx` file.
+    - Target distance (km) — with explicit `end` targeting ±5% of `targetKm`, and without `end` stopping upon reaching `targetKm` (or earlier if no uncovered streets remain)
+    - Start point, optional end point, and optional intermediate `waypoints` (via map tap, GPS, Nominatim address search/autocomplete, or saved start presets)
+  - **Optimization goals:** Maximize *new* street coverage and street completion, bridge across visited streets to reach nearby uncovered streets, minimize repetition of already-walked streets.
+  - **Route Output & Export:** Display a right-side street report (completed streets and progressed streets with `+%` gain; clicking a street centers and highlights its polyline on the map), side-by-side route variant comparison chips, map color legend, color-code new vs. repeated segments with direction arrows, and export the route as a `<city>-<timestamp>.gpx` file.
+- **UI & Theme:** Persistent Dark/Light Mode (`localStorage` on web) and responsive desktop layout (`maxWidth: 960` in Admin).
 - **Admin Panel, Decoupled Background Jobs & Runtime Configuration:**
   - Manage 4 decoupled background jobs from the Admin Panel (Start, Pause, Resume, Stop, Restart, mode selection, single-instance lock per job type, live progress bar + current item):
     1. **GPX/TCX/ZIP Activity Import:** Ingest foot-based activities (`WALK`, `WALKING`, `HIKE`, `HIKING`, `RUN`, `RUNNING`, etc.), ignore duplicates and cycling, and record a detailed, copyable log of ignored files with reasons (and file content preview).
-    2. **City Discovery:** Fast discovery of cities from activities into `cities` without blocking on OSM segment fetching (`Incremental` vs. `Force All`).
+    2. **City Discovery:** Fast discovery of cities from activities into `cities` (`(name, country)` uniqueness) with persistent `city_discovery_cells` tracking, exponential backoff on failures, and Admin error inspection/retry (`/admin/jobs/discovery/errors`, `/retry`).
     3. **City Street Segments Import:** Fetch OSM `streets` and `street_segments` for discovered cities (`Incremental` for cities without segments vs. `Force All`, plus per-city trigger).
     4. **Coverage Recalculation:** Recompute `street_coverage` (`Incremental / Missing` vs. `Force All`, plus per-city trigger).
   - View and modify runtime parameters (batch size, worker count, spatial buffer/distance tolerances, default pagination limits) without restarting the backend server.

@@ -36,6 +36,7 @@ data class OptimalRouteDto(
     val progressedStreetDetails: List<StreetProgressDto> = emptyList(),
     val segments: List<RouteSegmentDto> = emptyList(),
     val streetCenters: Map<String, TrackPoint> = emptyMap(),
+    val streetPolylines: Map<String, List<List<TrackPoint>>> = emptyMap(),
     val points: List<TrackPoint>
 )
 
@@ -273,6 +274,7 @@ class RouteOptimizerService(
         var newM = 0.0
         var repM = 0.0
         val streetCenters = mutableMapOf<String, TrackPoint>()
+        val streetPolylines = mutableMapOf<String, MutableList<List<TrackPoint>>>()
         val streetNames = mutableListOf<String>()
         val seenStreets = mutableSetOf<String>()
         val streetUncoveredM = mutableMapOf<String, Double>()
@@ -310,6 +312,7 @@ class RouteOptimizerService(
             }
             if (edge.streetName.isNotBlank() && edge.points.isNotEmpty()) {
                 streetCenters.putIfAbsent(edge.streetName, edge.points[edge.points.size / 2])
+                streetPolylines.getOrPut(edge.streetName) { mutableListOf() }.add(edge.points)
             }
 
             if (points.isEmpty()) {
@@ -353,6 +356,7 @@ class RouteOptimizerService(
             progressedStreetDetails = progressedStreetDetails,
             segments = routeSegments,
             streetCenters = streetCenters,
+            streetPolylines = streetPolylines,
             points = points
         )
     }
@@ -390,6 +394,7 @@ class RouteOptimizerService(
         var newM = 0.0
         var repM = 0.0
         val streetCenters = mutableMapOf<String, TrackPoint>()
+        val streetPolylines = mutableMapOf<String, MutableList<List<TrackPoint>>>()
         val streetNames = mutableListOf<String>()
         val seenStreets = mutableSetOf<String>()
         val streetUncoveredM = mutableMapOf<String, Double>()

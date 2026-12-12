@@ -94,3 +94,15 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added Overpass mirror health monitoring, effectiveness-based sorting, country-aware filtering (`overpass.osm.ch` restricted to Switzerland/Liechtenstein), and persistent stats in `./data/overpass_mirror_stats.json`.
 - Added nightly `@Scheduled(cron = "0 0 3 * * *")` incremental segment import in `CitySegmentImportService`.
 - Added Geofabrik PBF Manager (`GeofabrikPbfService`, `AdminController`, `AdminPage`) with sequential download queue, HTTP `Range` pause/resume, speed & ETA reporting, `osmium` import, and manual file deletion.
+
+
+## 2026-12-13 — UX Polish, Route Optimizer Refinement & Discovery Resilience
+- **Cities & Activities UI (`mobile/`):**
+  - Updated Cities sorting to default to street-count coverage (`coveredStreets / totalStreets`) with secondary sorting by distance coverage (`coveredLengthM / totalLengthM`) and name, added `In progress` filter, summary card, dual color-coded progress bars, and `Plan route here` quick jump to Routes.
+  - Upgraded Activities to Strava-style cards with configurable `Mini-maps` polyline preview, city name lookup (`ST_StartPoint` × `cities.boundary`), and persistent `localStorage` preferences for theme, sort, filter, and mini-maps.
+  - Added Dark Mode theme polish, responsive `960px` max-width container in `AdminPage`, `ApiClient` / repository classes, `EmptyStateView`, and Flutter unit tests (`models_test.dart`).
+- **Route Optimizer (`RouteOptimizerService.kt`, `RouteController.kt`, `route_planner_page.dart`):**
+  - Fixed back-and-forth oscillation and premature stopping via `shortestPathToNearestUncovered` bridging, increased variant diversity (`jitter = 700.0`), boosted street completion bonuses, and added explicit `end` (±5%) vs. open-end (`targetKm`) distance rules.
+  - Added intermediate `waypoints`, Nominatim address search & autocomplete, saved start presets, variant comparison chips, map legend, and clicking a street to center & highlight its polyline on the map.
+- **Discovery Resilience & Tests (`CityAutoDiscoveryService.kt`, `V5__city_discovery_cells.sql`, `StreetsTrackerApplication.kt`):**
+  - Replaced in-memory `attemptedCells` with persistent `city_discovery_cells` tracking and exponential backoff (`2–64 min`), enforced `(name, country)` city uniqueness, added `flyway.repair()` on startup, exposed `/admin/jobs/discovery/errors` & `/retry` in Admin, and added `CityAutoDiscoveryServiceTest` & `BatchUploadWatcherServiceTest`.

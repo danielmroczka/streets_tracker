@@ -2590,6 +2590,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component12",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "component2",
         "parameterTypes": [ ]
       },
@@ -2634,6 +2638,7 @@
           "java.util.List",
           "java.util.List",
           "java.util.Map",
+          "java.util.Map",
           "java.util.List"
         ]
       },
@@ -2650,6 +2655,7 @@
           "java.util.List",
           "java.util.List",
           "java.util.List",
+          "java.util.Map",
           "java.util.Map",
           "java.util.List",
           "int",
@@ -2694,6 +2700,10 @@
       },
       {
         "name": "getStreetNames",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStreetPolylines",
         "parameterTypes": [ ]
       },
       {

@@ -65,6 +65,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   List<LatLng> _routePoints = [];
   List<({List<LatLng> points, bool isRepetition})> _routeSegments = [];
   Map<String, LatLng> _streetCenters = {};
+  Map<String, List<List<LatLng>>> _streetPolylines = {};
   String? _selectedStreetName;
 
   @override
@@ -335,6 +336,18 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         (k, v) => MapEntry(
           k,
           LatLng((v['lat'] as num).toDouble(), (v['lon'] as num).toDouble()),
+        ),
+      );
+      final rawPolylines = data['streetPolylines'] as Map<String, dynamic>? ?? {};
+      _streetPolylines = rawPolylines.map(
+        (k, v) => MapEntry(
+          k,
+          (v as List<dynamic>)
+              .map((line) => (line as List<dynamic>)
+                  .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                  .toList())
+              .where((line) => line.length >= 2)
+              .toList(),
         ),
       );
       _selectedStreetName = null;
@@ -768,6 +781,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         color: Colors.blueAccent,
                       ),
                     ],
+                  ),
+                if (_selectedStreetName != null &&
+                    (_streetPolylines[_selectedStreetName]?.isNotEmpty ?? false))
+                  PolylineLayer(
+                    polylines: _streetPolylines[_selectedStreetName]!
+                        .map((pts) => Polyline(
+                              points: pts,
+                              strokeWidth: 8.5,
+                              color: Colors.amberAccent,
+                            ))
+                        .toList(),
                   ),
                 MarkerLayer(
                   markers: [
