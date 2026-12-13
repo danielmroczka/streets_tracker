@@ -1701,7 +1701,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${(act.activityType ?? 'walk').toUpperCase()}${dateStr.isNotEmpty ? ' • $dateStr' : ''}',
+                      '${normalizeActivityType(act.activityType)}${dateStr.isNotEmpty ? ' • $dateStr' : ''}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

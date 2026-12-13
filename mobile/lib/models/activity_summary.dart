@@ -1,4 +1,27 @@
 /// Immutable model for an imported GPX/Strava activity.
+String normalizeActivityType(String? raw) {
+  final v = raw?.trim().toLowerCase() ?? '';
+  if (v.isEmpty) return 'WALK';
+  switch (v) {
+    case 'walk':
+    case 'walking':
+      return 'WALK';
+    case 'hike':
+    case 'hiking':
+      return 'HIKE';
+    case 'run':
+    case 'running':
+    case 'virtualrun':
+      return 'RUN';
+    case 'trail_run':
+    case 'trail run':
+    case 'trailrun':
+      return 'TRAIL RUN';
+    default:
+      return raw!.trim().toUpperCase();
+  }
+}
+
 class ActivitySummary {
   final int id;
   final String? name;

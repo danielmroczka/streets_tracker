@@ -216,7 +216,7 @@ class _LifeMapPageState extends State<LifeMapPage> {
                                   ))
                               .toList(),
                         ),
-                        if (_selectedTrack != null)
+                        if (_selectedTrack != null) ...[
                           PolylineLayer(
                             polylines: [
                               Polyline(
@@ -231,6 +231,37 @@ class _LifeMapPageState extends State<LifeMapPage> {
                               ),
                             ],
                           ),
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: _selectedTrack!.points.first,
+                                width: 28,
+                                height: 28,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.green,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 2),
+                                  ),
+                                  child: const Icon(Icons.play_arrow, color: Colors.white, size: 16),
+                                ),
+                              ),
+                              Marker(
+                                point: _selectedTrack!.points.last,
+                                width: 28,
+                                height: 28,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.red,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 2),
+                                  ),
+                                  child: const Icon(Icons.flag, color: Colors.white, size: 15),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     );
                   },
@@ -332,7 +363,7 @@ class _LifeMapPageState extends State<LifeMapPage> {
                                               if (_selectedTrack!.distanceM != null)
                                                 '${(_selectedTrack!.distanceM! / 1000).toStringAsFixed(2)} km',
                                               if (_selectedTrack!.activityType != null)
-                                                _selectedTrack!.activityType!.toUpperCase(),
+                                                normalizeActivityType(_selectedTrack!.activityType),
                                             ].join(' • '),
                                             style: Theme.of(context).textTheme.bodySmall,
                                           ),
