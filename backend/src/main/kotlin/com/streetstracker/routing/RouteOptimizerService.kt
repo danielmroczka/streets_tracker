@@ -230,6 +230,16 @@ class RouteOptimizerService(
         }
 
         // Phase 1: Explore high-reward (unwalked) edges while keeping enough budget to reach targetKey
+        val minRequiredM = if (hasExplicitEnd) {
+            currentDistM + (distToTarget[currentKey] ?: 0.0)
+        } else {
+            0.0
+        }
+        val effectiveMaxBudgetM = if (hasExplicitEnd && minRequiredM > maxBudgetM) {
+            minRequiredM * 1.02
+        } else {
+            maxBudgetM
+        }
         val maxSteps = 1500
         for (step in 0 until maxSteps) {
             val candidates = adjacency[currentKey].orEmpty()
@@ -240,14 +250,14 @@ class RouteOptimizerService(
 
             for (edge in candidates) {
                 val nextDist = currentDistM + edge.lengthM
-                if (nextDist > maxBudgetM) continue
+                if (nextDist > effectiveMaxBudgetM) continue
 
                 val returnDist = if (hasExplicitEnd) {
                     distToTarget[edge.to] ?: Double.POSITIVE_INFINITY
                 } else {
                     0.0
                 }
-                if (returnDist.isInfinite() || nextDist + returnDist > maxBudgetM) continue
+                if (returnDist.isInfinite() || nextDist + returnDist > effectiveMaxBudgetM) continue
 
                 // Prefer unvisited segments with high uncovered length; adapt weights to requested mode
                 val alreadyInRoute = edge.segmentId in visitedSegmentIds
@@ -315,7 +325,7 @@ class RouteOptimizerService(
                     hasExplicitEnd = hasExplicitEnd,
                     distToTarget = distToTarget,
                     visitedSegmentIds = visitedSegmentIds,
-                    remainingBudgetM = maxBudgetM - currentDistM
+                    remainingBudgetM = effectiveMaxBudgetM - currentDistM
                 )
                 if (bridge.isEmpty()) break
                 for (edge in bridge) {

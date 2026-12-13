@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'models/map_colors.dart';
+import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
 class RoutePlannerPage extends StatefulWidget {
   const RoutePlannerPage({
@@ -56,13 +57,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   int _variant = 0;
   String _pickMode = 'start';
   String _optimizeMode = 'complete';
-  bool _showCoords = false;
   bool _showControls = true;
   bool _showReport = true;
   bool _showWalkedRoads = false;
   bool _loading = false;
   Timer? _autocompleteTimer;
   List<({String label, double lat, double lon})> _addressSuggestions = [];
+  List<({String label, double lat, double lon})> _favoriteAddresses = [];
   String? _error;
   final List<LatLng> _waypoints = [];
   int? _movingWaypointIndex;
@@ -94,6 +95,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   @override
   void initState() {
     super.initState();
+    _loadFavoriteAddresses();
     widget.targetPlaceNotifier?.addListener(_onTargetPlaceChanged);
   }
 
@@ -104,6 +106,52 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _pickMode = 'start';
       _geocodeAndSetPoint(place);
     }
+  }
+
+  void _loadFavoriteAddresses() {
+    final raw = loadPref('route_favorite_addresses');
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      _favoriteAddresses = list
+          .map((e) => (
+                label: e['label'].toString(),
+                lat: (e['lat'] as num).toDouble(),
+                lon: (e['lon'] as num).toDouble(),
+              ))
+          .toList();
+    } catch (_) {}
+  }
+
+  void _saveFavoriteAddress(String label, double lat, double lon) {
+    final clean = label.trim();
+    if (clean.isEmpty) return;
+    setState(() {
+      _favoriteAddresses.removeWhere((f) => f.label.toLowerCase() == clean.toLowerCase());
+      _favoriteAddresses.insert(0, (label: clean, lat: lat, lon: lon));
+      if (_favoriteAddresses.length > 15) {
+        _favoriteAddresses = _favoriteAddresses.sublist(0, 15);
+      }
+    });
+    savePref(
+      'route_favorite_addresses',
+      jsonEncode(_favoriteAddresses.map((f) => {'label': f.label, 'lat': f.lat, 'lon': f.lon}).toList()),
+    );
+  }
+
+  void _removeFavoriteAddress(String label) {
+    setState(() {
+      _favoriteAddresses.removeWhere((f) => f.label.toLowerCase() == label.toLowerCase());
+      _addressSuggestions.removeWhere((s) => s.label.toLowerCase() == label.toLowerCase());
+    });
+    savePref(
+      'route_favorite_addresses',
+      jsonEncode(_favoriteAddresses.map((f) => {'label': f.label, 'lat': f.lat, 'lon': f.lon}).toList()),
+    );
+  }
+
+  bool _isFavorite(({String label, double lat, double lon}) item) {
+    return _favoriteAddresses.any((f) => f.label.toLowerCase() == item.label.toLowerCase());
   }
 
   @override
@@ -156,8 +204,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             final db = dist.as(LengthUnit.Meter, refPoint, LatLng(b.lat, b.lon));
             return da.compareTo(db);
           });
+          final qLower = q.toLowerCase();
+          final favMatches = _favoriteAddresses
+              .where((f) => f.label.toLowerCase().contains(qLower))
+              .toList();
+          final favLabels = favMatches.map((f) => f.label.toLowerCase()).toSet();
+          final combined = [
+            ...favMatches,
+            ...parsed.where((p) => !favLabels.contains(p.label.split(',').first.toLowerCase())),
+          ];
           setState(() {
-            _addressSuggestions = parsed;
+            _addressSuggestions = combined;
           });
         }
       } catch (_) {}
@@ -270,6 +327,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       final first = list.first as Map<String, dynamic>;
       final lat = double.parse(first['lat'].toString());
       final lon = double.parse(first['lon'].toString());
+      _saveFavoriteAddress(query, lat, lon);
       _applyPoint(lat, lon, label: query);
     } catch (e) {
       setState(() => _error = 'Failed to geocode address: $e');
@@ -486,11 +544,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             tooltip: _showControls ? 'Collapse controls (maximize map)' : 'Expand controls',
             onPressed: () => setState(() => _showControls = !_showControls),
           ),
-          IconButton(
-            icon: Icon(_showCoords ? Icons.expand_less : Icons.tune),
-            tooltip: _showCoords ? 'Hide coordinates' : 'Edit coordinates',
-            onPressed: () => setState(() => _showCoords = !_showCoords),
-          ),
         ],
       ),
       body: Column(
@@ -504,70 +557,18 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                if (_showCoords) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _startLatController,
-                          decoration: const InputDecoration(
-                            labelText: 'Start Lat',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _startLonController,
-                          decoration: const InputDecoration(
-                            labelText: 'Start Lon',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _endLatController,
-                          decoration: const InputDecoration(
-                            labelText: 'End Lat (optional)',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _endLonController,
-                          decoration: const InputDecoration(
-                            labelText: 'End Lon (optional)',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                ],
                 LayoutBuilder(
                   builder: (context, fieldConstraints) {
                     final startField = TextField(
                       controller: _startDisplayController,
-                      onTap: () => setState(() => _pickMode = 'start'),
+                      onTap: () => setState(() {
+                        _pickMode = 'start';
+                        if (_startDisplayController.text.trim().isEmpty && _favoriteAddresses.isNotEmpty) {
+                          _addressSuggestions = List.of(_favoriteAddresses);
+                        }
+                      }),
                       onChanged: (v) {
                         _pickMode = 'start';
                         _onAddressChanged(v);
@@ -611,7 +612,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     );
                     final endField = TextField(
                       controller: _endDisplayController,
-                      onTap: () => setState(() => _pickMode = 'end'),
+                      onTap: () => setState(() {
+                        _pickMode = 'end';
+                        if (_endDisplayController.text.trim().isEmpty && _favoriteAddresses.isNotEmpty) {
+                          _addressSuggestions = List.of(_favoriteAddresses);
+                        }
+                      }),
                       onChanged: (v) {
                         _pickMode = 'end';
                         _onAddressChanged(v);
@@ -656,11 +662,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       ),
                     );
                     final isWideFields = fieldConstraints.maxWidth >= 540;
-                    return Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
+                    final isSingleRowWide = fieldConstraints.maxWidth >= 960;
+                    final controls = <Widget>[
+                      if (!isSingleRowWide) ...[
                         SizedBox(
                           width: isWideFields ? 210 : fieldConstraints.maxWidth,
                           child: startField,
@@ -669,6 +673,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           width: isWideFields ? 210 : fieldConstraints.maxWidth,
                           child: endField,
                         ),
+                      ],
                         Tooltip(
                           message: _optimizeMode == 'complete'
                               ? 'Prioritizes finishing started and almost-completed streets'
@@ -850,7 +855,26 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           : const Icon(Icons.route, size: 17),
                       label: const Text('Optimize'),
                     ),
-                      ],
+                    ];
+                    if (isSingleRowWide) {
+                      return Row(
+                        children: [
+                          Expanded(child: startField),
+                          const SizedBox(width: 8),
+                          Expanded(child: endField),
+                          const SizedBox(width: 8),
+                          for (var i = 0; i < controls.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            controls[i],
+                          ],
+                        ],
+                      );
+                    }
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: controls,
                     );
                   },
                 ),
@@ -1160,18 +1184,33 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 separatorBuilder: (_, _) => const Divider(height: 1),
                                 itemBuilder: (context, index) {
                                   final item = _addressSuggestions[index];
+                                  final isFav = _isFavorite(item);
                                   return ListTile(
                                     dense: true,
                                     visualDensity: VisualDensity.compact,
-                                    leading: const Icon(Icons.place, size: 16),
+                                    leading: Icon(
+                                      isFav ? Icons.star : Icons.place,
+                                      size: 16,
+                                      color: isFav ? Colors.amber : null,
+                                    ),
                                     title: Text(
                                       item.label,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontSize: 12),
                                     ),
+                                    trailing: isFav
+                                        ? IconButton(
+                                            icon: const Icon(Icons.close, size: 14),
+                                            tooltip: 'Remove from favorites',
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                            onPressed: () => _removeFavoriteAddress(item.label),
+                                          )
+                                        : null,
                                     onTap: () {
                                       final shortLabel = item.label.split(',').first;
+                                      _saveFavoriteAddress(shortLabel, item.lat, item.lon);
                                       _applyPoint(item.lat, item.lon, label: shortLabel);
                                     },
                                   );
