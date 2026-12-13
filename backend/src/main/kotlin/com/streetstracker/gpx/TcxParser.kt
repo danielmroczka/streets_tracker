@@ -4,6 +4,9 @@ import org.springframework.stereotype.Component
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import javax.xml.stream.XMLInputFactory
 import javax.xml.stream.XMLStreamConstants
 
@@ -48,7 +51,7 @@ class TcxParser {
                         "Lap" -> {
                             if (startedAt == null) {
                                 startedAt = reader.getAttributeValue(null, "StartTime")
-                                    ?.let { runCatching { Instant.parse(it) }.getOrNull() }
+                                    ?.let { parseTimestamp(it) }
                             }
                         }
                         "Position" -> {
@@ -63,7 +66,7 @@ class TcxParser {
                     if (text.isNotEmpty()) {
                         when (currentElement) {
                             "Id" -> if (startedAt == null) {
-                                startedAt = runCatching { Instant.parse(text) }.getOrNull()
+                                startedAt = parseTimestamp(text)
                             }
                             "LatitudeDegrees" -> if (inPosition) lat = text.toDoubleOrNull()
                             "LongitudeDegrees" -> if (inPosition) lon = text.toDoubleOrNull()
@@ -90,4 +93,9 @@ class TcxParser {
             points = points
         )
     }
+
+    private fun parseTimestamp(text: String): Instant? =
+        runCatching { Instant.parse(text) }.getOrNull()
+            ?: runCatching { OffsetDateTime.parse(text).toInstant() }.getOrNull()
+            ?: runCatching { LocalDateTime.parse(text).toInstant(ZoneOffset.UTC) }.getOrNull()
 }

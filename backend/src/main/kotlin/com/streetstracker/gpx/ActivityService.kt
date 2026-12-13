@@ -160,7 +160,7 @@ class ActivityService(
                 .joinToString("") { "%02x".format(it) }
 
             val exists = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activities WHERE file_hash = ?",
+                "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND started_at IS NOT NULL",
                 Int::class.java,
                 hash
             ) ?: 0
@@ -171,6 +171,7 @@ class ActivityService(
                 recordIgnored(fileName, "Duplicate file hash", bytes)
                 continue
             }
+            jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
 
             val lower = fileName.lowercase()
             val parsed = runCatching {

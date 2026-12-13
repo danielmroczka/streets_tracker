@@ -46,7 +46,7 @@ class ActivityServiceTest {
 
         `when`(
             jdbc.queryForObject(
-                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ?"),
+                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ? AND started_at IS NOT NULL"),
                 eq(Int::class.java),
                 anyString()
             )
@@ -77,7 +77,7 @@ class ActivityServiceTest {
 
         `when`(
             jdbc.queryForObject(
-                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ?"),
+                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ? AND started_at IS NOT NULL"),
                 eq(Int::class.java),
                 anyString()
             )
@@ -112,7 +112,7 @@ class ActivityServiceTest {
 
         `when`(
             jdbc.queryForObject(
-                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ?"),
+                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ? AND started_at IS NOT NULL"),
                 eq(Int::class.java),
                 anyString()
             )
