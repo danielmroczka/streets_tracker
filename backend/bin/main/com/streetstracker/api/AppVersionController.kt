@@ -31,9 +31,16 @@ class AppVersionController(
     private val releasesDir: String
 ) {
 
+    private fun resolveApkPath(): Path {
+        val primary = Path.of(releasesDir, "streets-tracker-latest.apk")
+        if (Files.isRegularFile(primary)) return primary
+        val fallback = Path.of("backend", "data", "releases", "streets-tracker-latest.apk")
+        return if (Files.isRegularFile(fallback)) fallback else primary
+    }
+
     @GetMapping("/version")
     fun version(): AppVersionDto {
-        val apkPath = Path.of(releasesDir, "streets-tracker-latest.apk")
+        val apkPath = resolveApkPath()
         val apkAvailable = Files.isRegularFile(apkPath)
         return AppVersionDto(
             version = appVersion,
@@ -46,7 +53,7 @@ class AppVersionController(
 
     @GetMapping("/android/latest.apk")
     fun downloadLatestApk(): ResponseEntity<Resource> {
-        val apkPath = Path.of(releasesDir, "streets-tracker-latest.apk")
+        val apkPath = resolveApkPath()
         if (!Files.isRegularFile(apkPath)) {
             return ResponseEntity.notFound().build()
         }
