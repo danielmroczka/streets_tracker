@@ -335,15 +335,66 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   final _lonController = TextEditingController(text: '20.961315');
 
   bool _loading = false;
+  bool _showSidebar = true;
   String? _error;
   StreetCoverage? _currentStreet;
   List<StreetCoverage> _nearbyStreets = const [];
   final _streetMapController = MapController();
+  final _radiusController = TextEditingController(text: '500');
   int _radiusM = 500;
   bool _liveHunt = false;
+
+  void _applyRadiusText({bool triggerCheck = true}) {
+    final parsed = int.tryParse(_radiusController.text.trim());
+    if (parsed == null) return;
+    final clamped = parsed.clamp(50, 20000);
+    if (clamped.toString() != _radiusController.text.trim()) {
+      _radiusController.text = clamped.toString();
+    }
+    if (_radiusM != clamped) {
+      setState(() => _radiusM = clamped);
+    }
+    if (triggerCheck) {
+      _checkStreets();
+    }
+  }
   StreamSubscription<Position>? _liveHuntSub;
+  Timer? _addressTimer;
+  List<({String label, double lat, double lon})> _addressSuggestions = [];
   final Set<int> _selectedStreetIds = {};
   final Map<int, ({List<List<LatLng>> segments, List<List<LatLng>> covered})> _streetGeoms = {};
+
+  Future<void> _fetchStreetGeometry(int streetId) async {
+    if (_streetGeoms.containsKey(streetId)) return;
+    try {
+      final res = await http.get(Uri.parse('$apiBaseUrl/streets/$streetId/geometry'));
+      if (res.statusCode == 200 && mounted) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        List<List<LatLng>> parseList(String key) =>
+            (data[key] as List<dynamic>? ?? [])
+                .map((seg) => (seg as List<dynamic>)
+                    .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                    .toList())
+                .where((seg) => seg.length >= 2)
+                .toList();
+        setState(() {
+          _streetGeoms[streetId] = (
+            segments: parseList('segments'),
+            covered: parseList('coveredSegments'),
+          );
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadAllNearbyGeometries(List<int> ids) async {
+    const batchSize = 6;
+    for (int i = 0; i < ids.length; i += batchSize) {
+      if (!mounted) return;
+      final chunk = ids.sublist(i, (i + batchSize).clamp(0, ids.length));
+      await Future.wait(chunk.map(_fetchStreetGeometry));
+    }
+  }
 
   Future<void> _toggleStreetSelection(int streetId) async {
     setState(() {
@@ -353,35 +404,61 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
         _selectedStreetIds.add(streetId);
       }
     });
-
-    if (_selectedStreetIds.contains(streetId) && !_streetGeoms.containsKey(streetId)) {
-      try {
-        final res = await http.get(Uri.parse('$apiBaseUrl/streets/$streetId/geometry'));
-        if (res.statusCode == 200 && mounted) {
-          final data = jsonDecode(res.body) as Map<String, dynamic>;
-          List<List<LatLng>> parseList(String key) =>
-              (data[key] as List<dynamic>? ?? [])
-                  .map((seg) => (seg as List<dynamic>)
-                      .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
-                      .toList())
-                  .where((seg) => seg.length >= 2)
-                  .toList();
-          setState(() {
-            _streetGeoms[streetId] = (
-              segments: parseList('segments'),
-              covered: parseList('coveredSegments'),
-            );
-          });
-        }
-      } catch (_) {}
+    if (_selectedStreetIds.contains(streetId)) {
+      await _fetchStreetGeometry(streetId);
     }
   }
+
+  void _onAddressChanged(String value) {
+    _addressTimer?.cancel();
+    final q = value.trim();
+    if (q.length < 3) {
+      if (_addressSuggestions.isNotEmpty) {
+        setState(() => _addressSuggestions = []);
+      }
+      return;
+    }
+    _addressTimer = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+          'q': q,
+          'format': 'json',
+          'limit': '5',
+        });
+        final res = await http.get(
+          uri,
+          headers: {'User-Agent': 'com.streetstracker.mobile'},
+        );
+        if (res.statusCode == 200 && mounted) {
+          final list = jsonDecode(res.body) as List<dynamic>;
+          final refPoint = _streetMapController.camera.center;
+          const dist = Distance();
+          final parsed = list
+              .map((e) => (
+                    label: (e['display_name'] ?? '').toString(),
+                    lat: double.parse(e['lat'].toString()),
+                    lon: double.parse(e['lon'].toString()),
+                  ))
+              .toList();
+          parsed.sort((a, b) {
+            final da = dist.as(LengthUnit.Meter, refPoint, LatLng(a.lat, a.lon));
+            final db = dist.as(LengthUnit.Meter, refPoint, LatLng(b.lat, b.lon));
+            return da.compareTo(db);
+          });
+          setState(() => _addressSuggestions = parsed);
+        }
+      } catch (_) {}
+    });
+  }
+
   @override
   void dispose() {
     _liveHuntSub?.cancel();
+    _addressTimer?.cancel();
     _addressController.dispose();
     _latController.dispose();
     _lonController.dispose();
+    _radiusController.dispose();
     super.dispose();
   }
 
@@ -400,8 +477,12 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
       );
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
-        _latController.text = (data['lat'] as num).toDouble().toStringAsFixed(6);
-        _lonController.text = (data['lon'] as num).toDouble().toStringAsFixed(6);
+        final lat = (data['lat'] as num).toDouble();
+        final lon = (data['lon'] as num).toDouble();
+        _latController.text = lat.toStringAsFixed(6);
+        _lonController.text = lon.toStringAsFixed(6);
+        _addressSuggestions = [];
+        _streetMapController.move(LatLng(lat, lon), 15);
         await _checkStreets();
       } else {
         setState(() {
@@ -414,48 +495,6 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
         _error = 'Geocode error: $e';
         _loading = false;
       });
-    }
-  }
-
-  Future<void> _pickOnMap() async {
-    final initialLat = double.tryParse(_latController.text.trim()) ?? 52.224522;
-    final initialLon = double.tryParse(_lonController.text.trim()) ?? 20.961315;
-
-    final picked = await Navigator.of(context).push<LatLng>(
-      MaterialPageRoute(
-        builder: (ctx) => Scaffold(
-          appBar: AppBar(title: const Text('Tap on map to pick point')),
-          body: FlutterMap(
-            options: MapOptions(
-              initialCenter: LatLng(initialLat, initialLon),
-              initialZoom: 14,
-              onTap: (_, latLng) => Navigator.of(ctx).pop(latLng),
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.streetstracker.app',
-              ),
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: LatLng(initialLat, initialLon),
-                    width: 40,
-                    height: 40,
-                    child: const Icon(Icons.location_on, color: Colors.red, size: 36),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (picked != null) {
-      _latController.text = picked.latitude.toStringAsFixed(6);
-      _lonController.text = picked.longitude.toStringAsFixed(6);
-      await _checkStreets();
     }
   }
 
@@ -476,6 +515,8 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
       final pos = await Geolocator.getCurrentPosition();
       _latController.text = pos.latitude.toStringAsFixed(6);
       _lonController.text = pos.longitude.toStringAsFixed(6);
+      _addressController.text = 'GPS (${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)})';
+      _addressSuggestions = [];
       _streetMapController.move(LatLng(pos.latitude, pos.longitude), 15);
       await _checkStreets();
     } catch (e) {
@@ -527,11 +568,19 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
             .toList();
       }
 
+      final allIds = <int>[
+        if (current != null) current.streetId,
+        ...nearby.map((s) => s.streetId),
+      ];
       setState(() {
         _currentStreet = current;
         _nearbyStreets = nearby;
+        _selectedStreetIds
+          ..clear()
+          ..addAll(allIds);
         _loading = false;
       });
+      _loadAllNearbyGeometries(allIds);
     } catch (e) {
       setState(() {
         _error = 'Backend error: $e';
@@ -543,68 +592,86 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Streets Tracker — Check')),
+      appBar: AppBar(
+        title: const Text('Street Check'),
+        actions: [
+          IconButton(
+            icon: Icon(_showSidebar ? Icons.view_sidebar : Icons.view_sidebar_outlined),
+            tooltip: _showSidebar ? 'Hide Nearby Streets' : 'Show Nearby Streets',
+            onPressed: () => setState(() => _showSidebar = !_showSidebar),
+          ),
+        ],
+      ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380),
                   child: TextField(
                     controller: _addressController,
-                    decoration: const InputDecoration(
-                      labelText: 'Address (e.g. Marszałkowska 1, Warszawa)',
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      labelText: 'Address or tap map',
+                      hintText: 'Type address (e.g. Marszałkowska 1)...',
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      prefixIcon: IconButton(
+                        icon: const Icon(Icons.my_location, size: 18),
+                        tooltip: 'Use current GPS',
+                        onPressed: _loading ? null : _useLiveGps,
+                      ),
+                      suffixIcon: _addressController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close, size: 16),
+                              tooltip: 'Clear address',
+                              onPressed: () => setState(() {
+                                _addressController.clear();
+                                _addressSuggestions = [];
+                              }),
+                            )
+                          : null,
                     ),
+                    textInputAction: TextInputAction.search,
+                    onChanged: _onAddressChanged,
                     onSubmitted: (_) => _loading ? null : _searchAddress(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  onPressed: _loading ? null : _searchAddress,
-                  icon: const Icon(Icons.location_searching),
-                  tooltip: 'Find address',
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _latController,
-                    decoration: const InputDecoration(labelText: 'Latitude'),
-                    keyboardType: TextInputType.number,
+                SizedBox(
+                  width: 88,
+                  child: Focus(
+                    onFocusChange: (hasFocus) {
+                      if (!hasFocus) _applyRadiusText(triggerCheck: true);
+                    },
+                    child: TextField(
+                      controller: _radiusController,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        suffixText: 'm',
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (v) {
+                        final parsed = int.tryParse(v.trim());
+                        if (parsed != null && parsed >= 50 && parsed <= 20000) {
+                          setState(() => _radiusM = parsed);
+                        }
+                      },
+                      onSubmitted: (_) => _applyRadiusText(triggerCheck: true),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _lonController,
-                    decoration: const InputDecoration(labelText: 'Longitude'),
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _loading ? null : _checkStreets,
-                  icon: const Icon(Icons.search),
-                  label: const Text('Check Street'),
-                ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: _loading ? null : _useLiveGps,
-                  icon: const Icon(Icons.my_location),
-                  label: const Text('Use GPS'),
-                ),
-                const SizedBox(width: 6),
                 FilterChip(
                   label: const Text('Live Hunt'),
+                  visualDensity: VisualDensity.compact,
                   selected: _liveHunt,
                   onSelected: (enabled) {
                     _liveHuntSub?.cancel();
@@ -617,174 +684,247 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                         if (!mounted) return;
                         _latController.text = pos.latitude.toStringAsFixed(6);
                         _lonController.text = pos.longitude.toStringAsFixed(6);
+                        _addressController.text =
+                            'GPS (${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)})';
                         _streetMapController.move(LatLng(pos.latitude, pos.longitude), 15);
                         _checkStreets();
                       });
                     }
                   },
                 ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: _loading ? null : _pickOnMap,
-                  icon: const Icon(Icons.pin_drop_outlined),
-                  label: const Text('Pick on Map'),
-                ),
-                const SizedBox(width: 8),
-                DropdownButton<int>(
-                  value: _radiusM,
-                  items: const [200, 500, 1000, 2000]
-                      .map((r) => DropdownMenuItem(value: r, child: Text('${r}m')))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => _radiusM = v);
-                  },
+                FilledButton.icon(
+                  onPressed: _loading ? null : _checkStreets,
+                  icon: const Icon(Icons.search, size: 17),
+                  label: const Text('Check'),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            if (_addressSuggestions.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380, maxHeight: 150),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      border: Border.all(color: Theme.of(context).dividerColor),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _addressSuggestions.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final item = _addressSuggestions[index];
+                        return ListTile(
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          leading: const Icon(Icons.place, size: 16),
+                          title: Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onTap: () {
+                            _addressController.text = item.label.split(',').first;
+                            _latController.text = item.lat.toStringAsFixed(6);
+                            _lonController.text = item.lon.toStringAsFixed(6);
+                            setState(() => _addressSuggestions = []);
+                            _streetMapController.move(LatLng(item.lat, item.lon), 15);
+                            _checkStreets();
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.red)),
             if (_currentStreet != null) ...[
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Current: ${_currentStreet!.streetName}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      LinearProgressIndicator(value: _currentStreet!.coveredRatio),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${_currentStreet!.coveredPercent}% covered '
-                        '(${_currentStreet!.coveredLengthM.round()}m / '
-                        '${_currentStreet!.totalLengthM.round()}m) — '
-                        '${_currentStreet!.remainingLengthM.round()}m left',
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FlutterMap(
-                      mapController: _streetMapController,
-                      options: MapOptions(
-                        initialCenter: LatLng(
-                          double.tryParse(_latController.text) ?? 52.2297,
-                          double.tryParse(_lonController.text) ?? 21.0122,
-                        ),
-                        initialZoom: 15,
-                        onTap: (_, point) {
-                          setState(() {
-                            _latController.text = point.latitude.toStringAsFixed(5);
-                            _lonController.text = point.longitude.toStringAsFixed(5);
-                          });
-                        },
-                      ),
-                      children: [
-                        TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.streetstracker.mobile',
-                        ),
-                        PolylineLayer(
-                          polylines: [
-                            for (final id in _selectedStreetIds)
-                              if (_streetGeoms[id] != null) ...[
-                                for (final seg in _streetGeoms[id]!.segments)
-                                  Polyline(points: seg, strokeWidth: 5.0, color: Colors.redAccent),
-                                for (final cov in _streetGeoms[id]!.covered)
-                                  Polyline(points: cov, strokeWidth: 5.5, color: Colors.green),
-                              ],
-                          ],
-                        ),
-                        if (double.tryParse(_latController.text) != null &&
-                            double.tryParse(_lonController.text) != null)
-                          MarkerLayer(
-                            markers: [
-                              Marker(
-                                point: LatLng(
-                                  double.parse(_latController.text),
-                                  double.parse(_lonController.text),
-                                ),
-                                width: 32,
-                                height: 32,
-                                child: const Icon(Icons.my_location, color: Colors.blueAccent, size: 28),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 320,
-                    child: Card(
-                      margin: const EdgeInsets.only(left: 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Card(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Row(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Nearby Streets (${_nearbyStreets.length})',
+                                  'Current: ${_currentStreet!.streetName} (${_currentStreet!.coveredPercent}%)',
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
-                                if (_selectedStreetIds.isNotEmpty)
-                                  TextButton(
-                                    onPressed: () => setState(() => _selectedStreetIds.clear()),
-                                    child: const Text('Clear'),
-                                  ),
+                                const SizedBox(height: 4),
+                                LinearProgressIndicator(value: _currentStreet!.coveredRatio),
                               ],
                             ),
                           ),
-                          const Divider(height: 1),
-                          Expanded(
-                            child: ListView.builder(
-                              itemCount: _nearbyStreets.length,
-                              itemBuilder: (context, index) {
-                                final s = _nearbyStreets[index];
-                                final isSelected = _selectedStreetIds.contains(s.streetId);
-                                return ListTile(
-                                  dense: true,
-                                  selected: isSelected,
-                                  selectedTileColor: Theme.of(context)
-                                      .colorScheme
-                                      .primaryContainer
-                                      .withValues(alpha: 0.45),
-                                  onTap: () => _toggleStreetSelection(s.streetId),
-                                  leading: Icon(
-                                    isSelected ? Icons.visibility : Icons.visibility_off_outlined,
-                                    size: 18,
-                                    color: isSelected
-                                        ? Theme.of(context).colorScheme.primary
-                                        : null,
-                                  ),
-                                  title: Text(s.streetName, style: const TextStyle(fontSize: 13)),
-                                  subtitle: Text(
-                                    '${s.coveredPercent}% covered • ${s.remainingLengthM.round()}m left',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  trailing: Text('${s.distanceToUserM?.round() ?? 0}m'),
-                                );
-                              },
-                            ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${_currentStreet!.coveredLengthM.round()}m / ${_currentStreet!.totalLengthM.round()}m (${_currentStreet!.remainingLengthM.round()}m left)',
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
                     ),
                   ),
-                ],
+                ),
+              ),
+            ],
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final mapWidget = FlutterMap(
+                    mapController: _streetMapController,
+                    options: MapOptions(
+                      initialCenter: LatLng(
+                        double.tryParse(_latController.text) ?? 52.2297,
+                        double.tryParse(_lonController.text) ?? 21.0122,
+                      ),
+                      initialZoom: 15,
+                      onTap: (_, point) {
+                        setState(() {
+                          _latController.text = point.latitude.toStringAsFixed(5);
+                          _lonController.text = point.longitude.toStringAsFixed(5);
+                          _addressController.text =
+                              '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
+                          _addressSuggestions = [];
+                        });
+                        _checkStreets();
+                      },
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.streetstracker.mobile',
+                      ),
+                      PolylineLayer(
+                        polylines: [
+                          for (final id in _selectedStreetIds)
+                            if (_streetGeoms[id] != null) ...[
+                              for (final seg in _streetGeoms[id]!.segments)
+                                Polyline(points: seg, strokeWidth: 5.0, color: Colors.redAccent),
+                              for (final cov in _streetGeoms[id]!.covered)
+                                Polyline(points: cov, strokeWidth: 5.5, color: Colors.green),
+                            ],
+                        ],
+                      ),
+                      if (double.tryParse(_latController.text) != null &&
+                          double.tryParse(_lonController.text) != null)
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: LatLng(
+                                double.parse(_latController.text),
+                                double.parse(_lonController.text),
+                              ),
+                              width: 32,
+                              height: 32,
+                              child: const Icon(Icons.my_location, color: Colors.blueAccent, size: 28),
+                            ),
+                          ],
+                        ),
+                    ],
+                  );
+                  if (!_showSidebar) return mapWidget;
+                  final sidebar = Card(
+                    margin: EdgeInsets.only(
+                      left: constraints.maxWidth >= 720 ? 8 : 0,
+                      top: constraints.maxWidth >= 720 ? 0 : 8,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Nearby Streets (${_nearbyStreets.length})',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              if (_selectedStreetIds.isNotEmpty)
+                                TextButton(
+                                  onPressed: () => setState(() => _selectedStreetIds.clear()),
+                                  child: const Text('Clear'),
+                                )
+                              else if (_nearbyStreets.isNotEmpty)
+                                TextButton(
+                                  onPressed: () {
+                                    final allIds = <int>[
+                                      if (_currentStreet != null) _currentStreet!.streetId,
+                                      ..._nearbyStreets.map((s) => s.streetId),
+                                    ];
+                                    setState(() => _selectedStreetIds.addAll(allIds));
+                                    _loadAllNearbyGeometries(allIds);
+                                  },
+                                  child: const Text('Select all'),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: _nearbyStreets.length,
+                            itemBuilder: (context, index) {
+                              final s = _nearbyStreets[index];
+                              final isSelected = _selectedStreetIds.contains(s.streetId);
+                              return ListTile(
+                                dense: true,
+                                selected: isSelected,
+                                selectedTileColor: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer
+                                    .withValues(alpha: 0.45),
+                                onTap: () => _toggleStreetSelection(s.streetId),
+                                leading: Icon(
+                                  isSelected ? Icons.visibility : Icons.visibility_off_outlined,
+                                  size: 18,
+                                  color: isSelected
+                                      ? Theme.of(context).colorScheme.primary
+                                      : null,
+                                ),
+                                title: Text(s.streetName, style: const TextStyle(fontSize: 13)),
+                                subtitle: Text(
+                                  '${s.coveredPercent}% covered • ${s.remainingLengthM.round()}m left',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                trailing: Text('${s.distanceToUserM?.round() ?? 0}m'),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (constraints.maxWidth >= 720) {
+                    return Row(
+                      children: [
+                        Expanded(child: mapWidget),
+                        SizedBox(width: 300, child: sidebar),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      Expanded(flex: 6, child: mapWidget),
+                      Expanded(flex: 4, child: sidebar),
+                    ],
+                  );
+                },
               ),
             ),
           ],

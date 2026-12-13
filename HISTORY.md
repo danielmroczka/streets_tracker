@@ -132,3 +132,5 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added mode hover tooltips, distinct user-selected `End` vs. auto-finish markers, centered Admin tabs, clean `#/<tab>` URL persistence on refresh, and zero-warning Kotlin compilation.
 - **Documentation & Tooling Files (`.editorconfig`, `RUNBOOK.md`, `docs/adr/0001-local-first-postgis-and-event-driven-coverage.md`, `web_drop_web.dart`):**
   - Added `.editorconfig` (LF endings and consistent Kotlin/Dart indentation), `RUNBOOK.md` (Linux/Docker/PWA/APK operations), ADR `0001`, and browser drag-and-drop `.gpx`/`.tcx` upload on `ActivitiesPage`.
+- **UX Requirements Update (`SPEC.md`):**
+  - Added explicit UX layout principles: maximize map area on screen, minimize unnecessary empty whitespace, and size edit/input fields only as wide as needed.

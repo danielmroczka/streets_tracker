@@ -33,9 +33,26 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _endLonController = TextEditingController();
   final _startDisplayController = TextEditingController(text: '52.22970, 21.01220');
   final _endDisplayController = TextEditingController();
+  final _targetKmController = TextEditingController(text: '5.0');
   final _mapController = MapController();
 
   double _targetKm = 5.0;
+
+  void _applyTargetKmText() {
+    final parsed = double.tryParse(_targetKmController.text.replaceAll(',', '.').trim());
+    if (parsed == null) return;
+    final clamped = parsed.clamp(0.5, 50.0);
+    final formatted = clamped.toStringAsFixed(1);
+    if (formatted != _targetKmController.text.trim()) {
+      _targetKmController.text = formatted;
+    }
+    if ((_targetKm - clamped).abs() > 1e-6) {
+      setState(() {
+        _targetKm = clamped;
+        _resetRouteHistory();
+      });
+    }
+  }
   int _variant = 0;
   String _pickMode = 'start';
   String _optimizeMode = 'complete';
@@ -98,6 +115,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _endLonController.dispose();
     _startDisplayController.dispose();
     _endDisplayController.dispose();
+    _targetKmController.dispose();
     _autocompleteTimer?.cancel();
     super.dispose();
   }
@@ -753,17 +771,46 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           _evaluateCustomRoute();
                         },
                       ),
-                    Text('${_targetKm.toStringAsFixed(1)} km', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     SizedBox(
-                      width: 140,
+                      width: 82,
+                      child: Focus(
+                        onFocusChange: (hasFocus) {
+                          if (!hasFocus) _applyTargetKmText();
+                        },
+                        child: TextField(
+                          controller: _targetKmController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                            suffixText: 'km',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (v) {
+                            final parsed = double.tryParse(v.replaceAll(',', '.').trim());
+                            if (parsed != null && parsed >= 0.5 && parsed <= 50.0) {
+                              setState(() {
+                                _targetKm = parsed;
+                                _resetRouteHistory();
+                              });
+                            }
+                          },
+                          onSubmitted: (_) => _applyTargetKmText(),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 130,
                       child: Slider(
-                        value: _targetKm,
-                        min: 1.0,
-                        max: 25.0,
-                        divisions: 48,
+                        value: _targetKm.clamp(0.5, 50.0),
+                        min: 0.5,
+                        max: 50.0,
+                        divisions: 99,
                         label: '${_targetKm.toStringAsFixed(1)} km',
                         onChanged: (v) => setState(() {
                           _targetKm = v;
+                          _targetKmController.text = v.toStringAsFixed(1);
                           _resetRouteHistory();
                         }),
                       ),

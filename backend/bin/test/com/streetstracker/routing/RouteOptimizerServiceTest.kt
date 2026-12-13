@@ -143,4 +143,81 @@ class RouteOptimizerServiceTest {
         val localRes = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.3, mode = "local")
         assertEquals("Near St", localRes.streetNames.first())
     }
+
+    @Test
+    fun `buildGraph splits segments at intermediate intersection vertices`() {
+        val p0 = TrackPoint(52.23000, 21.01000)
+        val pMid = TrackPoint(52.23100, 21.01000)
+        val pEnd = TrackPoint(52.23200, 21.01000)
+        val pCross = TrackPoint(52.23100, 21.01200)
+        val segments = listOf(
+            GraphSegment(1L, "Main Ave", 240.0, 0.0, listOf(p0, pMid, pEnd)),
+            GraphSegment(2L, "Cross St", 160.0, 0.0, listOf(pMid, pCross))
+        )
+
+        val result = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.5, mode = "no_repeat")
+        assertTrue(result.streetNames.contains("Main Ave"))
+        assertTrue(result.streetNames.contains("Cross St"))
+    }
+
+    @Test
+    fun `complete mode prioritizes finishing almost-completed street over starting new street`() {
+        val pStart = TrackPoint(52.23000, 21.01000)
+        val pAlmost = TrackPoint(52.23120, 21.01000)
+        val pBrandNew = TrackPoint(52.23000, 21.01150)
+        val segments = listOf(
+            // Almost completed street (85% covered -> 15% remaining, nearCompletionBonus = 1000)
+            GraphSegment(1L, "Almost Done St", 150.0, 0.85, listOf(pStart, pAlmost)),
+            // Brand new street (0% covered, 150m -> newReward * 3 = 450)
+            GraphSegment(2L, "Brand New St", 150.0, 0.0, listOf(pStart, pBrandNew))
+        )
+
+        val result = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.2, mode = "complete")
+        assertEquals("Almost Done St", result.streetNames.first())
+    }
+
+    @Test
+    fun `local mode fills nearby streets within ring before expanding outward`() {
+        val pStart = TrackPoint(52.23000, 21.01000)
+        val pRingA = TrackPoint(52.23100, 21.01000)
+        val pRingB = TrackPoint(52.23100, 21.01120)
+        val pFarOut = TrackPoint(52.23700, 21.01000)
+        val segments = listOf(
+            GraphSegment(1L, "Inner Ring A", 120.0, 0.0, listOf(pStart, pRingA)),
+            GraphSegment(2L, "Inner Ring B", 100.0, 0.0, listOf(pRingA, pRingB)),
+            GraphSegment(3L, "Far Arterial", 800.0, 0.0, listOf(pStart, pFarOut))
+        )
+
+        val result = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.25, mode = "local")
+        assertTrue(result.streetNames.contains("Inner Ring A"))
+        assertTrue(result.streetNames.contains("Inner Ring B"))
+        assertTrue(!result.streetNames.contains("Far Arterial"))
+    }
+
+    @Test
+    fun `no_repeat mode avoids already-walked segments when unwalked path exists`() {
+        val pStart = TrackPoint(52.23000, 21.01000)
+        val pWalked = TrackPoint(52.23100, 21.01000)
+        val pGoal = TrackPoint(52.23200, 21.01000)
+        val pAlt = TrackPoint(52.23100, 21.01200)
+        val segments = listOf(
+            GraphSegment(1L, "Walked Shortcut 1", 110.0, 1.0, listOf(pStart, pWalked)),
+            GraphSegment(2L, "Walked Shortcut 2", 110.0, 1.0, listOf(pWalked, pGoal)),
+            GraphSegment(3L, "Fresh Detour 1", 180.0, 0.0, listOf(pStart, pAlt)),
+            GraphSegment(4L, "Fresh Detour 2", 180.0, 0.0, listOf(pAlt, pGoal))
+        )
+
+        val result = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.23000,
+            startLon = 21.01000,
+            targetKm = 0.4,
+            endLat = 52.23200,
+            endLon = 21.01000,
+            mode = "no_repeat"
+        )
+        assertEquals(0.0, result.repetitionKm)
+        assertTrue(result.streetNames.contains("Fresh Detour 1"))
+        assertTrue(result.streetNames.contains("Fresh Detour 2"))
+    }
 }

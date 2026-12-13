@@ -198,6 +198,9 @@ class RouteOptimizerService(
         var lastSegmentId: Long? = null
         var lastStreetName: String? = null
 
+        val normalizedMode = mode.lowercase()
+        val isLocalMode = normalizedMode == "local"
+        var localRingM = 350.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
 
         // Phase 0: Visit requested intermediate waypoints in order
@@ -237,7 +240,6 @@ class RouteOptimizerService(
                 if (returnDist.isInfinite() || nextDist + returnDist > maxBudgetM) continue
 
                 // Prefer unvisited segments with high uncovered length; adapt weights to requested mode
-                val normalizedMode = mode.lowercase()
                 val alreadyInRoute = edge.segmentId in visitedSegmentIds
                 val isImmediateUTurn = edge.segmentId == lastSegmentId
                 val newReward = if (alreadyInRoute) 0.0 else edge.uncoveredLengthM
@@ -263,14 +265,18 @@ class RouteOptimizerService(
                 } else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) {
                     if (normalizedMode == "complete") 400.0 else 250.0
                 } else 0.0
-                val localDistPenalty = if (normalizedMode == "local" && edge.points.isNotEmpty()) {
+                val localRingScore = if (isLocalMode && edge.points.isNotEmpty()) {
                     val midPt = edge.points[edge.points.size / 2]
                     val dStart = haversineMeters(startLat, startLon, midPt.lat, midPt.lon)
-                    (dStart * 4.5) - (600.0 - dStart).coerceAtLeast(0.0)
+                    if (dStart <= localRingM) {
+                        (localRingM - dStart) * 3.0 + 400.0
+                    } else {
+                        -((dStart - localRingM) * 20.0)
+                    }
                 } else 0.0
-                val jitter = if (rng != null) rng.nextDouble() * 700.0 else 0.0
+                val jitter = if (rng != null) rng.nextDouble() * (if (isLocalMode) 150.0 else 700.0) else 0.0
 
-                val score = newReward * 3.0 + sameStreetBonus + nearCompletionBonus - repetitionPenalty - uTurnPenalty - deadEndPenalty - localDistPenalty + (edge.lengthM * 0.1) + jitter
+                val score = newReward * (if (isLocalMode) 1.5 else 3.0) + sameStreetBonus + nearCompletionBonus + localRingScore - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1) + jitter
                 if (score > bestScore) {
                     bestScore = score
                     bestEdge = edge
@@ -288,7 +294,7 @@ class RouteOptimizerService(
                     fromKey = currentKey,
                     startLat = startLat,
                     startLon = startLon,
-                    preferCloseToStart = mode.lowercase() == "local",
+                    preferCloseToStart = isLocalMode,
                     hasExplicitEnd = hasExplicitEnd,
                     distToTarget = distToTarget,
                     visitedSegmentIds = visitedSegmentIds,
@@ -302,6 +308,11 @@ class RouteOptimizerService(
                     lastSegmentId = edge.segmentId
                     lastStreetName = edge.streetName
                     currentKey = edge.to
+                    if (isLocalMode && edge.points.isNotEmpty()) {
+                        val pt = edge.points.last()
+                        val d = haversineMeters(startLat, startLon, pt.lat, pt.lon)
+                        if (d > localRingM) localRingM = d + 150.0
+                    }
                 }
                 continue
             }
@@ -312,6 +323,11 @@ class RouteOptimizerService(
             lastSegmentId = bestEdge.segmentId
             lastStreetName = bestEdge.streetName
             currentKey = bestEdge.to
+            if (isLocalMode && bestEdge.points.isNotEmpty()) {
+                val pt = bestEdge.points.last()
+                val d = haversineMeters(startLat, startLon, pt.lat, pt.lon)
+                if (d > localRingM) localRingM = d + 150.0
+            }
         }
 
         // Phase 2: Route back to targetKey only when explicit end is declared
@@ -324,10 +340,16 @@ class RouteOptimizerService(
             }
         }
 
-        return buildResult(traversedEdges)
+        val startPt = TrackPoint(startLat, startLon)
+        val explicitEndPt = if (endLat != null && endLon != null) TrackPoint(endLat, endLon) else null
+        return buildResult(traversedEdges, startPt, explicitEndPt)
     }
 
-    private fun buildResult(edges: List<GraphEdge>): OptimalRouteDto {
+    private fun buildResult(
+        edges: List<GraphEdge>,
+        startPt: TrackPoint? = null,
+        explicitEndPt: TrackPoint? = null
+    ): OptimalRouteDto {
         if (edges.isEmpty()) {
             return OptimalRouteDto(
                 totalDistanceKm = 0.0,
@@ -389,6 +411,27 @@ class RouteOptimizerService(
                 points.addAll(edge.points)
             } else if (edge.points.isNotEmpty()) {
                 points.addAll(edge.points.drop(1))
+            }
+        }
+
+        if (startPt != null && points.isNotEmpty()) {
+            val d = haversineMeters(startPt.lat, startPt.lon, points.first().lat, points.first().lon)
+            if (d > 15.0) {
+                val connector = listOf(startPt, points.first())
+                routeSegments.add(0, RouteSegmentDto(connector, isRepetition = true))
+                points.add(0, startPt)
+                totalM += d
+                repM += d
+            }
+        }
+        if (explicitEndPt != null && points.isNotEmpty()) {
+            val d = haversineMeters(explicitEndPt.lat, explicitEndPt.lon, points.last().lat, points.last().lon)
+            if (d > 15.0) {
+                val connector = listOf(points.last(), explicitEndPt)
+                routeSegments.add(RouteSegmentDto(connector, isRepetition = true))
+                points.add(explicitEndPt)
+                totalM += d
+                repM += d
             }
         }
 
@@ -556,24 +599,94 @@ class RouteOptimizerService(
         val nodes = mutableMapOf<String, GraphNode>()
         val adjacency = mutableMapOf<String, MutableList<GraphEdge>>()
 
+        // 1. Count distinct segments touching each vertex so we split segments at intermediate intersections
+        val vertexCounts = HashMap<String, Int>()
         for (seg in segments) {
             if (seg.points.size < 2) continue
-            val startPt = seg.points.first()
-            val endPt = seg.points.last()
-            val fromKey = nodeKey(startPt.lat, startPt.lon)
-            val toKey = nodeKey(endPt.lat, endPt.lon)
+            val seenInSeg = HashSet<String>()
+            for (pt in seg.points) {
+                val k = nodeKey(pt.lat, pt.lon)
+                if (seenInSeg.add(k)) {
+                    vertexCounts[k] = (vertexCounts[k] ?: 0) + 1
+                }
+            }
+        }
 
-            nodes.putIfAbsent(fromKey, GraphNode(fromKey, startPt.lat, startPt.lon))
-            nodes.putIfAbsent(toKey, GraphNode(toKey, endPt.lat, endPt.lon))
+        // 2. Split segments at shared intersection vertices and add bidirectional edges
+        for (seg in segments) {
+            if (seg.points.size < 2) continue
+            var startIdx = 0
+            for (i in 1 until seg.points.size) {
+                val isLast = i == seg.points.size - 1
+                val k = nodeKey(seg.points[i].lat, seg.points[i].lon)
+                if (isLast || (vertexCounts[k] ?: 0) >= 2) {
+                    val subPts = seg.points.subList(startIdx, i + 1)
+                    if (subPts.size >= 2) {
+                        val subLen = polylineLengthMeters(subPts).coerceAtLeast(1.0)
+                        val fromPt = subPts.first()
+                        val toPt = subPts.last()
+                        val fromKey = nodeKey(fromPt.lat, fromPt.lon)
+                        val toKey = nodeKey(toPt.lat, toPt.lon)
+                        if (fromKey != toKey) {
+                            nodes.putIfAbsent(fromKey, GraphNode(fromKey, fromPt.lat, fromPt.lon))
+                            nodes.putIfAbsent(toKey, GraphNode(toKey, toPt.lat, toPt.lon))
+                            val forward = GraphEdge(seg.id, seg.streetName, fromKey, toKey, subLen, seg.coveredRatio, subPts)
+                            val backward = GraphEdge(seg.id, seg.streetName, toKey, fromKey, subLen, seg.coveredRatio, subPts.reversed())
+                            adjacency.computeIfAbsent(fromKey) { mutableListOf() }.add(forward)
+                            adjacency.computeIfAbsent(toKey) { mutableListOf() }.add(backward)
+                        }
+                    }
+                    startIdx = i
+                }
+            }
+        }
 
-            val forward = GraphEdge(seg.id, seg.streetName, fromKey, toKey, seg.lengthM, seg.coveredRatio, seg.points)
-            val backward = GraphEdge(seg.id, seg.streetName, toKey, fromKey, seg.lengthM, seg.coveredRatio, seg.points.reversed())
-
-            adjacency.computeIfAbsent(fromKey) { mutableListOf() }.add(forward)
-            adjacency.computeIfAbsent(toKey) { mutableListOf() }.add(backward)
+        // 3. Bridge tiny OSM snapping gaps (<= 20m) for degree-1 dead-end nodes using a spatial grid
+        val grid = HashMap<Pair<Long, Long>, MutableList<GraphNode>>()
+        for (node in nodes.values) {
+            val gx = (node.lat * 5000.0).roundToLong()
+            val gy = (node.lon * 5000.0).roundToLong()
+            grid.computeIfAbsent(gx to gy) { mutableListOf() }.add(node)
+        }
+        var syntheticId = -1L
+        for ((key, edges) in adjacency.entries.toList()) {
+            if (edges.size != 1) continue
+            val node = nodes[key] ?: continue
+            val gx = (node.lat * 5000.0).roundToLong()
+            val gy = (node.lon * 5000.0).roundToLong()
+            var nearest: GraphNode? = null
+            var nearestDist = 20.0
+            for (dx in -1..1) {
+                for (dy in -1..1) {
+                    for (cand in grid[(gx + dx) to (gy + dy)].orEmpty()) {
+                        if (cand.key == key || edges.any { it.to == cand.key }) continue
+                        val d = haversineMeters(node.lat, node.lon, cand.lat, cand.lon)
+                        if (d < nearestDist) {
+                            nearestDist = d
+                            nearest = cand
+                        }
+                    }
+                }
+            }
+            if (nearest != null) {
+                val sid = syntheticId--
+                val pts = listOf(TrackPoint(node.lat, node.lon), TrackPoint(nearest.lat, nearest.lon))
+                val f = GraphEdge(sid, "", key, nearest.key, nearestDist.coerceAtLeast(1.0), 1.0, pts)
+                val b = GraphEdge(sid, "", nearest.key, key, nearestDist.coerceAtLeast(1.0), 1.0, pts.reversed())
+                adjacency.computeIfAbsent(key) { mutableListOf() }.add(f)
+                adjacency.computeIfAbsent(nearest.key) { mutableListOf() }.add(b)
+            }
         }
 
         return nodes to adjacency
+    }
+
+    private fun polylineLengthMeters(pts: List<TrackPoint>): Double {
+        var total = 0.0
+        for (i in 1 until pts.size) {
+            total += haversineMeters(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
+        }
+        return total
     }
 
     private fun shortestPathToNearestUncovered(
@@ -630,13 +743,13 @@ class RouteOptimizerService(
                         val pt = if (e.points.isNotEmpty()) e.points[e.points.size / 2] else TrackPoint(startLat, startLon)
                         haversineMeters(startLat, startLon, pt.lat, pt.lon)
                     }
-                    val combinedScore = minStartDist * 3.0 + d
+                    val combinedScore = minStartDist * 8.0 + d
                     if (combinedScore < bestLocalScore) {
                         bestLocalScore = combinedScore
                         bestLocalPath = path
                     }
                     candidatesEvaluated++
-                    if (candidatesEvaluated >= 8) {
+                    if (candidatesEvaluated >= 24) {
                         return bestLocalPath!!
                     }
                 }
@@ -649,7 +762,11 @@ class RouteOptimizerService(
                     val pt = edge.points.last()
                     haversineMeters(startLat, startLon, pt.lat, pt.lon) * 0.5
                 } else 0.0
-                val weight = (if (edge.segmentId in visitedSegmentIds) edge.lengthM * 25.0 else edge.lengthM) + startBias
+                val weight = (when {
+                    edge.segmentId in visitedSegmentIds -> edge.lengthM * 25.0
+                    edge.coveredRatio >= 0.9 -> edge.lengthM * 10.0
+                    else -> edge.lengthM
+                }) + startBias
                 val nc = c + weight
                 if (nc < (costMap[edge.to] ?: Double.POSITIVE_INFINITY)) {
                     costMap[edge.to] = nc
