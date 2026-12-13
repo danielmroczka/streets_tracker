@@ -503,17 +503,20 @@ class RouteOptimizerService(
         visitedSegmentIds: Set<Long>,
         remainingBudgetM: Double
     ): List<GraphEdge> {
-        val dist = HashMap<String, Double>()
+        val costMap = HashMap<String, Double>()
+        val distMap = HashMap<String, Double>()
         val prevEdge = HashMap<String, GraphEdge>()
         val pq = java.util.PriorityQueue<Pair<String, Double>>(compareBy { it.second })
 
-        dist[fromKey] = 0.0
+        costMap[fromKey] = 0.0
+        distMap[fromKey] = 0.0
         pq.add(fromKey to 0.0)
 
         while (pq.isNotEmpty()) {
-            val (u, d) = pq.poll()
-            if (d > (dist[u] ?: Double.POSITIVE_INFINITY)) continue
-            if (d > remainingBudgetM) break
+            val (u, c) = pq.poll()
+            if (c > (costMap[u] ?: Double.POSITIVE_INFINITY)) continue
+            val d = distMap[u] ?: Double.POSITIVE_INFINITY
+            if (d > remainingBudgetM) continue
 
             if (u != fromKey) {
                 val hasUncovered = adjacency[u].orEmpty().any { edge ->
@@ -538,10 +541,14 @@ class RouteOptimizerService(
 
             for (edge in adjacency[u].orEmpty()) {
                 val nd = d + edge.lengthM
-                if (nd <= remainingBudgetM && nd < (dist[edge.to] ?: Double.POSITIVE_INFINITY)) {
-                    dist[edge.to] = nd
+                if (nd > remainingBudgetM) continue
+                val weight = if (edge.segmentId in visitedSegmentIds) edge.lengthM * 25.0 else edge.lengthM
+                val nc = c + weight
+                if (nc < (costMap[edge.to] ?: Double.POSITIVE_INFINITY)) {
+                    costMap[edge.to] = nc
+                    distMap[edge.to] = nd
                     prevEdge[edge.to] = edge
-                    pq.add(edge.to to nd)
+                    pq.add(edge.to to nc)
                 }
             }
         }

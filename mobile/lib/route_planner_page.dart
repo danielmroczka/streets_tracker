@@ -117,14 +117,22 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         );
         if (res.statusCode == 200 && mounted) {
           final list = jsonDecode(res.body) as List<dynamic>;
+          final refPoint = _mapController.camera.center;
+          const dist = Distance();
+          final parsed = list
+              .map((e) => (
+                    label: (e['display_name'] ?? '').toString(),
+                    lat: double.parse(e['lat'].toString()),
+                    lon: double.parse(e['lon'].toString()),
+                  ))
+              .toList();
+          parsed.sort((a, b) {
+            final da = dist.as(LengthUnit.Meter, refPoint, LatLng(a.lat, a.lon));
+            final db = dist.as(LengthUnit.Meter, refPoint, LatLng(b.lat, b.lon));
+            return da.compareTo(db);
+          });
           setState(() {
-            _addressSuggestions = list
-                .map((e) => (
-                      label: (e['display_name'] ?? '').toString(),
-                      lat: double.parse(e['lat'].toString()),
-                      lon: double.parse(e['lon'].toString()),
-                    ))
-                .toList();
+            _addressSuggestions = parsed;
           });
         }
       } catch (_) {}
@@ -580,11 +588,26 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     ),
                     const SizedBox(width: 6),
                     ChoiceChip(
-                      label: const Text('End'),
+                      label: Text(
+                        _endLatController.text.trim().isNotEmpty
+                            ? 'End (set)'
+                            : 'End (optional)',
+                      ),
                       selected: _pickMode == 'end',
                       onSelected: (_) => setState(() => _pickMode = 'end'),
                       visualDensity: VisualDensity.compact,
                     ),
+                    if (_endLatController.text.trim().isNotEmpty || _endLonController.text.trim().isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 16),
+                        tooltip: 'Clear optional End (finish anywhere)',
+                        onPressed: () => setState(() {
+                          _endLatController.clear();
+                          _endLonController.clear();
+                          if (_pickMode == 'end') _pickMode = 'start';
+                          _resetRouteHistory();
+                        }),
+                      ),
                     const SizedBox(width: 6),
                     ChoiceChip(
                       label: Text(_waypoints.isEmpty ? 'Waypoint' : 'Waypoint (${_waypoints.length})'),
@@ -795,6 +818,37 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   ),
                 MarkerLayer(
                   markers: [
+                    for (int i = 0; i < _waypoints.length; i++)
+                      Marker(
+                        point: _waypoints[i],
+                        width: 30,
+                        height: 30,
+                        child: Tooltip(
+                          message: 'Waypoint ${i + 1} (tap to remove)',
+                          child: GestureDetector(
+                            onTap: () => setState(() {
+                              _waypoints.removeAt(i);
+                              _resetRouteHistory();
+                            }),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.deepPurple,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                '${i + 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (_routePoints.length >= 2)
                       for (int i = 1; i < _routePoints.length; i += math.max(1, _routePoints.length ~/ 12))
                         Marker(
