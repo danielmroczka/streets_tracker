@@ -17,6 +17,7 @@ class LifeMapPage extends StatefulWidget {
 class _LifeMapPageState extends State<LifeMapPage> {
   bool _loading = true;
   String? _error;
+  bool _showSidebar = true;
   List<List<LatLng>> _tracks = const [];
   List<({String name, int pct})> _almostFinished = const [];
 
@@ -73,6 +74,11 @@ class _LifeMapPageState extends State<LifeMapPage> {
       appBar: AppBar(
         title: Text('LifeMap (${_tracks.length} tracks)'),
         actions: [
+          IconButton(
+            icon: Icon(_showSidebar ? Icons.view_sidebar : Icons.view_sidebar_outlined),
+            tooltip: _showSidebar ? 'Hide Almost Finished panel' : 'Show Almost Finished panel',
+            onPressed: () => setState(() => _showSidebar = !_showSidebar),
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
@@ -80,69 +86,79 @@ class _LifeMapPageState extends State<LifeMapPage> {
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-              : Row(
-                  children: [
-                    Expanded(
-                      child: FlutterMap(
-                        options: MapOptions(initialCenter: center, initialZoom: 6),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final map = FlutterMap(
+                      options: MapOptions(initialCenter: center, initialZoom: 6),
+                      children: [
+                        TileLayer(
+                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'com.streetstracker.mobile',
+                        ),
+                        PolylineLayer(
+                          polylines: _tracks
+                              .map((t) => Polyline(
+                                    points: t,
+                                    strokeWidth: 2.5,
+                                    color: Colors.blueAccent.withValues(alpha: 0.7),
+                                  ))
+                              .toList(),
+                        ),
+                      ],
+                    );
+                    if (!_showSidebar) return map;
+                    final panel = Card(
+                      margin: const EdgeInsets.all(8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                            userAgentPackageName: 'com.streetstracker.mobile',
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              'Almost Finished (80–99%): ${_almostFinished.length}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            ),
                           ),
-                          PolylineLayer(
-                            polylines: _tracks
-                                .map((t) => Polyline(
-                                      points: t,
-                                      strokeWidth: 2.5,
-                                      color: Colors.blueAccent.withValues(alpha: 0.7),
-                                    ))
-                                .toList(),
+                          const Divider(height: 1),
+                          Expanded(
+                            child: _almostFinished.isEmpty
+                                ? const Center(child: Text('No streets in 80–99% range.'))
+                                : ListView.builder(
+                                    itemCount: _almostFinished.length,
+                                    itemBuilder: (context, index) {
+                                      final s = _almostFinished[index];
+                                      return ListTile(
+                                        dense: true,
+                                        title: Text(s.name, style: const TextStyle(fontSize: 13)),
+                                        trailing: Text(
+                                          '${s.pct}%',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.orange,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
                           ),
                         ],
                       ),
-                    ),
-                    SizedBox(
-                      width: 280,
-                      child: Card(
-                        margin: const EdgeInsets.all(8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Text(
-                                'Almost Finished (80–99%): ${_almostFinished.length}',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                              ),
-                            ),
-                            const Divider(height: 1),
-                            Expanded(
-                              child: _almostFinished.isEmpty
-                                  ? const Center(child: Text('No streets in 80–99% range.'))
-                                  : ListView.builder(
-                                      itemCount: _almostFinished.length,
-                                      itemBuilder: (context, index) {
-                                        final s = _almostFinished[index];
-                                        return ListTile(
-                                          dense: true,
-                                          title: Text(s.name, style: const TextStyle(fontSize: 13)),
-                                          trailing: Text(
-                                            '${s.pct}%',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.orange,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                    );
+                    if (constraints.maxWidth >= 720) {
+                      return Row(
+                        children: [
+                          Expanded(child: map),
+                          SizedBox(width: 280, child: panel),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [
+                        Expanded(flex: 6, child: map),
+                        Expanded(flex: 4, child: panel),
+                      ],
+                    );
+                  },
                 ),
     );
   }

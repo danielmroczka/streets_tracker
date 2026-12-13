@@ -32,7 +32,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _endLonController = TextEditingController();
   final _startDisplayController = TextEditingController(text: '52.22970, 21.01220');
   final _endDisplayController = TextEditingController();
-  final _addressController = TextEditingController();
   final _mapController = MapController();
 
   double _targetKm = 5.0;
@@ -40,14 +39,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   String _pickMode = 'start';
   String _optimizeMode = 'complete';
   bool _showCoords = false;
+  bool _showControls = true;
+  bool _showReport = true;
   bool _showWalkedRoads = false;
   bool _loading = false;
-  bool _geocoding = false;
   Timer? _autocompleteTimer;
   List<({String label, double lat, double lon})> _addressSuggestions = [];
-  final List<({String label, double lat, double lon})> _savedPoints = [
-    (label: 'Warsaw Center', lat: 52.2297, lon: 21.0122),
-  ];
   String? _error;
   final List<LatLng> _waypoints = [];
   int? _movingWaypointIndex;
@@ -83,9 +80,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   void _onTargetPlaceChanged() {
     final place = widget.targetPlaceNotifier?.value;
     if (place != null && place.isNotEmpty) {
-      _addressController.text = place;
+      _startDisplayController.text = place;
       _pickMode = 'start';
-      _geocodeAndSetPoint();
+      _geocodeAndSetPoint(place);
     }
   }
 
@@ -98,7 +95,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _endLonController.dispose();
     _startDisplayController.dispose();
     _endDisplayController.dispose();
-    _addressController.dispose();
     _autocompleteTimer?.cancel();
     super.dispose();
   }
@@ -196,26 +192,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     } catch (_) {}
   }
 
-  void _saveCurrentStartPoint() {
-    final lat = double.tryParse(_startLatController.text.trim());
-    final lon = double.tryParse(_startLonController.text.trim());
-    if (lat == null || lon == null) return;
-    final label = _addressController.text.trim().isNotEmpty
-        ? _addressController.text.trim().split(',').first
-        : '${lat.toStringAsFixed(3)}, ${lon.toStringAsFixed(3)}';
-    setState(() {
-      _savedPoints.removeWhere((p) => (p.lat - lat).abs() < 0.0005 && (p.lon - lon).abs() < 0.0005);
-      _savedPoints.insert(0, (label: label, lat: lat, lon: lon));
-      if (_savedPoints.length > 5) _savedPoints.removeLast();
-    });
-  }
-
-  Future<void> _geocodeAndSetPoint() async {
-    final query = _addressController.text.trim();
+  Future<void> _geocodeAndSetPoint([String? overrideQuery]) async {
+    final query = (overrideQuery ??
+            (_pickMode == 'end' ? _endDisplayController.text : _startDisplayController.text))
+        .trim();
     if (query.isEmpty) return;
 
     setState(() {
-      _geocoding = true;
       _error = null;
     });
 
@@ -243,10 +226,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _applyPoint(lat, lon, label: query);
     } catch (e) {
       setState(() => _error = 'Failed to geocode address: $e');
-    } finally {
-      if (mounted) {
-        setState(() => _geocoding = false);
-      }
     }
   }
 
@@ -449,6 +428,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       appBar: AppBar(
         title: const Text('Route Optimizer'),
         actions: [
+          if (_totalDistanceKm != null)
+            IconButton(
+              icon: Icon(_showReport ? Icons.view_sidebar : Icons.view_sidebar_outlined),
+              tooltip: _showReport ? 'Hide street report' : 'Show street report',
+              onPressed: () => setState(() => _showReport = !_showReport),
+            ),
+          IconButton(
+            icon: Icon(_showControls ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
+            tooltip: _showControls ? 'Collapse controls (maximize map)' : 'Expand controls',
+            onPressed: () => setState(() => _showControls = !_showControls),
+          ),
           IconButton(
             icon: Icon(_showCoords ? Icons.expand_less : Icons.tune),
             tooltip: _showCoords ? 'Hide coordinates' : 'Edit coordinates',
@@ -458,7 +448,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       ),
       body: Column(
         children: [
-          Padding(
+          if (_showControls)
+            Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Column(
               children: [
@@ -524,38 +515,105 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   children: [
                     Expanded(
                       child: TextField(
-                        controller: _addressController,
-                        decoration: InputDecoration(
-                          hintText: _pickMode == 'end'
-                              ? 'Search End address or place...'
-                              : 'Search Start address or place...',
-                          border: const OutlineInputBorder(),
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        ),
+                        controller: _startDisplayController,
+                        onTap: () => setState(() => _pickMode = 'start'),
+                        onChanged: (v) {
+                          _pickMode = 'start';
+                          _onAddressChanged(v);
+                        },
+                        onSubmitted: (v) {
+                          _pickMode = 'start';
+                          _geocodeAndSetPoint(v);
+                        },
                         textInputAction: TextInputAction.search,
-                        onChanged: _onAddressChanged,
-                        onSubmitted: (_) => _geocodeAndSetPoint(),
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          labelText: 'Start',
+                          hintText: 'Tap map or type address...',
+                          border: const OutlineInputBorder(),
+                          enabledBorder: _pickMode == 'start'
+                              ? OutlineInputBorder(
+                                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
+                                )
+                              : null,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          prefixIcon: IconButton(
+                            icon: const Icon(Icons.my_location, size: 17),
+                            tooltip: 'Use current GPS as Start',
+                            onPressed: () => _useCurrentGps(forEnd: false),
+                          ),
+                          suffixIcon: _startDisplayController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close, size: 15),
+                                  tooltip: 'Clear Start',
+                                  onPressed: () => setState(() {
+                                    _startLatController.clear();
+                                    _startLonController.clear();
+                                    _startDisplayController.clear();
+                                    _addressSuggestions = [];
+                                    _resetRouteHistory();
+                                  }),
+                                )
+                              : null,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    IconButton.filledTonal(
-                      onPressed: _geocoding ? null : _geocodeAndSetPoint,
-                      tooltip: 'Set ${_pickMode == 'end' ? 'End' : 'Start'} from address',
-                      icon: _geocoding
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.search, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _endDisplayController,
+                        onTap: () => setState(() => _pickMode = 'end'),
+                        onChanged: (v) {
+                          _pickMode = 'end';
+                          _onAddressChanged(v);
+                        },
+                        onSubmitted: (v) {
+                          _pickMode = 'end';
+                          _geocodeAndSetPoint(v);
+                        },
+                        textInputAction: TextInputAction.search,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          labelText: 'End (optional)',
+                          hintText: 'Finish anywhere or tap/type...',
+                          border: const OutlineInputBorder(),
+                          enabledBorder: _pickMode == 'end'
+                              ? OutlineInputBorder(
+                                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
+                                )
+                              : null,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          prefixIcon: IconButton(
+                            icon: const Icon(Icons.my_location, size: 17),
+                            tooltip: 'Use current GPS as End',
+                            onPressed: () => _useCurrentGps(forEnd: true),
+                          ),
+                          suffixIcon: _endLatController.text.trim().isNotEmpty ||
+                                  _endDisplayController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close, size: 15),
+                                  tooltip: 'Clear End (finish anywhere)',
+                                  onPressed: () => setState(() {
+                                    _endLatController.clear();
+                                    _endLonController.clear();
+                                    _endDisplayController.clear();
+                                    _addressSuggestions = [];
+                                    if (_pickMode == 'end') _pickMode = 'start';
+                                    _resetRouteHistory();
+                                  }),
+                                )
+                              : null,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
                 if (_addressSuggestions.isNotEmpty) ...[
+                  const SizedBox(height: 4),
                   Container(
-                    constraints: const BoxConstraints(maxHeight: 150),
+                    constraints: const BoxConstraints(maxHeight: 140),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
                       border: Border.all(color: Theme.of(context).dividerColor),
@@ -579,141 +637,46 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           ),
                           onTap: () {
                             final shortLabel = item.label.split(',').first;
-                            _addressController.text = shortLabel;
                             _applyPoint(item.lat, item.lon, label: shortLabel);
                           },
                         );
                       },
                     ),
                   ),
-                  const SizedBox(height: 6),
                 ],
-                SizedBox(
-                  height: 30,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      ActionChip(
-                        avatar: const Icon(Icons.bookmark_add_outlined, size: 14),
-                        label: const Text('Save Start', style: TextStyle(fontSize: 11)),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _saveCurrentStartPoint,
-                      ),
-                      const SizedBox(width: 6),
-                      for (final pt in _savedPoints) ...[
-                        ActionChip(
-                          avatar: const Icon(Icons.bookmark, size: 14),
-                          label: Text(pt.label, style: const TextStyle(fontSize: 11)),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _applyPoint(pt.lat, pt.lon),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 6),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final hasEnd = _endLatController.text.trim().isNotEmpty || _pickMode == 'end';
-                    final isWide = constraints.maxWidth >= 700;
-                    final startField = TextField(
-                      controller: _startDisplayController,
-                      readOnly: true,
-                      onTap: () => setState(() => _pickMode = 'start'),
-                      decoration: InputDecoration(
-                        labelText: 'Start (tap map or search)',
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                        prefixIcon: IconButton(
-                          icon: const Icon(Icons.my_location, size: 18),
-                          tooltip: 'Use current GPS as Start',
-                          onPressed: () => _useCurrentGps(forEnd: false),
-                        ),
-                      ),
-                    );
-                    final endField = TextField(
-                      controller: _endDisplayController,
-                      readOnly: true,
-                      onTap: () => setState(() => _pickMode = 'end'),
-                      decoration: InputDecoration(
-                        labelText: 'End (optional)',
-                        hintText: 'Tap map or search to set End',
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                        prefixIcon: IconButton(
-                          icon: const Icon(Icons.my_location, size: 18),
-                          tooltip: 'Use current GPS as End',
-                          onPressed: () => _useCurrentGps(forEnd: true),
-                        ),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.close, size: 16),
-                          tooltip: 'Clear End (finish anywhere)',
-                          onPressed: () => setState(() {
-                            _endLatController.clear();
-                            _endLonController.clear();
-                            _endDisplayController.clear();
-                            if (_pickMode == 'end') _pickMode = 'start';
-                            _resetRouteHistory();
-                          }),
-                        ),
-                      ),
-                    );
-                    if (isWide && hasEnd) {
-                      return Row(
-                        children: [
-                          Expanded(child: startField),
-                          const SizedBox(width: 8),
-                          Expanded(child: endField),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [
-                        startField,
-                        if (hasEnd) ...[
-                          const SizedBox(height: 6),
-                          endField,
-                        ],
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Wrap(
                   spacing: 6,
-                  runSpacing: 6,
+                  runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    ChoiceChip(
-                      label: const Text('Start'),
-                      selected: _pickMode == 'start',
-                      onSelected: (_) => setState(() {
-                        _pickMode = 'start';
-                        _movingWaypointIndex = null;
-                      }),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    ChoiceChip(
-                      label: Text(
-                        _endLatController.text.trim().isNotEmpty ? 'End (set)' : '+ End (optional)',
+                    DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _optimizeMode,
+                        isDense: true,
+                        items: const [
+                          DropdownMenuItem(value: 'complete', child: Text('Complete streets', style: TextStyle(fontSize: 13))),
+                          DropdownMenuItem(value: 'local', child: Text('Fill local area', style: TextStyle(fontSize: 13))),
+                          DropdownMenuItem(value: 'no_repeat', child: Text('Min repeat', style: TextStyle(fontSize: 13))),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() {
+                            _optimizeMode = v;
+                            _resetRouteHistory();
+                          });
+                        },
                       ),
-                      selected: _pickMode == 'end',
-                      onSelected: (_) => setState(() {
-                        _pickMode = 'end';
-                        _movingWaypointIndex = null;
-                      }),
-                      visualDensity: VisualDensity.compact,
                     ),
                     ChoiceChip(
                       label: Text(_waypoints.isEmpty ? 'Waypoint' : 'Waypoint (${_waypoints.length})'),
                       selected: _pickMode == 'waypoint',
-                      onSelected: (_) => setState(() => _pickMode = 'waypoint'),
+                      onSelected: (_) => setState(() => _pickMode = _pickMode == 'waypoint' ? 'start' : 'waypoint'),
                       visualDensity: VisualDensity.compact,
                     ),
                     if (_waypoints.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.clear_all, size: 18),
+                        icon: const Icon(Icons.clear_all, size: 17),
                         tooltip: 'Clear all waypoints',
                         onPressed: () => setState(() {
                           _waypoints.clear();
@@ -724,77 +687,21 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     ChoiceChip(
                       label: const Text('Edit'),
                       selected: _pickMode == 'edit',
-                      onSelected: (_) => setState(() => _pickMode = 'edit'),
+                      onSelected: (_) => setState(() => _pickMode = _pickMode == 'edit' ? 'start' : 'edit'),
                       visualDensity: VisualDensity.compact,
                     ),
                     if (_pickMode == 'edit' && _routePoints.length > 2)
                       IconButton(
-                        icon: const Icon(Icons.undo, size: 18),
+                        icon: const Icon(Icons.undo, size: 17),
                         tooltip: 'Undo last point',
                         onPressed: () {
                           setState(() => _routePoints.removeLast());
                           _evaluateCustomRoute();
                         },
                       ),
-                    FilterChip(
-                      avatar: const Icon(Icons.layers_outlined, size: 15),
-                      label: const Text('Walked roads'),
-                      selected: _showWalkedRoads,
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (v) {
-                        setState(() => _showWalkedRoads = v);
-                        if (v) _loadWalkedSegments();
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Complete streets'),
-                      selected: _optimizeMode == 'complete',
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => setState(() {
-                        _optimizeMode = 'complete';
-                        _resetRouteHistory();
-                      }),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Fill local area'),
-                      selected: _optimizeMode == 'local',
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => setState(() {
-                        _optimizeMode = 'local';
-                        _resetRouteHistory();
-                      }),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Min repeat'),
-                      selected: _optimizeMode == 'no_repeat',
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => setState(() {
-                        _optimizeMode = 'no_repeat';
-                        _resetRouteHistory();
-                      }),
-                    ),
-                    const SizedBox(width: 6),
-                    for (final kmPreset in const [3.0, 5.0, 10.0, 15.0, 20.0, 25.0])
-                      ChoiceChip(
-                        label: Text('${kmPreset.toInt()} km'),
-                        selected: (_targetKm - kmPreset).abs() < 0.05,
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) => setState(() {
-                          _targetKm = kmPreset;
-                          _resetRouteHistory();
-                        }),
-                      ),
-                    Text('${_targetKm.toStringAsFixed(1)} km', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text('${_targetKm.toStringAsFixed(1)} km', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     SizedBox(
-                      width: 150,
+                      width: 140,
                       child: Slider(
                         value: _targetKm,
                         min: 1.0,
@@ -832,7 +739,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     ],
                     if (_totalDistanceKm != null)
                       IconButton(
-                        icon: const Icon(Icons.shuffle, size: 20),
+                        icon: const Icon(Icons.shuffle, size: 18),
                         tooltip: 'Try another variant',
                         onPressed: _loading
                             ? null
@@ -854,11 +761,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             },
                       icon: _loading
                           ? const SizedBox(
-                              width: 16,
-                              height: 16,
+                              width: 15,
+                              height: 15,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.route),
+                          : const Icon(Icons.route, size: 17),
                       label: const Text('Optimize'),
                     ),
                   ],
@@ -926,12 +833,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             ),
           ),
           Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Stack(
-                    children: [
-                      FlutterMap(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 720;
+                final mapStack = Stack(
+                  children: [
+                    FlutterMap(
               mapController: _mapController,
               options: MapOptions(
                 initialCenter: center,
@@ -1011,13 +918,29 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     polylines: _streetPolylines[_selectedStreetName]!
                         .map((pts) => Polyline(
                               points: pts,
-                              strokeWidth: 8.5,
+                              strokeWidth: 11.0,
                               color: Colors.amberAccent,
+                              borderStrokeWidth: 2.5,
+                              borderColor: Colors.black87,
                             ))
                         .toList(),
                   ),
                 MarkerLayer(
                   markers: [
+                    if (_selectedStreetName != null && _streetCenters[_selectedStreetName] != null)
+                      Marker(
+                        point: _streetCenters[_selectedStreetName]!,
+                        width: 34,
+                        height: 34,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.amberAccent,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.black87, width: 2.5),
+                          ),
+                          child: const Icon(Icons.place, color: Colors.black87, size: 20),
+                        ),
+                      ),
                     for (int i = 0; i < _waypoints.length; i++)
                       Marker(
                         point: _waypoints[i],
@@ -1122,6 +1045,44 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                 ),
               ],
             ),
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Material(
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () {
+                              final next = !_showWalkedRoads;
+                              setState(() => _showWalkedRoads = next);
+                              if (next) _loadWalkedSegments();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _showWalkedRoads ? Icons.layers : Icons.layers_outlined,
+                                    size: 16,
+                                    color: _showWalkedRoads ? Colors.tealAccent : Colors.white,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Walked roads',
+                                    style: TextStyle(
+                                      color: _showWalkedRoads ? Colors.tealAccent : Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       if (_routePoints.isNotEmpty || _showWalkedRoads)
                         Positioned(
                           left: 10,
@@ -1176,16 +1137,15 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           ),
                         ),
                     ],
-                  ),
-                ),
-                if (_totalDistanceKm != null)
-                  SizedBox(
-                    width: 280,
-                    child: Card(
-                      margin: const EdgeInsets.all(8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                );
+                if (_totalDistanceKm == null || !_showReport) {
+                  return mapStack;
+                }
+                final reportCard = Card(
+                  margin: const EdgeInsets.all(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                           Padding(
                             padding: const EdgeInsets.all(10),
                             child: Column(
@@ -1369,9 +1329,22 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           ),
                         ],
                       ),
-                    ),
-                  ),
-              ],
+                    );
+                if (isWide) {
+                  return Row(
+                    children: [
+                      Expanded(child: mapStack),
+                      SizedBox(width: 280, child: reportCard),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    Expanded(flex: 6, child: mapStack),
+                    Expanded(flex: 4, child: reportCard),
+                  ],
+                );
+              },
             ),
           ),
         ],

@@ -112,3 +112,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Persisted `RuntimeConfigDto` to `./data/runtime_config.json` and wired `ActivityController.list` to use `runtimeConfigService.getActivityListDefaultLimit()` immediately without restart.
   - Added `ActivitiesImportedEvent` and `CoverageUpdatedEvent` so newly imported activities automatically trigger incremental segment coverage recalculation (`recalculateForActivityIdsAsync`), immediate city discovery, materialized view refresh, and `RouteOptimizerService` cache invalidation.
   - Added `RuntimeConfigServiceTest`, `ActivityTypeFilterTest`, and `ActivityServiceTest`.
+- **Performance Optimizations & Admin Release Notes (`RouteOptimizerService.kt`, `V6__cities_boundary_gist_idx.sql`, `main.dart`, `admin_page.dart`, `release_notes.dart`):**
+  - Precomputed `distToTarget` once per route optimization (`computeAllShortestDistances`), replacing hundreds of per-candidate Dijkstra runs with $O(1)$ lookups, and capped `getWalkedSegmentsNear` to 1,500 segments.
+  - Added spatial GIST index on `cities(boundary)` (`V6__cities_boundary_gist_idx.sql`) for fast `ST_Intersects` city lookups.
+  - Throttled concurrent `ActivitiesPage` mini-map `/track` requests (max 4 in-flight) and added `Release Notes` tab in `AdminPage`.

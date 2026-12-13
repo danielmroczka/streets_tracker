@@ -108,8 +108,11 @@ class RouteOptimizerService(
     fun getWalkedSegmentsNear(lat: Double, lon: Double, radiusMeters: Double = 2500.0): List<List<TrackPoint>> {
         val clampedRadius = radiusMeters.coerceIn(200.0, 10000.0)
         return loadSegmentsNear(lat, lon, clampedRadius)
+            .asSequence()
             .filter { it.coveredRatio >= 0.5 && it.points.size >= 2 }
+            .take(1500)
             .map { it.points }
+            .toList()
     }
 
     internal fun optimizeFromSegments(
@@ -155,6 +158,13 @@ class RouteOptimizerService(
         val targetM = targetKm * 1000.0
         val maxBudgetM = if (hasExplicitEnd) targetM * 1.05 else targetM
 
+        // Precompute O(1)-lookup shortest distances to targetKey once instead of running Dijkstra per step
+        val distToTarget = if (hasExplicitEnd) {
+            computeAllShortestDistances(adjacency, targetKey)
+        } else {
+            emptyMap()
+        }
+
         val traversedEdges = mutableListOf<GraphEdge>()
         val visitedSegmentIds = mutableSetOf<Long>()
         var currentKey = startKey
@@ -194,7 +204,7 @@ class RouteOptimizerService(
                 if (nextDist > maxBudgetM) continue
 
                 val returnDist = if (hasExplicitEnd) {
-                    shortestPathDistance(adjacency, edge.to, targetKey, visitedSegmentIds)
+                    distToTarget[edge.to] ?: Double.POSITIVE_INFINITY
                 } else {
                     0.0
                 }
@@ -249,7 +259,8 @@ class RouteOptimizerService(
                 val bridge = shortestPathToNearestUncovered(
                     adjacency = adjacency,
                     fromKey = currentKey,
-                    targetKey = targetKey,
+                    hasExplicitEnd = hasExplicitEnd,
+                    distToTarget = distToTarget,
                     visitedSegmentIds = visitedSegmentIds,
                     remainingBudgetM = maxBudgetM - currentDistM
                 )
@@ -412,7 +423,8 @@ class RouteOptimizerService(
             SELECT
                 s.name,
                 ss.length_m,
-                COALESCE(sc.covered_ratio, 0.0) AS covered_ratio
+                COALESCE(sc.covered_ratio, 0.0) AS covered_ratio,
+                ST_AsGeoJSON(ss.geom) AS geojson
             FROM street_segments ss
             JOIN streets s ON s.id = ss.street_id
             LEFT JOIN street_coverage sc ON sc.segment_id = ss.id
@@ -438,6 +450,13 @@ class RouteOptimizerService(
             repM += (lengthM - uncovered)
             if (name.isNotBlank()) {
                 if (seenStreets.add(name)) streetNames.add(name)
+                val pts = parseLineStringGeoJson(rs.getString("geojson"))
+                if (pts.isNotEmpty()) {
+                    streetCenters.putIfAbsent(name, pts[pts.size / 2])
+                    if (pts.size >= 2) {
+                        streetPolylines.getOrPut(name) { mutableListOf() }.add(pts)
+                    }
+                }
                 if (uncovered > 0.0) {
                     streetUncoveredM[name] = (streetUncoveredM[name] ?: 0.0) + uncovered
                     streetTotalM[name] = (streetTotalM[name] ?: 0.0) + lengthM
@@ -471,6 +490,8 @@ class RouteOptimizerService(
             streetNames = streetNames,
             completedStreets = completedStreets,
             progressedStreets = progressedStreets,
+            streetCenters = streetCenters,
+            streetPolylines = streetPolylines,
             points = points
         )
     }
@@ -528,7 +549,8 @@ class RouteOptimizerService(
     private fun shortestPathToNearestUncovered(
         adjacency: Map<String, List<GraphEdge>>,
         fromKey: String,
-        targetKey: String,
+        hasExplicitEnd: Boolean,
+        distToTarget: Map<String, Double>,
         visitedSegmentIds: Set<Long>,
         remainingBudgetM: Double
     ): List<GraphEdge> {
@@ -549,11 +571,12 @@ class RouteOptimizerService(
 
             if (u != fromKey) {
                 val hasUncovered = adjacency[u].orEmpty().any { edge ->
-                    edge.segmentId !in visitedSegmentIds &&
-                        edge.uncoveredLengthM > 0.0 &&
-                        d + edge.lengthM <= remainingBudgetM &&
-                        shortestPathDistance(adjacency, edge.to, targetKey, visitedSegmentIds)
-                            .let { ret -> !ret.isInfinite() && d + edge.lengthM + ret <= remainingBudgetM }
+                    if (edge.segmentId in visitedSegmentIds || edge.uncoveredLengthM <= 0.0) return@any false
+                    val afterEdge = d + edge.lengthM
+                    if (afterEdge > remainingBudgetM) return@any false
+                    if (!hasExplicitEnd) return@any true
+                    val ret = distToTarget[edge.to] ?: Double.POSITIVE_INFINITY
+                    !ret.isInfinite() && afterEdge + ret <= remainingBudgetM
                 }
                 if (hasUncovered) {
                     val path = mutableListOf<GraphEdge>()
@@ -584,21 +607,17 @@ class RouteOptimizerService(
         return emptyList()
     }
 
-    private fun shortestPathDistance(
+    private fun computeAllShortestDistances(
         adjacency: Map<String, List<GraphEdge>>,
-        start: String,
-        goal: String,
-        visitedSegmentIds: Set<Long>
-    ): Double {
-        if (start == goal) return 0.0
-        val dist = mutableMapOf<String, Double>()
+        goal: String
+    ): Map<String, Double> {
+        val dist = HashMap<String, Double>()
         val pq = PriorityQueue<Pair<String, Double>>(compareBy { it.second })
-        dist[start] = 0.0
-        pq.add(start to 0.0)
+        dist[goal] = 0.0
+        pq.add(goal to 0.0)
 
         while (pq.isNotEmpty()) {
             val (u, d) = pq.poll()
-            if (u == goal) return d
             if (d > (dist[u] ?: Double.POSITIVE_INFINITY)) continue
 
             for (edge in adjacency[u].orEmpty()) {
@@ -609,7 +628,7 @@ class RouteOptimizerService(
                 }
             }
         }
-        return Double.POSITIVE_INFINITY
+        return dist
     }
 
     private fun shortestPathEdges(

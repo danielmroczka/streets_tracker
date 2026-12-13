@@ -748,7 +748,11 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   final Set<int> _loadingTracks = {};
 
   Future<void> _ensureTrackLoaded(int activityId) async {
-    if (_trackCache.containsKey(activityId) || _loadingTracks.contains(activityId)) return;
+    if (_trackCache.containsKey(activityId) ||
+        _loadingTracks.contains(activityId) ||
+        _loadingTracks.length >= 4) {
+      return;
+    }
     _loadingTracks.add(activityId);
     try {
       final res = await http.get(Uri.parse('$apiBaseUrl/activities/$activityId/track'));

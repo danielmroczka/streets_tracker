@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'batch_upload_page.dart';
+import 'data/release_notes.dart';
 import 'main.dart' show appBuildTime, appVersion, themeModeNotifier;
 
 class AdminPage extends StatefulWidget {
@@ -220,7 +221,7 @@ class _AdminPageState extends State<AdminPage> {
     final progress = _recalcTotal > 0 ? _recalcProcessed / _recalcTotal : null;
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Admin Panel'),
@@ -228,6 +229,7 @@ class _AdminPageState extends State<AdminPage> {
             tabs: [
               Tab(icon: Icon(Icons.task_alt), text: 'Tasks & Logs'),
               Tab(icon: Icon(Icons.tune), text: 'Runtime Parameters'),
+              Tab(icon: Icon(Icons.new_releases_outlined), text: 'Release Notes'),
             ],
           ),
           actions: [
@@ -740,6 +742,52 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                 ),
               ],
+            ),
+            ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: appReleaseNotes.length,
+              itemBuilder: (context, index) {
+                final note = appReleaseNotes[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Chip(
+                              label: Text(
+                                note.version,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                note.title,
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                              ),
+                            ),
+                            Text(
+                              note.date,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        for (final item in note.changes)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text('• $item', style: const TextStyle(fontSize: 13)),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         ),
