@@ -3,6 +3,9 @@ package com.streetstracker.gpx
 import org.springframework.stereotype.Component
 import java.io.InputStream
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import javax.xml.stream.XMLInputFactory
 import javax.xml.stream.XMLStreamConstants
 
@@ -58,7 +61,7 @@ class GpxParser {
                             "name" -> if (inTrk && name == null) name = text
                             "type" -> if (inTrk && activityType == null) activityType = text
                             "time" -> if ((inMetadata || inTrk) && startedAt == null) {
-                                startedAt = runCatching { Instant.parse(text) }.getOrNull()
+                                startedAt = parseTimestamp(text)
                             }
                         }
                     }
@@ -81,4 +84,9 @@ class GpxParser {
             points = points
         )
     }
+
+    private fun parseTimestamp(text: String): Instant? =
+        runCatching { Instant.parse(text) }.getOrNull()
+            ?: runCatching { OffsetDateTime.parse(text).toInstant() }.getOrNull()
+            ?: runCatching { LocalDateTime.parse(text).toInstant(ZoneOffset.UTC) }.getOrNull()
 }

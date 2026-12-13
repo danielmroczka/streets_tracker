@@ -189,6 +189,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Sped up `Activities` loading: removed slow `street_segments` `ST_DWithin` fallback in `ActivityService.listActivities` and reduced initial page size to `50` in `ActivitiesPage`.
 - Added `.zip` expansion in `ActivityService.uploadFiles`, `server.tomcat.max-part-count: 10000`, and content-based `.gz` format auto-detection (`.gpx`, `.tcx`, `.fit`) across `ActivityService` and `BatchUploadWatcherService`.
 - Added `CODING_GUIDELINES.md` with Kotlin (Spring Boot / PostGIS) and Dart/Flutter best practices.
+- Fixed GPX timestamp parsing in `GpxParser` to support ISO-8601 timestamps without timezone offset (e.g. `2026-12-06T14:48:12` from `gpx.py`), falling back to `OffsetDateTime` and `LocalDateTime` (UTC).
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -217,5 +218,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Sped up `Activities` loading: removed slow `street_segments` `ST_DWithin` fallback in `ActivityService.listActivities` and reduced initial page size to `50` in `ActivitiesPage`.
 - Added `.zip` expansion in `ActivityService.uploadFiles`, `server.tomcat.max-part-count: 10000`, and content-based `.gz` format auto-detection (`.gpx`, `.tcx`, `.fit`) across `ActivityService` and `BatchUploadWatcherService`.
 - Added `CODING_GUIDELINES.md` with Kotlin (Spring Boot / PostGIS) and Dart/Flutter best practices.
+- Fixed GPX timestamp parsing in `GpxParser` to support ISO-8601 timestamps without timezone offset (e.g. `2026-12-06T14:48:12` from `gpx.py`), falling back to `OffsetDateTime` and `LocalDateTime` (UTC).
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
