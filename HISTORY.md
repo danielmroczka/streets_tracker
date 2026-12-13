@@ -106,3 +106,5 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added intermediate `waypoints`, Nominatim address search & autocomplete, saved start presets, variant comparison chips, map legend, and clicking a street to center & highlight its polyline on the map.
 - **Discovery Resilience & Tests (`CityAutoDiscoveryService.kt`, `V5__city_discovery_cells.sql`, `StreetsTrackerApplication.kt`):**
   - Replaced in-memory `attemptedCells` with persistent `city_discovery_cells` tracking and exponential backoff (`2–64 min`), enforced `(name, country)` city uniqueness, added `flyway.repair()` on startup, exposed `/admin/jobs/discovery/errors` & `/retry` in Admin, and added `CityAutoDiscoveryServiceTest` & `BatchUploadWatcherServiceTest`.
+- **Route Optimizer Modes & UX (`RouteOptimizerService.kt`, `RouteController.kt`, `route_planner_page.dart`):**
+  - Added 3 optimization modes (`complete`, `local`, `no_repeat`), `GET /api/v1/routes/walked-segments` pre-planning layer (`Walked roads` toggle), visible responsive Start/End fields with left-side GPS buttons, quick distance presets (`3–25 km`), and movable/deletable waypoint markers.

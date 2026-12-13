@@ -27,7 +27,8 @@ class RouteController(
         @RequestParam(required = false) endLat: Double?,
         @RequestParam(required = false) endLon: Double?,
         @RequestParam(defaultValue = "0") variant: Int,
-        @RequestParam(required = false) waypoints: String?
+        @RequestParam(required = false) waypoints: String?,
+        @RequestParam(defaultValue = "complete") mode: String
     ): OptimalRouteDto =
         routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -36,8 +37,17 @@ class RouteController(
             endLat = endLat,
             endLon = endLon,
             variant = variant,
-            waypoints = parseWaypoints(waypoints)
+            waypoints = parseWaypoints(waypoints),
+            mode = mode
         )
+
+    @GetMapping("/walked-segments")
+    fun walkedSegments(
+        @RequestParam lat: Double,
+        @RequestParam lon: Double,
+        @RequestParam(defaultValue = "2500") radiusM: Double
+    ): List<List<com.streetstracker.gpx.TrackPoint>> =
+        routeOptimizerService.getWalkedSegmentsNear(lat, lon, radiusM)
 
     private fun parseWaypoints(raw: String?): List<com.streetstracker.gpx.TrackPoint> {
         if (raw.isNullOrBlank()) return emptyList()

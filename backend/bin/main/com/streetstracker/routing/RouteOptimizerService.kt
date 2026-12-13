@@ -80,7 +80,8 @@ class RouteOptimizerService(
         endLat: Double? = null,
         endLon: Double? = null,
         variant: Int = 0,
-        waypoints: List<TrackPoint> = emptyList()
+        waypoints: List<TrackPoint> = emptyList(),
+        mode: String = "complete"
     ): OptimalRouteDto {
         val clampedTargetKm = targetKm.coerceIn(0.5, 50.0)
         val searchRadiusM = max(1500.0, clampedTargetKm * 650.0)
@@ -97,8 +98,16 @@ class RouteOptimizerService(
             endLat = endLat,
             endLon = endLon,
             variant = variant,
-            waypoints = waypoints
+            waypoints = waypoints,
+            mode = mode
         )
+    }
+
+    fun getWalkedSegmentsNear(lat: Double, lon: Double, radiusMeters: Double = 2500.0): List<List<TrackPoint>> {
+        val clampedRadius = radiusMeters.coerceIn(200.0, 10000.0)
+        return loadSegmentsNear(lat, lon, clampedRadius)
+            .filter { it.coveredRatio >= 0.5 && it.points.size >= 2 }
+            .map { it.points }
     }
 
     internal fun optimizeFromSegments(
@@ -109,7 +118,8 @@ class RouteOptimizerService(
         endLat: Double? = null,
         endLon: Double? = null,
         variant: Int = 0,
-        waypoints: List<TrackPoint> = emptyList()
+        waypoints: List<TrackPoint> = emptyList(),
+        mode: String = "complete"
     ): OptimalRouteDto {
         if (segments.isEmpty()) {
             return OptimalRouteDto(
@@ -188,23 +198,40 @@ class RouteOptimizerService(
                 }
                 if (returnDist.isInfinite() || nextDist + returnDist > maxBudgetM) continue
 
-                // Prefer unvisited segments with high uncovered length; penalize immediate U-turns
+                // Prefer unvisited segments with high uncovered length; adapt weights to requested mode
+                val normalizedMode = mode.lowercase()
                 val alreadyInRoute = edge.segmentId in visitedSegmentIds
                 val isImmediateUTurn = edge.segmentId == lastSegmentId
                 val newReward = if (alreadyInRoute) 0.0 else edge.uncoveredLengthM
+                val repWeight = if (normalizedMode == "no_repeat") 40.0 else 10.0
+                val partialRepWeight = if (normalizedMode == "no_repeat") 8.0 else 2.0
                 val repetitionPenalty = when {
-                    alreadyInRoute -> edge.lengthM * 10.0
-                    edge.coveredRatio >= 0.9 -> edge.lengthM * 10.0
-                    else -> edge.lengthM * edge.coveredRatio * 2.0
+                    alreadyInRoute -> edge.lengthM * repWeight
+                    edge.coveredRatio >= 0.9 -> edge.lengthM * repWeight
+                    else -> edge.lengthM * edge.coveredRatio * partialRepWeight
                 }
-                val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * 5.0 else 0.0
+                val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * (if (normalizedMode == "no_repeat") 20.0 else 5.0) else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
-                val deadEndPenalty = if (isDeadEnd) edge.lengthM * 3.0 else 0.0
-                val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) 800.0 else 0.0
-                val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.5..0.99) 900.0 else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) 350.0 else 0.0
+                val deadEndPenalty = if (isDeadEnd) edge.lengthM * (if (normalizedMode == "no_repeat") 12.0 else 3.0) else 0.0
+                val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) {
+                    when (normalizedMode) {
+                        "complete" -> 950.0
+                        "local" -> 700.0
+                        else -> 500.0
+                    }
+                } else 0.0
+                val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.5..0.99) {
+                    if (normalizedMode == "complete") 1000.0 else 700.0
+                } else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) {
+                    if (normalizedMode == "complete") 400.0 else 250.0
+                } else 0.0
+                val localDistPenalty = if (normalizedMode == "local" && edge.points.isNotEmpty()) {
+                    val endPt = edge.points.last()
+                    haversineMeters(startLat, startLon, endPt.lat, endPt.lon) * 1.5
+                } else 0.0
                 val jitter = if (rng != null) rng.nextDouble() * 700.0 else 0.0
 
-                val score = newReward * 3.0 + sameStreetBonus + nearCompletionBonus - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1) + jitter
+                val score = newReward * 3.0 + sameStreetBonus + nearCompletionBonus - repetitionPenalty - uTurnPenalty - deadEndPenalty - localDistPenalty + (edge.lengthM * 0.1) + jitter
                 if (score > bestScore) {
                     bestScore = score
                     bestEdge = edge

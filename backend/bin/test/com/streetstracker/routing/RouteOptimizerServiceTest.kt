@@ -112,4 +112,21 @@ class RouteOptimizerServiceTest {
         assertEquals(0.0, result.repetitionKm)
         assertEquals(4, result.streetNames.size)
     }
+
+    @Test
+    fun `optimizeFromSegments supports local and no_repeat modes`() {
+        val p0 = TrackPoint(52.23000, 21.01000)
+        val p1 = TrackPoint(52.23100, 21.01000)
+        val p2 = TrackPoint(52.23200, 21.01000)
+        val segments = listOf(
+            GraphSegment(1L, "Local A", 120.0, 0.0, listOf(p0, p1)),
+            GraphSegment(2L, "Local B", 120.0, 0.0, listOf(p1, p2))
+        )
+
+        val localRes = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.5, mode = "local")
+        val noRepeatRes = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.5, mode = "no_repeat")
+        assertTrue(localRes.totalDistanceKm > 0.0)
+        assertTrue(noRepeatRes.totalDistanceKm > 0.0)
+        assertEquals(0.0, noRepeatRes.repetitionKm)
+    }
 }
