@@ -48,6 +48,13 @@ class ActivityController(
     @GetMapping("/lifemap")
     fun lifeMap(): List<List<TrackPoint>> = activityService.getLifeMapTracks()
 
+    @GetMapping("/lifemap/chunks")
+    fun lifeMapChunks(
+        @RequestParam(defaultValue = "150") limit: Int,
+        @RequestParam(defaultValue = "0") offset: Int
+    ): List<com.streetstracker.gpx.LifeMapTrackDto> =
+        activityService.getLifeMapChunks(limit, offset)
+
     @GetMapping("/{id}/track")
     fun track(
         @PathVariable id: Long,

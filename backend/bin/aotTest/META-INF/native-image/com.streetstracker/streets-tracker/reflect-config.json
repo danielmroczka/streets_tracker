@@ -261,6 +261,13 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "lifeMapChunks",
+        "parameterTypes": [
+          "int",
+          "int"
+        ]
+      },
+      {
         "name": "list",
         "parameterTypes": [
           "java.lang.Integer",
@@ -555,12 +562,61 @@
     ]
   },
   {
+    "name": "com.streetstracker.api.ApkBuildStatusDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "boolean",
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.api.ApkBuildStatusDto",
+          "boolean",
+          "java.lang.String",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getLastError",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRunning",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "com.streetstracker.api.AppVersionController",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
     "methods": [
       {
+        "name": "apkBuildStatus",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "downloadLatestApk",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "triggerApkBuild",
         "parameterTypes": [ ]
       },
       {
@@ -606,11 +662,16 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component6",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "java.lang.String",
           "int",
           "boolean",
+          "java.lang.String",
           "java.lang.String",
           "java.lang.String"
         ]
@@ -624,12 +685,17 @@
           "boolean",
           "java.lang.String",
           "java.lang.String",
+          "java.lang.String",
           "int",
           "java.lang.Object"
         ]
       },
       {
         "name": "getApkAvailable",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getApkBuiltAt",
         "parameterTypes": [ ]
       },
       {
@@ -2139,6 +2205,87 @@
       },
       {
         "name": "getTotalFilesScanned",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.gpx.LifeMapTrackDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component6",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "long",
+          "java.lang.String",
+          "java.lang.String",
+          "java.time.Instant",
+          "java.lang.Double",
+          "java.util.List"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.gpx.LifeMapTrackDto",
+          "long",
+          "java.lang.String",
+          "java.lang.String",
+          "java.time.Instant",
+          "java.lang.Double",
+          "java.util.List",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getActivityType",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDistanceM",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getId",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getName",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPoints",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStartedAt",
         "parameterTypes": [ ]
       }
     ]

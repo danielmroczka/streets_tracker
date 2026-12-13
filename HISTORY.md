@@ -178,6 +178,12 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added multi-user-safe `LifeMap` cache keyed by `userId` in `ActivityService` (invalidated on `ActivitiesImportedEvent` and `deleteActivities`).
 - Improved `RouteOptimizerService`: excluded already-completed (`>= 99%`) streets from `progressedStreets`, and added `tolerance` parameter to `/routes/walked-segments` for two-stage (coarse -> fine) loading in `RoutePlannerPage`.
 - Added multi-user-safe caches: `GeocodeCache` (LRU 500, 24h TTL) in mobile, `segmentGeometryCache` in `RouteOptimizerService`, and `_walkedCacheKey` in `RoutePlannerPage`.
+- Fixed `AppVersionController` APK path fallback (`backend/data/releases/streets-tracker-latest.apk`), `WebConfig` LAN CORS (`allowedOriginPatterns("*")`), and `AndroidManifest.xml` location permissions & cleartext HTTP.
+- Fixed `complete_n` loop/repetition bug with 20-street grid regression test in `RouteOptimizerServiceTest`, and added infinite-scroll pagination to `ActivitiesPage`.
+- Added automatic backend health polling (every 5s) in `HomeShell`: when the backend comes back online, the UI automatically refreshes all tabs and shows a notification.
+- Redesigned `LifeMapPage` and `/api/v1/activities/lifemap/chunks`: streams tracks in chunks of 150 directly onto the map, uses `activityTrack` color, removed `Almost Finished` sidebar, and added tap-to-inspect with multi-activity selector and bold track highlight.
+- Added web-triggered `Build Android APK` button (`POST /api/v1/app/android/build` & `/status`) and version/build-date label (`apkBuiltAt`) on `Download Android APK` in `AdminPage`.
+- Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
 - Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.
@@ -194,4 +200,10 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added multi-user-safe `LifeMap` cache keyed by `userId` in `ActivityService` (invalidated on `ActivitiesImportedEvent` and `deleteActivities`).
 - Improved `RouteOptimizerService`: excluded already-completed (`>= 99%`) streets from `progressedStreets`, and added `tolerance` parameter to `/routes/walked-segments` for two-stage (coarse -> fine) loading in `RoutePlannerPage`.
 - Added multi-user-safe caches: `GeocodeCache` (LRU 500, 24h TTL) in mobile, `segmentGeometryCache` in `RouteOptimizerService`, and `_walkedCacheKey` in `RoutePlannerPage`.
+- Fixed `AppVersionController` APK path fallback (`backend/data/releases/streets-tracker-latest.apk`), `WebConfig` LAN CORS (`allowedOriginPatterns("*")`), and `AndroidManifest.xml` location permissions & cleartext HTTP.
+- Fixed `complete_n` loop/repetition bug with 20-street grid regression test in `RouteOptimizerServiceTest`, and added infinite-scroll pagination to `ActivitiesPage`.
+- Added automatic backend health polling (every 5s) in `HomeShell`: when the backend comes back online, the UI automatically refreshes all tabs and shows a notification.
+- Redesigned `LifeMapPage` and `/api/v1/activities/lifemap/chunks`: streams tracks in chunks of 150 directly onto the map, uses `activityTrack` color, removed `Almost Finished` sidebar, and added tap-to-inspect with multi-activity selector and bold track highlight.
+- Added web-triggered `Build Android APK` button (`POST /api/v1/app/android/build` & `/status`) and version/build-date label (`apkBuiltAt`) on `Download Android APK` in `AdminPage`.
+- Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.

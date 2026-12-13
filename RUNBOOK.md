@@ -11,7 +11,7 @@ Build and run the backend JAR:
 ```bash
 cd backend
 ./gradlew bootJar
-java -jar build/libs/streets-tracker-0.1.1-SNAPSHOT.jar
+java -jar build/libs/streets-tracker-0.1.2-SNAPSHOT.jar
 ```
 - **Runtime Configuration:** Persisted in `backend/data/runtime_config.json`; edits via Admin Panel apply immediately without restart.
 - **Overpass Mirror Health:** Persisted in `backend/data/overpass_mirror_stats.json`.

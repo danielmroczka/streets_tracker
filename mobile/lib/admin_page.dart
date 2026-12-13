@@ -37,6 +37,9 @@ class _AdminPageState extends State<AdminPage> {
   List<({String cellKey, int attemptCount, String? lastError, String? cityName})> _discoveryErrors = [];
   bool _apkAvailable = false;
   String? _remoteAppVersion;
+  String? _apkBuiltAt;
+  bool _apkBuilding = false;
+  String? _apkBuildError;
 
   bool _segRunning = false;
   bool _segPaused = false;
@@ -94,6 +97,7 @@ class _AdminPageState extends State<AdminPage> {
         setState(() {
           _apkAvailable = data['apkAvailable'] == true;
           _remoteAppVersion = data['version']?.toString();
+          _apkBuiltAt = data['apkBuiltAt']?.toString();
         });
       }
     } catch (_) {}
@@ -115,6 +119,41 @@ class _AdminPageState extends State<AdminPage> {
         });
       }
     } catch (_) {}
+  }
+
+  Future<void> _triggerApkBuild() async {
+    setState(() {
+      _apkBuilding = true;
+      _apkBuildError = null;
+    });
+    try {
+      await http.post(Uri.parse('${widget.apiBaseUrl}/app/android/build'));
+      while (mounted) {
+        await Future<void>.delayed(const Duration(seconds: 3));
+        if (!mounted) return;
+        final res = await http.get(Uri.parse('${widget.apiBaseUrl}/app/android/build/status'));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final running = data['running'] == true;
+          final err = data['lastError']?.toString();
+          if (!running) {
+            setState(() {
+              _apkBuilding = false;
+              _apkBuildError = err;
+            });
+            await _loadAppVersion();
+            return;
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _apkBuilding = false;
+          _apkBuildError = 'Build failed: $e';
+        });
+      }
+    }
   }
 
   Future<void> _loadTasks() async {
@@ -893,7 +932,22 @@ class _AdminPageState extends State<AdminPage> {
                                     ? () => downloadGpxUrl('${widget.apiBaseUrl}/app/android/latest.apk')
                                     : null,
                                 icon: const Icon(Icons.android, size: 18),
-                                label: Text(_apkAvailable ? 'Download Android APK' : 'APK not uploaded on server'),
+                                label: Text(
+                                  _apkAvailable
+                                      ? 'Download Android APK (v${_remoteAppVersion ?? '0.6.0'}${_apkBuiltAt != null && _apkBuiltAt!.length >= 16 ? ' • ${_apkBuiltAt!.substring(0, 16).replaceFirst('T', ' ')}' : ''})'
+                                      : 'APK not uploaded on server',
+                                ),
+                              ),
+                              FilledButton.icon(
+                                onPressed: _apkBuilding ? null : _triggerApkBuild,
+                                icon: _apkBuilding
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : const Icon(Icons.build, size: 18),
+                                label: Text(_apkBuilding ? 'Building APK...' : 'Build Android APK'),
                               ),
                               OutlinedButton.icon(
                                 onPressed: _loadAppVersion,
@@ -902,6 +956,10 @@ class _AdminPageState extends State<AdminPage> {
                               ),
                             ],
                           ),
+                          if (_apkBuildError != null) ...[
+                            const SizedBox(height: 8),
+                            Text(_apkBuildError!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                          ],
                         ],
                       ),
                     ),

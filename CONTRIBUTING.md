@@ -23,7 +23,7 @@
    ```bash
    cd backend
    gradle bootJar
-   java -jar build/libs/streets-tracker-0.1.1-SNAPSHOT.jar
+   java -jar build/libs/streets-tracker-0.1.2-SNAPSHOT.jar
    ```
    - Ensure port `8080` is open on your firewall (`sudo ufw allow 8080/tcp`).
    - Open `http://<SERVER_IP>:8080/` in a browser to access **Swagger UI**.

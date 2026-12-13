@@ -246,6 +246,9 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = initialTabIndex;
   ({String version, String notes, bool apkAvailable, String apkUrl})? _availableUpdate;
+  Timer? _healthTimer;
+  bool _backendOnline = true;
+  int _reconnectEpoch = 0;
 
   static const _tabSlugs = _appTabSlugs;
 
@@ -304,7 +307,32 @@ class _HomeShellState extends State<HomeShell> {
         uri: Uri(path: '/${_tabSlugs[_selectedIndex]}'),
       );
       _checkAppUpdate();
+      _pollBackendHealth();
     });
+    _healthTimer = Timer.periodic(const Duration(seconds: 5), (_) => _pollBackendHealth());
+  }
+
+  Future<void> _pollBackendHealth() async {
+    try {
+      final res = await http.get(Uri.parse('$apiBaseUrl/health')).timeout(const Duration(seconds: 3));
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        if (!_backendOnline) {
+          setState(() {
+            _backendOnline = true;
+            _reconnectEpoch++;
+          });
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(content: Text('Backend connected — refreshing...'), duration: Duration(seconds: 2)),
+          );
+          _checkAppUpdate();
+        }
+      } else {
+        if (_backendOnline && mounted) setState(() => _backendOnline = false);
+      }
+    } catch (_) {
+      if (_backendOnline && mounted) setState(() => _backendOnline = false);
+    }
   }
 
   Future<void> _checkAppUpdate() async {
@@ -346,6 +374,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    _healthTimer?.cancel();
     tabIndexNotifier.removeListener(_onTabIndexRequested);
     super.dispose();
   }
@@ -526,7 +555,12 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ),
                 const VerticalDivider(width: 1, thickness: 1),
-                Expanded(child: content),
+                Expanded(
+                  child: KeyedSubtree(
+                    key: ValueKey('shell-$_reconnectEpoch'),
+                    child: content,
+                  ),
+                ),
               ],
             ),
           );

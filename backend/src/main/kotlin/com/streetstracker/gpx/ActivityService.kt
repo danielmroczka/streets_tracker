@@ -22,6 +22,15 @@ data class IgnoredImportEntryDto(
     val timestamp: Instant
 )
 
+data class LifeMapTrackDto(
+    val id: Long,
+    val name: String?,
+    val activityType: String?,
+    val startedAt: Instant?,
+    val distanceM: Double?,
+    val points: List<TrackPoint>
+)
+
 data class ActivityDto(
     val id: Long,
     val name: String?,
@@ -221,6 +230,47 @@ class ActivityService(
         val result = grouped.values.toList()
         lifeMapCache[userId] = result
         return result
+    }
+
+    fun getLifeMapChunks(limit: Int = 150, offset: Int = 0, userId: Long = 1L): List<LifeMapTrackDto> {
+        val safeLimit = limit.coerceIn(10, 500)
+        val safeOffset = offset.coerceAtLeast(0)
+        val sql = """
+            WITH page AS (
+                SELECT id, name, activity_type, started_at, distance_m, geom
+                FROM activities
+                WHERE user_id = ?
+                  AND geom IS NOT NULL
+                  AND LOWER(TRIM(COALESCE(activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+                ORDER BY started_at DESC NULLS LAST, id DESC
+                LIMIT ? OFFSET ?
+            )
+            SELECT p.id, p.name, p.activity_type, p.started_at, p.distance_m,
+                   ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
+            FROM page p
+            CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(p.geom, 0.0005)) AS dp
+            ORDER BY p.started_at DESC NULLS LAST, p.id DESC, (dp).path
+        """.trimIndent()
+
+        val grouped = LinkedHashMap<Long, LifeMapTrackDto>()
+        val pointsMap = LinkedHashMap<Long, MutableList<TrackPoint>>()
+        jdbcTemplate.query(sql, { rs ->
+            val id = rs.getLong("id")
+            grouped.computeIfAbsent(id) {
+                LifeMapTrackDto(
+                    id = id,
+                    name = rs.getString("name"),
+                    activityType = rs.getString("activity_type"),
+                    startedAt = rs.getTimestamp("started_at")?.toInstant(),
+                    distanceM = rs.getObject("distance_m")?.let { (it as Number).toDouble() },
+                    points = emptyList()
+                )
+            }
+            pointsMap.computeIfAbsent(id) { mutableListOf() }
+                .add(TrackPoint(rs.getDouble("lat"), rs.getDouble("lon")))
+        }, userId, safeLimit, safeOffset)
+
+        return grouped.values.map { it.copy(points = pointsMap[it.id].orEmpty()) }
     }
 
     fun getActivityTrack(id: Long, tolerance: Double = 0.00005): List<TrackPoint> {
