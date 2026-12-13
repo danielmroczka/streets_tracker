@@ -18,7 +18,8 @@ class FitParser {
     private data class MesgDef(
         val globalMesgNum: Int,
         val littleEndian: Boolean,
-        val fields: List<FieldDef>
+        val fields: List<FieldDef>,
+        val devDataSize: Int = 0
     )
 
     companion object {
@@ -77,11 +78,16 @@ class FitParser {
                     val fType = bytes[pos++].toInt() and 0xFF
                     fields.add(FieldDef(fNum, fSize, fType))
                 }
+                var devDataSize = 0
                 if (hasDevFields && pos < endOffset) {
                     val devCount = bytes[pos++].toInt() and 0xFF
-                    pos += devCount * 3
+                    for (i in 0 until devCount) {
+                        if (pos + 3 > endOffset) break
+                        devDataSize += bytes[pos + 1].toInt() and 0xFF
+                        pos += 3
+                    }
                 }
-                defs[localNum] = MesgDef(globalMesgNum, littleEndian, fields)
+                defs[localNum] = MesgDef(globalMesgNum, littleEndian, fields, devDataSize)
             } else {
                 // Data message
                 val localNum = header and 0x0F
@@ -136,6 +142,7 @@ class FitParser {
             }
             pos += field.size
         }
+        pos = (pos + def.devDataSize).coerceAtMost(endOffset)
 
         if (def.globalMesgNum == 20 && latRaw != null && lonRaw != null &&
             latRaw != 0x7FFFFFFF && lonRaw != 0x7FFFFFFF

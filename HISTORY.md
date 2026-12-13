@@ -185,6 +185,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added web-triggered `Build Android APK` button (`POST /api/v1/app/android/build` & `/status`) and version/build-date label (`apkBuiltAt`) on `Download Android APK` in `AdminPage`.
 - Added Start/End markers for selected activities in `LifeMapPage` and unified activity type labels (`normalizeActivityType`: `WALK`, `HIKE`, `RUN`, `TRAIL RUN`) across `LifeMapPage` and `ActivitiesPage`.
 - Added Garmin `.fit` / `.fit.gz` binary file support (`FitParser`, `FitParserTest`) across `ActivityService`, `BatchUploadWatcherService`, `GpxImportService`, and `BatchUploadPage`.
+- Enabled `.fit` in `ActivitiesPage` file picker & drop overlay, and added a SnackBar notification when duplicate activities are uploaded.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -209,5 +210,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added web-triggered `Build Android APK` button (`POST /api/v1/app/android/build` & `/status`) and version/build-date label (`apkBuiltAt`) on `Download Android APK` in `AdminPage`.
 - Added Start/End markers for selected activities in `LifeMapPage` and unified activity type labels (`normalizeActivityType`: `WALK`, `HIKE`, `RUN`, `TRAIL RUN`) across `LifeMapPage` and `ActivitiesPage`.
 - Added Garmin `.fit` / `.fit.gz` binary file support (`FitParser`, `FitParserTest`) across `ActivityService`, `BatchUploadWatcherService`, `GpxImportService`, and `BatchUploadPage`.
+- Enabled `.fit` in `ActivitiesPage` file picker & drop overlay, and added a SnackBar notification when duplicate activities are uploaded.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.

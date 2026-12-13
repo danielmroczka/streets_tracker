@@ -1549,7 +1549,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   Future<void> _uploadGpxFiles() async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['gpx', 'tcx', 'gz'],
+      allowedExtensions: ['gpx', 'tcx', 'fit', 'gz'],
     );
     if (files.isEmpty) return;
     final raw = <({String name, Uint8List bytes})>[];
@@ -1583,9 +1583,20 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       final body = await streamed.stream.bytesToString();
       if (streamed.statusCode == 200) {
         final summary = jsonDecode(body) as Map<String, dynamic>;
+        final imported = (summary['imported'] as num?)?.toInt() ?? 0;
+        final dups = (summary['skippedDuplicates'] as num?)?.toInt() ?? 0;
+        final invalid = (summary['skippedInvalid'] as num?)?.toInt() ?? 0;
         _showStatus(
-          'Imported: ${summary['imported']}, Duplicates: ${summary['skippedDuplicates']}, Invalid: ${summary['skippedInvalid']}',
+          'Imported: $imported, Duplicates: $dups, Invalid: $invalid',
         );
+        if (dups > 0 && mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              content: Text('Already uploaded (duplicate): $dups file(s)'),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
         await _loadActivities();
       } else if (streamed.statusCode == 409) {
         _showStatus(
@@ -1964,7 +1975,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                           Icon(Icons.cloud_upload_outlined, size: 48, color: colorScheme.primary),
                           const SizedBox(height: 10),
                           const Text(
-                            'Drop .gpx or .tcx files to upload',
+                            'Drop .gpx, .tcx, or .fit files to upload',
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                           ),
                         ],
