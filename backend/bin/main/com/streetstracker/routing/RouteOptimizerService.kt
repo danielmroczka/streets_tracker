@@ -86,12 +86,23 @@ class RouteOptimizerService(
         mode: String = "complete"
     ): OptimalRouteDto {
         val clampedTargetKm = targetKm.coerceIn(0.5, 50.0)
-        val searchRadiusM = max(1500.0, clampedTargetKm * 650.0)
+        val hasExplicitEnd = endLat != null && endLon != null
+        val searchRadiusM = if (hasExplicitEnd) {
+            max(1500.0, clampedTargetKm * 650.0)
+        } else {
+            max(1500.0, (clampedTargetKm * 450.0).coerceAtMost(6500.0))
+        }
 
         val centerLat = if (endLat != null) (startLat + endLat) / 2.0 else startLat
         val centerLon = if (endLon != null) (startLon + endLon) / 2.0 else startLon
 
-        val segments = loadSegmentsNear(centerLat, centerLon, searchRadiusM)
+        val segments = loadSegmentsNear(
+            lat = centerLat,
+            lon = centerLon,
+            radiusMeters = searchRadiusM,
+            orderLat = startLat,
+            orderLon = startLon
+        )
         return optimizeFromSegments(
             segments = segments,
             startLat = startLat,
@@ -902,8 +913,14 @@ class RouteOptimizerService(
         segmentCache.clear()
     }
 
-    private fun loadSegmentsNear(lat: Double, lon: Double, radiusMeters: Double): List<GraphSegment> {
-        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()}"
+    private fun loadSegmentsNear(
+        lat: Double,
+        lon: Double,
+        radiusMeters: Double,
+        orderLat: Double = lat,
+        orderLon: Double = lon
+    ): List<GraphSegment> {
+        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()}"
         val now = System.currentTimeMillis()
         segmentCache[cacheKey]?.let { cached ->
             if (cached.expiresAtMs > now) return cached.segments
@@ -924,7 +941,8 @@ class RouteOptimizerService(
                 ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
                 ?
             )
-            LIMIT 8000
+            ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
+            LIMIT 12000
         """.trimIndent()
 
         val segments = jdbcTemplate.query(sql, { rs, _ ->
@@ -935,7 +953,7 @@ class RouteOptimizerService(
             val geoJson = rs.getString("geojson")
             val points = parseLineStringGeoJson(geoJson)
             GraphSegment(id, name, lengthM, coveredRatio, points)
-        }, lon, lat, radiusMeters)
+        }, lon, lat, radiusMeters, orderLon, orderLat)
 
         segmentCache[cacheKey] = CachedSegments(segments, now + 60_000L)
         return segments

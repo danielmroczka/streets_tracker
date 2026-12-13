@@ -39,6 +39,7 @@ Thumbs.db
 .env
 .env.*
 *.log
-data/
+/data/
+/backend/data/
 gpx_imports/
 batch/

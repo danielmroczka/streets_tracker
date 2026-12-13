@@ -5,7 +5,15 @@ import com.streetstracker.gpx.TrackPoint
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyDouble
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
 
 class RouteOptimizerServiceTest {
 
@@ -219,5 +227,60 @@ class RouteOptimizerServiceTest {
         assertEquals(0.0, result.repetitionKm)
         assertTrue(result.streetNames.contains("Fresh Detour 1"))
         assertTrue(result.streetNames.contains("Fresh Detour 2"))
+    }
+
+    @Test
+    fun `local mode longer target extends shorter target route by completing inner core first`() {
+        val p0 = TrackPoint(52.23000, 21.01000)
+        val p1 = TrackPoint(52.23080, 21.01000)
+        val p2 = TrackPoint(52.23080, 21.01100)
+        val p3 = TrackPoint(52.23000, 21.01100)
+        val p4 = TrackPoint(52.23250, 21.01000)
+        val p5 = TrackPoint(52.23250, 21.01250)
+        val p6 = TrackPoint(52.23000, 21.01250)
+        val segments = listOf(
+            GraphSegment(1L, "Core North", 90.0, 0.0, listOf(p0, p1)),
+            GraphSegment(2L, "Core East", 70.0, 0.0, listOf(p1, p2)),
+            GraphSegment(3L, "Core South", 90.0, 0.0, listOf(p2, p3)),
+            GraphSegment(4L, "Core West", 70.0, 0.0, listOf(p3, p0)),
+            GraphSegment(5L, "Outer North", 190.0, 0.0, listOf(p1, p4)),
+            GraphSegment(6L, "Outer East", 200.0, 0.0, listOf(p4, p5)),
+            GraphSegment(7L, "Outer South", 280.0, 0.0, listOf(p5, p6)),
+            GraphSegment(8L, "Outer Connector", 150.0, 0.0, listOf(p6, p3))
+        )
+
+        val shortRoute = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.30, mode = "local")
+        val longRoute = service.optimizeFromSegments(segments, 52.23000, 21.01000, 1.00, mode = "local")
+
+        assertTrue(shortRoute.streetNames.isNotEmpty())
+        assertTrue(longRoute.streetNames.size > shortRoute.streetNames.size)
+        assertEquals(
+            shortRoute.streetNames,
+            longRoute.streetNames.take(shortRoute.streetNames.size)
+        )
+    }
+
+    @Test
+    fun `optimizeRoute orders spatial segment query nearest to start point`() {
+        val jdbc = mock(JdbcTemplate::class.java)
+        `when`(
+            jdbc.query(
+                anyString(),
+                any<RowMapper<GraphSegment>>(),
+                anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDouble()
+            )
+        ).thenReturn(emptyList())
+
+        val mockService = RouteOptimizerService(jdbc, ObjectMapper())
+        mockService.optimizeRoute(52.24389, 20.96684, 15.0, mode = "local")
+
+        val sqlCaptor = ArgumentCaptor.forClass(String::class.java)
+        verify(jdbc).query(
+            sqlCaptor.capture(),
+            any<RowMapper<GraphSegment>>(),
+            anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDouble()
+        )
+        assertTrue(sqlCaptor.value.contains("ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)"))
+        assertTrue(sqlCaptor.value.contains("LIMIT 12000"))
     }
 }

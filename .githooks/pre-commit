@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+STAGED_FILES="$(git diff --cached --name-only --diff-filter=ACMR || true)"
+if [ -z "$STAGED_FILES" ]; then
+  exit 0
+fi
+
+# Prevent committing imports referencing untracked source/test files (common cause of CI-only failures)
+UNTRACKED_SRC="$(git ls-files --others --exclude-standard -- 'backend/src/**' 'mobile/lib/**' 'mobile/test/**' || true)"
+if [ -n "$UNTRACKED_SRC" ]; then
+  echo "[pre-commit] ERROR: Untracked source/test files detected:"
+  echo "$UNTRACKED_SRC"
+  echo "[pre-commit] Stage them with 'git add' or remove them so CI does not fail on missing imports."
+  exit 1
+fi
+
+CHECK_BACKEND=false
+CHECK_MOBILE=false
+
+while IFS= read -r file; do
+  case "$file" in
+    backend/*|.github/*) CHECK_BACKEND=true ;;
+  esac
+  case "$file" in
+    mobile/*|.github/*) CHECK_MOBILE=true ;;
+  esac
+done <<< "$STAGED_FILES"
+
+if [ "$CHECK_BACKEND" = true ]; then
+  echo "[pre-commit] Running backend tests..."
+  (
+    cd "$ROOT_DIR/backend"
+    if [ -x "./gradlew" ]; then
+      ./gradlew test
+    elif [ -f "./gradlew.bat" ]; then
+      cmd.exe //c "gradlew.bat test"
+    else
+      gradle test
+    fi
+  )
+fi
+
+if [ "$CHECK_MOBILE" = true ]; then
+  echo "[pre-commit] Running Flutter analyze & tests..."
+  (
+    cd "$ROOT_DIR/mobile"
+    flutter analyze --no-fatal-infos
+    flutter test
+  )
+fi

@@ -30,6 +30,10 @@ Build & publish the self-hosted Android APK (also surfaced in `Admin -> Release 
 ```
 The script copies `app-release.apk` to `backend/data/releases/streets-tracker-latest.apk`, making it downloadable from `/api/v1/app/android/latest.apk`.
 
-## 4. Verification
+## 4. Verification & Git Pre-Commit Hook
 - Backend tests: `cd backend && ./gradlew test`
-- Flutter analysis & tests: `cd mobile && flutter analyze lib && flutter test`
+- Flutter analysis & tests: `cd mobile && flutter analyze --no-fatal-infos && flutter test`
+- Enable the shared pre-commit hook (blocks commits with backend/mobile build errors, failing tests, or untracked source files):
+  ```bash
+  git config core.hooksPath .githooks
+  ```
