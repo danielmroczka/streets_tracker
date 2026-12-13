@@ -163,3 +163,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Improved Route Optimizer:
   - Made `Start` and `End` fields compact (`210px` on wide screens) and placed them in the same `Wrap` row as the mode dropdown, `Waypoint`, and `Edit` controls.
   - Added `Point-to-point (max streets)` (`point_to_point`) mode in both `RoutePlannerPage` and `RouteOptimizerService` to find the shortest point-to-point route while maximizing covered streets.
+- Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
+- Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.
+- Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
+- Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.

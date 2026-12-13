@@ -15,10 +15,13 @@ class LifeMapPage extends StatefulWidget {
 }
 
 class _LifeMapPageState extends State<LifeMapPage> {
-  bool _loading = true;
+  final MapController _mapController = MapController();
+  bool _fetching = true;
+  int _loadedCount = 0;
+  int _totalCount = 0;
   String? _error;
   bool _showSidebar = true;
-  List<List<LatLng>> _tracks = const [];
+  List<List<LatLng>> _tracks = [];
   List<({String name, int pct})> _almostFinished = const [];
 
   @override
@@ -29,38 +32,70 @@ class _LifeMapPageState extends State<LifeMapPage> {
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      _fetching = true;
+      _loadedCount = 0;
+      _totalCount = 0;
       _error = null;
+      _tracks = [];
     });
-    try {
-      final responses = await Future.wait([
-        http.get(Uri.parse('${widget.apiBaseUrl}/activities/lifemap')),
-        http.get(Uri.parse('${widget.apiBaseUrl}/streets/almost-finished')),
-      ]);
-      if (responses[0].statusCode == 200) {
-        final raw = jsonDecode(responses[0].body) as List<dynamic>;
-        _tracks = raw
-            .map((t) => (t as List<dynamic>)
-                .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
-                .toList())
-            .where((t) => t.isNotEmpty)
-            .toList();
-      }
-      if (responses[1].statusCode == 200) {
-        final raw = jsonDecode(responses[1].body) as List<dynamic>;
+
+    // Load almost-finished streets independently
+    http.get(Uri.parse('${widget.apiBaseUrl}/streets/almost-finished')).then((res) {
+      if (!mounted || res.statusCode != 200) return;
+      final raw = jsonDecode(res.body) as List<dynamic>;
+      setState(() {
         _almostFinished = raw
             .map((e) => (
                   name: e['name'].toString(),
                   pct: (e['coveredPercent'] as num?)?.toInt() ?? 0,
                 ))
             .toList();
+      });
+    }).catchError((_) {});
+
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/activities/lifemap'));
+      if (!mounted) return;
+      if (res.statusCode != 200) {
+        setState(() {
+          _error = 'Failed to load LifeMap (${res.statusCode})';
+          _fetching = false;
+        });
+        return;
       }
-      if (mounted) setState(() => _loading = false);
+
+      final raw = jsonDecode(res.body) as List<dynamic>;
+      final allTracks = raw
+          .map((t) => (t as List<dynamic>)
+              .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+              .toList())
+          .where((t) => t.isNotEmpty)
+          .toList();
+
+      setState(() {
+        _fetching = false;
+        _totalCount = allTracks.length;
+      });
+
+      if (allTracks.isNotEmpty) {
+        _mapController.move(allTracks.first.first, 6);
+      }
+
+      const batchSize = 25;
+      for (var i = 0; i < allTracks.length; i += batchSize) {
+        if (!mounted) return;
+        final end = (i + batchSize).clamp(0, allTracks.length);
+        setState(() {
+          _tracks.addAll(allTracks.sublist(i, end));
+          _loadedCount = end;
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
           _error = 'Failed to load LifeMap: $e';
-          _loading = false;
+          _fetching = false;
         });
       }
     }
@@ -82,16 +117,16 @@ class _LifeMapPageState extends State<LifeMapPage> {
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-              : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final map = Stack(
-                      children: [
-                        FlutterMap(
-                          options: MapOptions(initialCenter: center, initialZoom: 6),
+      body: _error != null
+          ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final isLoadingTracks = _fetching || (_totalCount > 0 && _loadedCount < _totalCount);
+                final map = Stack(
+                  children: [
+                    FlutterMap(
+                      mapController: _mapController,
+                      options: MapOptions(initialCenter: center, initialZoom: 6),
                           children: [
                             TileLayer(
                               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -108,6 +143,39 @@ class _LifeMapPageState extends State<LifeMapPage> {
                             ),
                           ],
                         ),
+                        if (isLoadingTracks)
+                          Positioned(
+                            top: 12,
+                            left: 12,
+                            right: 12,
+                            child: Center(
+                              child: Container(
+                                constraints: const BoxConstraints(maxWidth: 320),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.78),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _fetching
+                                          ? 'Loading activities...'
+                                          : 'Loading activities: $_loadedCount / $_totalCount',
+                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    LinearProgressIndicator(
+                                      value: (!_fetching && _totalCount > 0) ? _loadedCount / _totalCount : null,
+                                      minHeight: 4,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         Positioned(
                           left: 12,
                           bottom: 12,

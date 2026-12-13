@@ -76,7 +76,7 @@ class ActivityService(
                    COALESCE(
                        (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, ST_StartPoint(a.geom)) LIMIT 1),
                        (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, a.geom) LIMIT 1),
-                       (SELECT c.name FROM activity_street_coverage asc2 JOIN street_segments ss ON ss.id = asc2.segment_id JOIN cities c ON c.id = ss.city_id WHERE asc2.activity_id = a.id GROUP BY c.id, c.name ORDER BY COUNT(*) DESC LIMIT 1)
+                       (SELECT c.name FROM street_segments ss JOIN cities c ON c.id = ss.city_id WHERE a.geom IS NOT NULL AND ST_DWithin(ss.geom, a.geom, 0.0003) GROUP BY c.id, c.name ORDER BY COUNT(*) DESC LIMIT 1)
                    ) AS city_name
             FROM activities a
             $whereClause
