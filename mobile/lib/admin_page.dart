@@ -239,7 +239,7 @@ class _AdminPageState extends State<AdminPage> {
     final progress = _recalcTotal > 0 ? _recalcProcessed / _recalcTotal : null;
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Admin Panel'),
@@ -250,6 +250,7 @@ class _AdminPageState extends State<AdminPage> {
               Tab(icon: Icon(Icons.task_alt), text: 'Tasks & Logs'),
               Tab(icon: Icon(Icons.tune), text: 'Runtime Parameters'),
               Tab(icon: Icon(Icons.new_releases_outlined), text: 'Release Notes'),
+              Tab(icon: Icon(Icons.upload_file), text: 'Batch Import'),
             ],
           ),
           actions: [
@@ -270,13 +271,14 @@ class _AdminPageState extends State<AdminPage> {
             ),
           ],
         ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 960),
-                  child: TabBarView(
-                children: [
+          body: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: TabBarView(
+                      children: [
+                        // Tab 1..3 + Tab 4: Batch Import
                   ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
@@ -1011,6 +1013,7 @@ class _AdminPageState extends State<AdminPage> {
               ],
             ),
           ),
+          BatchUploadPage(apiBaseUrl: widget.apiBaseUrl, embedded: true),
         ],
       ),
     );

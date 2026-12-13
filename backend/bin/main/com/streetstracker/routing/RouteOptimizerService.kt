@@ -242,14 +242,14 @@ class RouteOptimizerService(
             0.0
         }
         val effectiveMaxBudgetM = if (isCompleteNMode) {
-            maxOf(maxBudgetM * 3.0, 50000.0)
+            maxOf(maxBudgetM * 3.0, requestedStreets * 2000.0, 150000.0)
         } else if (hasExplicitEnd && minRequiredM > maxBudgetM) {
             minRequiredM * 1.02
         } else {
             maxBudgetM
         }
         val completedStreetSet = mutableSetOf<String>()
-        val maxSteps = 1500
+        val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
         for (step in 0 until maxSteps) {
             val candidates = adjacency[currentKey].orEmpty()
             if (candidates.isEmpty()) break

@@ -248,9 +248,19 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   }
 
   Future<void> _loadWalkedSegments() async {
-    final lat = double.tryParse(_startLatController.text.trim());
-    final lon = double.tryParse(_startLonController.text.trim());
-    if (lat == null || lon == null) return;
+    final startLat = double.tryParse(_startLatController.text.trim());
+    final startLon = double.tryParse(_startLonController.text.trim());
+    if (startLat == null || startLon == null) return;
+    final endLat = double.tryParse(_endLatController.text.trim());
+    final endLon = double.tryParse(_endLonController.text.trim());
+    final lat = (endLat != null && endLon != null) ? (startLat + endLat) / 2.0 : startLat;
+    final lon = (endLat != null && endLon != null) ? (startLon + endLon) / 2.0 : startLon;
+    final radiusM = (endLat != null && endLon != null)
+        ? math.max(
+            2500.0,
+            const Distance().as(LengthUnit.Meter, LatLng(startLat, startLon), LatLng(endLat, endLon)) * 0.65 + 1500.0,
+          )
+        : 2500.0;
     final gen = ++_walkedLoadGen;
     setState(() {
       _walkedSegments = [];
@@ -260,7 +270,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     int offset = 0;
     const firstBatch = 250;
     const nextBatch = 350;
-    const maxSegments = 1500;
+    const maxSegments = 4000;
 
     try {
       while (mounted && _showWalkedRoads && gen == _walkedLoadGen && offset < maxSegments) {
@@ -269,7 +279,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           queryParameters: {
             'lat': lat.toString(),
             'lon': lon.toString(),
-            'radiusM': '2500',
+            'radiusM': radiusM.round().toString(),
             'limit': limit.toString(),
             'offset': offset.toString(),
           },

@@ -8,8 +8,9 @@ import 'web_drop_stub.dart' if (dart.library.js_interop) 'web_drop_web.dart';
 
 class BatchUploadPage extends StatefulWidget {
   final String apiBaseUrl;
+  final bool embedded;
 
-  const BatchUploadPage({super.key, required this.apiBaseUrl});
+  const BatchUploadPage({super.key, required this.apiBaseUrl, this.embedded = false});
 
   @override
   State<BatchUploadPage> createState() => _BatchUploadPageState();
@@ -135,9 +136,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
     final total = _pending + _completed + _errorCount;
     final progress = total > 0 ? (_completed / total).clamp(0.0, 1.0) : 0.0;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Batch Upload (Web Only)')),
-      body: Stack(
+    final content = Stack(
         children: [
           ListView(
             padding: const EdgeInsets.all(16),
@@ -255,7 +254,11 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
               ),
             ),
         ],
-      ),
+      );
+    if (widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Batch Upload (Web Only)')),
+      body: content,
     );
   }
 }
