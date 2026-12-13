@@ -2,9 +2,13 @@ package com.streetstracker.coverage
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.admin.RuntimeConfigService
+import com.streetstracker.events.ActivitiesImportedEvent
+import com.streetstracker.events.CoverageUpdatedEvent
 import com.streetstracker.gpx.TrackPoint
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
@@ -80,7 +84,8 @@ data class CityDetailsDto(
 class StreetCoverageService(
     private val jdbcTemplate: JdbcTemplate,
     private val objectMapper: ObjectMapper,
-    private val runtimeConfigService: RuntimeConfigService
+    private val runtimeConfigService: RuntimeConfigService,
+    private val eventPublisher: ApplicationEventPublisher?
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val recalculating = AtomicBoolean(false)
@@ -519,6 +524,90 @@ class StreetCoverageService(
             runCatching { jdbcTemplate.execute("REFRESH MATERIALIZED VIEW city_coverage_summary") }
         }
         cachedCitySummaries = null
+        eventPublisher?.publishEvent(CoverageUpdatedEvent)
+    }
+
+    @EventListener
+    fun onActivitiesImported(event: ActivitiesImportedEvent) {
+        if (event.activityIds.isEmpty()) return
+        recalculateForActivityIdsAsync(event.activityIds)
+    }
+
+    fun recalculateForActivityIdsAsync(activityIds: List<Long>) {
+        if (activityIds.isEmpty()) return
+        Thread.startVirtualThread {
+            if (!recalculating.compareAndSet(false, true)) return@startVirtualThread
+            try {
+                val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
+                val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
+                val quadSegs = runtimeConfigService.getRecalcQuadSegs()
+                val placeholders = activityIds.joinToString(",") { "?" }
+                val segArgs = (activityIds.map { it as Any } + dWithinDeg).toTypedArray()
+                val segIds = jdbcTemplate.queryForList(
+                    """
+                    SELECT DISTINCT seg.id
+                    FROM street_segments seg
+                    JOIN activities act ON act.id IN ($placeholders)
+                    WHERE seg.geom && ST_Expand(act.geom, 0.0004)
+                      AND ST_DWithin(seg.geom, act.geom, ?)
+                    ORDER BY seg.id
+                    """.trimIndent(),
+                    Long::class.java,
+                    *segArgs
+                )
+                if (segIds.isEmpty()) return@startVirtualThread
+                totalSegments.set(segIds.size)
+                processedSegments.set(0)
+                updatedSegments.set(0)
+                log.info("Incremental coverage recalc for {} newly imported activities -> {} segments", activityIds.size, segIds.size)
+
+                val batchSize = runtimeConfigService.getRecalcBatchSize()
+                for (chunk in segIds.chunked(batchSize)) {
+                    if (!recalculating.get()) break
+                    val segPlaceholders = chunk.joinToString(",") { "?" }
+                    val sql = """
+                        INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
+                        SELECT
+                            seg.id AS segment_id,
+                            LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
+                            ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
+                            NOW()
+                        FROM street_segments seg
+                        JOIN LATERAL (
+                            SELECT ST_Buffer(
+                                ST_Collect(
+                                    ST_SimplifyPreserveTopology(
+                                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                        0.00003
+                                    )
+                                ),
+                                ?,
+                                ?
+                            ) AS union_geom
+                            FROM activities act
+                            WHERE seg.geom && ST_Expand(act.geom, 0.0004)
+                              AND ST_DWithin(seg.geom, act.geom, ?)
+                              AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+                        ) buffered ON buffered.union_geom IS NOT NULL
+                        WHERE seg.id IN ($segPlaceholders)
+                        ON CONFLICT (segment_id) DO UPDATE SET
+                            covered_ratio = EXCLUDED.covered_ratio,
+                            covered_geom = EXCLUDED.covered_geom,
+                            updated_at = NOW()
+                    """.trimIndent()
+                    val args = (listOf<Any>(bufferDeg, quadSegs, dWithinDeg) + chunk).toTypedArray()
+                    val updated = jdbcTemplate.update(sql, *args)
+                    updatedSegments.addAndGet(updated)
+                    processedSegments.addAndGet(chunk.size)
+                }
+                refreshCityCoverageSummaryView()
+            } catch (ex: Exception) {
+                lastRecalcError = ex.message
+                log.warn("Incremental coverage recalc failed: {}", ex.message)
+            } finally {
+                recalculating.set(false)
+            }
+        }
     }
 
     fun getCityCoverageSummaries(): List<CityCoverageDto> {

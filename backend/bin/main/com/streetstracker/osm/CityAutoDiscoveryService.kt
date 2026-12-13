@@ -2,8 +2,10 @@ package com.streetstracker.osm
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.coverage.StreetCoverageService
+import com.streetstracker.events.ActivitiesImportedEvent
 import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
+import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -87,6 +89,12 @@ class CityAutoDiscoveryService(
         importedCities = importedCities.get(),
         currentCity = currentCity
     )
+
+    @EventListener
+    fun onActivitiesImported(event: ActivitiesImportedEvent) {
+        if (event.activityIds.isEmpty()) return
+        Thread.startVirtualThread { discoverAndImportMissingCities() }
+    }
 
     /**
      * Periodically checks for imported activities whose area has no OSM streets yet,

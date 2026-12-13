@@ -1,5 +1,6 @@
 package com.streetstracker.api
 
+import com.streetstracker.admin.RuntimeConfigService
 import com.streetstracker.coverage.StreetCoverageDto
 import com.streetstracker.gpx.ActivityDto
 import com.streetstracker.gpx.ActivityService
@@ -24,7 +25,8 @@ data class BatchDeleteRequest(
 @RestController
 @RequestMapping("/api/v1/activities")
 class ActivityController(
-    private val activityService: ActivityService
+    private val activityService: ActivityService,
+    private val runtimeConfigService: RuntimeConfigService
 ) {
 
     @GetMapping("/count")
@@ -32,11 +34,16 @@ class ActivityController(
 
     @GetMapping
     fun list(
-        @RequestParam(defaultValue = "200") limit: Int,
+        @RequestParam(required = false) limit: Int?,
         @RequestParam(defaultValue = "0") offset: Int,
         @RequestParam(required = false) from: String?,
         @RequestParam(required = false) to: String?
-    ): List<ActivityDto> = activityService.listActivities(limit, offset, from, to)
+    ): List<ActivityDto> = activityService.listActivities(
+        limit = limit ?: runtimeConfigService.getActivityListDefaultLimit(),
+        offset = offset,
+        from = from,
+        to = to
+    )
 
     @GetMapping("/lifemap")
     fun lifeMap(): List<List<TrackPoint>> = activityService.getLifeMapTracks()

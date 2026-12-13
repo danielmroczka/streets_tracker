@@ -1,6 +1,12 @@
 package com.streetstracker.admin
 
+import com.fasterxml.jackson.databind.ObjectMapper
+import jakarta.annotation.PostConstruct
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -14,13 +20,40 @@ data class RuntimeConfigDto(
 )
 
 @Service
-class RuntimeConfigService {
+class RuntimeConfigService(
+    private val objectMapper: ObjectMapper,
+    @Value("\${streets-tracker.runtime-config.path:./data/runtime_config.json}")
+    private val configPathStr: String
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
     private val recalcBatchSize = AtomicInteger(50)
     private val recalcWorkers = AtomicInteger(2)
     private val recalcBufferDeg = AtomicReference(0.00028)
     private val recalcDWithinDeg = AtomicReference(0.0003)
     private val recalcQuadSegs = AtomicInteger(2)
     private val activityListDefaultLimit = AtomicInteger(200)
+
+    @PostConstruct
+    fun loadFromDisk() {
+        val path = Path.of(configPathStr)
+        if (!Files.isRegularFile(path)) return
+        runCatching {
+            val saved = objectMapper.readValue(Files.readString(path), RuntimeConfigDto::class.java)
+            applyValues(saved)
+            log.info("Loaded persisted runtime config from {}", path.toAbsolutePath())
+        }.onFailure { ex ->
+            log.warn("Failed to load runtime config from {}: {}", path, ex.message)
+        }
+    }
+
+    private fun applyValues(update: RuntimeConfigDto) {
+        recalcBatchSize.set(update.recalcBatchSize.coerceIn(10, 1000))
+        recalcWorkers.set(update.recalcWorkers.coerceIn(1, 8))
+        recalcBufferDeg.set(update.recalcBufferDeg.coerceIn(0.00005, 0.002))
+        recalcDWithinDeg.set(update.recalcDWithinDeg.coerceIn(0.00005, 0.002))
+        recalcQuadSegs.set(update.recalcQuadSegs.coerceIn(1, 8))
+        activityListDefaultLimit.set(update.activityListDefaultLimit.coerceIn(20, 1000))
+    }
 
     fun getConfig(): RuntimeConfigDto = RuntimeConfigDto(
         recalcBatchSize = recalcBatchSize.get(),
@@ -32,13 +65,16 @@ class RuntimeConfigService {
     )
 
     fun updateConfig(update: RuntimeConfigDto): RuntimeConfigDto {
-        recalcBatchSize.set(update.recalcBatchSize.coerceIn(10, 1000))
-        recalcWorkers.set(update.recalcWorkers.coerceIn(1, 8))
-        recalcBufferDeg.set(update.recalcBufferDeg.coerceIn(0.00005, 0.002))
-        recalcDWithinDeg.set(update.recalcDWithinDeg.coerceIn(0.00005, 0.002))
-        recalcQuadSegs.set(update.recalcQuadSegs.coerceIn(1, 8))
-        activityListDefaultLimit.set(update.activityListDefaultLimit.coerceIn(20, 1000))
-        return getConfig()
+        applyValues(update)
+        val current = getConfig()
+        runCatching {
+            val path = Path.of(configPathStr)
+            path.parent?.let { Files.createDirectories(it) }
+            Files.writeString(path, objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(current))
+        }.onFailure { ex ->
+            log.warn("Failed to persist runtime config to {}: {}", configPathStr, ex.message)
+        }
+        return current
     }
 
     fun getRecalcBatchSize(): Int = recalcBatchSize.get()

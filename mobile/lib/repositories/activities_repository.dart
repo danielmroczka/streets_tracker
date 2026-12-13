@@ -15,8 +15,8 @@ class ActivitiesRepository {
     final qp = <String, String>{
       'limit': limit.toString(),
       'offset': offset.toString(),
-      if (from != null) 'from': from,
-      if (to != null) 'to': to,
+      'from': ?from,
+      'to': ?to,
     };
     final list = await client.getJson('/activities', qp) as List<dynamic>;
     return list.map((e) => ActivitySummary.fromJson(e as Map<String, dynamic>)).toList();

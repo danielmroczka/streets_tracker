@@ -1,6 +1,8 @@
 package com.streetstracker.gpx
 
 import com.streetstracker.coverage.StreetCoverageDto
+import com.streetstracker.events.ActivitiesImportedEvent
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
@@ -32,7 +34,8 @@ data class ActivityDto(
 class ActivityService(
     private val jdbcTemplate: JdbcTemplate,
     private val gpxParser: GpxParser,
-    private val tcxParser: TcxParser
+    private val tcxParser: TcxParser,
+    private val eventPublisher: ApplicationEventPublisher?
 ) {
 
     private val ignoredLog = ConcurrentLinkedDeque<IgnoredImportEntryDto>()
@@ -96,6 +99,7 @@ class ActivityService(
         var imported = 0
         var duplicates = 0
         var invalid = 0
+        val importedIds = mutableListOf<Long>()
 
         for (file in files) {
             val bytes = file.bytes
@@ -144,7 +148,7 @@ class ActivityService(
                 "${it.lon} ${it.lat}"
             }
 
-            jdbcTemplate.update(
+            val insertedId = jdbcTemplate.queryForObject(
                 """
                 INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom)
                 VALUES (
@@ -152,7 +156,9 @@ class ActivityService(
                     ST_Length(ST_GeomFromText(?, 4326)::geography),
                     ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
                 )
+                RETURNING id
                 """.trimIndent(),
+                Long::class.java,
                 hash,
                 parsed.name ?: fileName,
                 parsed.activityType,
@@ -160,9 +166,13 @@ class ActivityService(
                 wkt,
                 wkt
             )
+            if (insertedId != null) importedIds.add(insertedId)
             imported++
         }
 
+        if (importedIds.isNotEmpty()) {
+            eventPublisher?.publishEvent(ActivitiesImportedEvent(importedIds))
+        }
         return ImportSummary(files.size, imported, duplicates, invalid)
     }
 

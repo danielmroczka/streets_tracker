@@ -195,10 +195,19 @@
     "name": "com.streetstracker.admin.RuntimeConfigService",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "loadFromDisk",
+        "parameterTypes": [ ]
+      }
+    ],
     "queriedMethods": [
       {
         "name": "<init>",
-        "parameterTypes": [ ]
+        "parameterTypes": [
+          "com.fasterxml.jackson.databind.ObjectMapper",
+          "java.lang.String"
+        ]
       }
     ]
   },
@@ -224,7 +233,7 @@
       {
         "name": "list",
         "parameterTypes": [
-          "int",
+          "java.lang.Integer",
           "int",
           "java.lang.String",
           "java.lang.String"
@@ -254,7 +263,8 @@
       {
         "name": "<init>",
         "parameterTypes": [
-          "com.streetstracker.gpx.ActivityService"
+          "com.streetstracker.gpx.ActivityService",
+          "com.streetstracker.admin.RuntimeConfigService"
         ]
       }
     ]
@@ -1471,6 +1481,12 @@
     "queryAllDeclaredMethods": true,
     "methods": [
       {
+        "name": "onActivitiesImported",
+        "parameterTypes": [
+          "com.streetstracker.events.ActivitiesImportedEvent"
+        ]
+      },
+      {
         "name": "onShutdown",
         "parameterTypes": [ ]
       }
@@ -1481,7 +1497,8 @@
         "parameterTypes": [
           "org.springframework.jdbc.core.JdbcTemplate",
           "com.fasterxml.jackson.databind.ObjectMapper",
-          "com.streetstracker.admin.RuntimeConfigService"
+          "com.streetstracker.admin.RuntimeConfigService",
+          "org.springframework.context.ApplicationEventPublisher"
         ]
       }
     ]
@@ -1643,7 +1660,8 @@
         "parameterTypes": [
           "org.springframework.jdbc.core.JdbcTemplate",
           "com.streetstracker.gpx.GpxParser",
-          "com.streetstracker.gpx.TcxParser"
+          "com.streetstracker.gpx.TcxParser",
+          "org.springframework.context.ApplicationEventPublisher"
         ]
       }
     ]
@@ -1787,7 +1805,8 @@
           "com.streetstracker.gpx.TcxParser",
           "org.springframework.jdbc.core.JdbcTemplate",
           "boolean",
-          "java.lang.String"
+          "java.lang.String",
+          "org.springframework.context.ApplicationEventPublisher"
         ]
       }
     ]
@@ -2004,6 +2023,12 @@
       {
         "name": "ensureDiscoveryTable",
         "parameterTypes": [ ]
+      },
+      {
+        "name": "onActivitiesImported",
+        "parameterTypes": [
+          "com.streetstracker.events.ActivitiesImportedEvent"
+        ]
       }
     ],
     "queriedMethods": [
@@ -2726,6 +2751,14 @@
     "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "onCoverageUpdated",
+        "parameterTypes": [
+          "com.streetstracker.events.CoverageUpdatedEvent"
+        ]
+      }
+    ],
     "queriedMethods": [
       {
         "name": "<init>",

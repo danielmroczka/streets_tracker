@@ -1,7 +1,9 @@
 package com.streetstracker.routing
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.events.CoverageUpdatedEvent
 import com.streetstracker.gpx.TrackPoint
+import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import java.util.PriorityQueue
@@ -703,6 +705,11 @@ class RouteOptimizerService(
     )
 
     private val segmentCache = ConcurrentHashMap<String, CachedSegments>()
+
+    @EventListener
+    fun onCoverageUpdated(@Suppress("UNUSED_PARAMETER") event: CoverageUpdatedEvent) {
+        segmentCache.clear()
+    }
 
     private fun loadSegmentsNear(lat: Double, lon: Double, radiusMeters: Double): List<GraphSegment> {
         val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()}"

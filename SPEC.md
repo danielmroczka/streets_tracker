@@ -52,7 +52,8 @@ Track which streets a user has walked across multiple cities, visualize exact se
     2. **City Discovery:** Fast discovery of cities from activities into `cities` (`(name, country)` uniqueness) with persistent `city_discovery_cells` tracking, exponential backoff on failures, and Admin error inspection/retry (`/admin/jobs/discovery/errors`, `/retry`).
     3. **City Street Segments Import:** Fetch OSM `streets` and `street_segments` for discovered cities (`Incremental` for cities without segments vs. `Force All`, plus per-city trigger).
     4. **Coverage Recalculation:** Recompute `street_coverage` (`Incremental / Missing` vs. `Force All`, plus per-city trigger).
-  - View and modify runtime parameters (batch size, worker count, spatial buffer/distance tolerances, default pagination limits) without restarting the backend server.
+  - View and modify runtime parameters (batch size, worker count, spatial buffer/distance tolerances, default pagination limits) without restarting the backend server — persisted across restarts in `./data/runtime_config.json` and applied immediately (including `ActivityController` default pagination limit).
+  - **Autonomous Incremental Pipeline:** Importing new activities via batch watcher or web upload emits `ActivitiesImportedEvent`, automatically triggering `CityAutoDiscoveryService` and incremental `StreetCoverageService` recalculation only for segments near the newly imported activities, refreshing `city_coverage_summary` and clearing `RouteOptimizerService` segment cache via `CoverageUpdatedEvent`.
 
 ## 3. Non-Functional Requirements
 - **Local-First & Cross-Platform:** Backend, database, and map data run locally without mandatory cloud dependencies, and the backend must run on any OS (Windows, Linux, macOS).

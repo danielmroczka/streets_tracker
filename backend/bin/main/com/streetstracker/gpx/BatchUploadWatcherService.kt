@@ -1,7 +1,9 @@
 package com.streetstracker.gpx
 
+import com.streetstracker.events.ActivitiesImportedEvent
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -39,7 +41,8 @@ class BatchUploadWatcherService(
     @Value("\${streets-tracker.batch-upload.enabled:true}")
     initialEnabled: Boolean,
     @Value("\${streets-tracker.batch-upload.dir:./batch/upload}")
-    private val uploadDirPath: String
+    private val uploadDirPath: String,
+    private val eventPublisher: ApplicationEventPublisher?
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val enabled = AtomicBoolean(initialEnabled)
@@ -203,6 +206,7 @@ class BatchUploadWatcherService(
             )
         }.sortedBy { it.sortTime }
 
+        val importedIds = mutableListOf<Long>()
         for (candidate in candidates) {
             val file = candidate.path
             val parsed = candidate.parsed
@@ -227,7 +231,7 @@ class BatchUploadWatcherService(
                     val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
                         "${it.lon} ${it.lat}"
                     }
-                    jdbcTemplate.update(
+                    val insertedId = jdbcTemplate.queryForObject(
                         """
                         INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom)
                         VALUES (
@@ -235,7 +239,9 @@ class BatchUploadWatcherService(
                             ST_Length(ST_GeomFromText(?, 4326)::geography),
                             ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
                         )
+                        RETURNING id
                         """.trimIndent(),
+                        Long::class.java,
                         hash,
                         parsed.name ?: file.fileName.toString(),
                         parsed.activityType,
@@ -243,6 +249,7 @@ class BatchUploadWatcherService(
                         wkt,
                         wkt
                     )
+                    if (insertedId != null) importedIds.add(insertedId)
                 }
 
                 Files.move(file, completedDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
@@ -257,6 +264,9 @@ class BatchUploadWatcherService(
                     Files.move(file, errorDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
                 }
             }
+        }
+        if (importedIds.isNotEmpty()) {
+            eventPublisher?.publishEvent(ActivitiesImportedEvent(importedIds))
         }
         } finally {
             running.set(false)

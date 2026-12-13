@@ -28,7 +28,8 @@ class BatchUploadWatcherServiceTest {
             tcxParser = TcxParser(),
             jdbcTemplate = mock(JdbcTemplate::class.java),
             initialEnabled = false,
-            uploadDirPath = uploadDir.toString()
+            uploadDirPath = uploadDir.toString(),
+            eventPublisher = null
         )
 
         val status = service.retryErrors()
@@ -54,7 +55,8 @@ class BatchUploadWatcherServiceTest {
             tcxParser = TcxParser(),
             jdbcTemplate = mock(JdbcTemplate::class.java),
             initialEnabled = false,
-            uploadDirPath = uploadDir.toString()
+            uploadDirPath = uploadDir.toString(),
+            eventPublisher = null
         )
 
         val status = service.clearAllFiles()
