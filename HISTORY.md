@@ -152,3 +152,14 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Bumped project version from `0.1.0-SNAPSHOT` to `0.1.1-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Upgraded 26 Flutter dependencies in `mobile/pubspec.lock` via `flutter pub upgrade` (including `file_picker` 13.6.3, `flutter_map` 8.4.0, `geolocator` 14.2.0, `http` 1.7.0).
 - Verified Gradle wrapper is at `9.9.2`.
+- Improved Activities tab & Activity Map UX:
+  - Added configurable `activityTrack` color to `MapColorsConfig` (defaulting to red `#EF4444`) and exposed it in Admin -> Map Layer Colors.
+  - Added explicit `Loading route...` and `Loading streets...` indicators in `ActivityMapPage` so the map does not appear empty while loading.
+  - Added `COALESCE` fallbacks in `ActivityService.listActivities` (`ST_Intersects(c.boundary, a.geom)` and most-matched `activity_street_coverage` city) so `cityName` is populated even when the start point is outside a city boundary or `cities.boundary` is null.
+- Improved Street Check tab:
+  - Fixed `StreetCoverageService.getNearbyStreets` to aggregate coverage across all segments of each nearby street (instead of only segments within the search radius), eliminating percentage discrepancies between `Current:` and `Nearby Streets`.
+  - Filtered `Nearby Streets` to show only incomplete streets (`coveredRatio < 0.99`), sorted by coverage percentage descending.
+  - Moved the `Current:` street card inline to the right of the `Check` button on wide screens (`>= 900px`) to save vertical space.
+- Improved Route Optimizer:
+  - Made `Start` and `End` fields compact (`210px` on wide screens) and placed them in the same `Wrap` row as the mode dropdown, `Waypoint`, and `Edit` controls.
+  - Added `Point-to-point (max streets)` (`point_to_point`) mode in both `RoutePlannerPage` and `RouteOptimizerService` to find the shortest point-to-point route while maximizing covered streets.

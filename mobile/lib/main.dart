@@ -961,6 +961,10 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                         icon: const Icon(Icons.search, size: 17),
                         label: const Text('Check'),
                       ),
+                      if (_currentStreet != null && MediaQuery.sizeOf(context).width >= 900)
+                        Flexible(
+                          child: _buildCurrentStreetCard(context, colorScheme),
+                        ),
                     ],
                   ),
                 ),
@@ -970,52 +974,12 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                     child: Text(_error!, style: TextStyle(color: colorScheme.error, fontSize: 12)),
                   ),
-                if (_currentStreet != null)
+                if (_currentStreet != null && MediaQuery.sizeOf(context).width < 900)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Theme.of(context).dividerColor),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Current: ${_currentStreet!.streetName} (${_currentStreet!.coveredPercent}%)',
-                                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    LinearProgressIndicator(
-                                      value: _currentStreet!.coveredRatio,
-                                      minHeight: 5,
-                                      borderRadius: BorderRadius.circular(4),
-                                      color: coverageColor(_currentStreet!.coveredRatio),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                '${_currentStreet!.coveredLengthM.round()}m / ${_currentStreet!.totalLengthM.round()}m\n${_currentStreet!.remainingLengthM.round()}m left',
-                                textAlign: TextAlign.right,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      child: _buildCurrentStreetCard(context, colorScheme),
                     ),
                   ),
                 const Divider(height: 1),
@@ -1166,7 +1130,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Nearby Streets (${_nearbyStreets.length})',
+                              'Nearby Streets (${_visibleNearbyStreets.length})',
                               style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             if (_selectedStreetIds.isNotEmpty)
@@ -1174,12 +1138,12 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                                 onPressed: () => setState(() => _selectedStreetIds.clear()),
                                 child: const Text('Clear'),
                               )
-                            else if (_nearbyStreets.isNotEmpty)
+                            else if (_visibleNearbyStreets.isNotEmpty)
                               TextButton(
                                 onPressed: () {
                                   final allIds = <int>[
                                     if (_currentStreet != null) _currentStreet!.streetId,
-                                    ..._nearbyStreets.map((s) => s.streetId),
+                                    ..._visibleNearbyStreets.map((s) => s.streetId),
                                   ];
                                   setState(() => _selectedStreetIds.addAll(allIds));
                                   _loadAllNearbyGeometries(allIds);
@@ -1191,21 +1155,21 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                       ),
                       const Divider(height: 1),
                       Expanded(
-                        child: _nearbyStreets.isEmpty
+                        child: _visibleNearbyStreets.isEmpty
                             ? const Center(
                                 child: Padding(
                                   padding: EdgeInsets.all(16),
                                   child: Text(
-                                    'Tap map or search an address to inspect nearby streets.',
+                                    'No incomplete nearby streets.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(fontSize: 12),
                                   ),
                                 ),
                               )
                             : ListView.builder(
-                                itemCount: _nearbyStreets.length,
+                                itemCount: _visibleNearbyStreets.length,
                                 itemBuilder: (context, index) {
-                                  final s = _nearbyStreets[index];
+                                  final s = _visibleNearbyStreets[index];
                                   final isSelected = _selectedStreetIds.contains(s.streetId);
                                   return ListTile(
                                     dense: true,
@@ -1268,6 +1232,58 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+  List<StreetCoverage> get _visibleNearbyStreets {
+    final incomplete = _nearbyStreets.where((s) => s.coveredRatio < 0.99).toList();
+    incomplete.sort((a, b) => b.coveredRatio.compareTo(a.coveredRatio));
+    return incomplete;
+  }
+
+  Widget _buildCurrentStreetCard(BuildContext context, ColorScheme colorScheme) {
+    final current = _currentStreet!;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Theme.of(context).dividerColor),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Current: ${current.streetName} (${current.coveredPercent}%)',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  LinearProgressIndicator(
+                    value: current.coveredRatio,
+                    minHeight: 5,
+                    borderRadius: BorderRadius.circular(4),
+                    color: coverageColor(current.coveredRatio),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              '${current.coveredLengthM.round()}m / ${current.totalLengthM.round()}m\n${current.remainingLengthM.round()}m left',
+              textAlign: TextAlign.right,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+            ),
+          ],
+        ),
       ),
     );
   }

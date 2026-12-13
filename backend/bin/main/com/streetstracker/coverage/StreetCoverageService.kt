@@ -483,19 +483,27 @@ class StreetCoverageService(
 
     fun getNearbyStreets(lat: Double, lon: Double, radiusMeters: Double = 300.0): List<StreetCoverageDto> {
         val sql = """
+            WITH nearby AS (
+                SELECT
+                    seg.street_id,
+                    MIN(ST_Distance(seg.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)) AS distance_to_user_m
+                FROM street_segments seg
+                WHERE ST_DWithin(seg.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+                GROUP BY seg.street_id
+            )
             SELECT
                 s.id AS street_id,
                 s.name AS street_name,
                 s.highway,
                 s.total_length_m,
                 COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m,
-                MIN(ST_Distance(seg.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)) AS distance_to_user_m
-            FROM street_segments seg
-            JOIN streets s ON s.id = seg.street_id
+                n.distance_to_user_m
+            FROM nearby n
+            JOIN streets s ON s.id = n.street_id
+            JOIN street_segments seg ON seg.street_id = s.id
             LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
-            WHERE ST_DWithin(seg.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
-            GROUP BY s.id, s.name, s.highway, s.total_length_m
-            ORDER BY distance_to_user_m ASC
+            GROUP BY s.id, s.name, s.highway, s.total_length_m, n.distance_to_user_m
+            ORDER BY n.distance_to_user_m ASC
         """.trimIndent()
 
         return jdbcTemplate.query(sql, { rs, _ ->

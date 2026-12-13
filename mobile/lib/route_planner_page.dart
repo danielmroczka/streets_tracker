@@ -655,104 +655,103 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             : null,
                       ),
                     );
-                    if (fieldConstraints.maxWidth >= 540) {
-                      return Row(
-                        children: [
-                          Expanded(child: startField),
-                          const SizedBox(width: 8),
-                          Expanded(child: endField),
-                        ],
-                      );
-                    }
-                    return Column(
+                    final isWideFields = fieldConstraints.maxWidth >= 540;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        startField,
-                        const SizedBox(height: 6),
-                        endField,
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Tooltip(
-                      message: _optimizeMode == 'complete'
-                          ? 'Prioritizes finishing started and almost-completed streets'
-                          : _optimizeMode == 'local'
-                              ? 'Completes streets closest to Start first, expanding outward'
-                              : 'Strongly avoids already-walked segments and backtracking',
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _optimizeMode,
-                          isDense: true,
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'complete',
-                              child: Tooltip(
-                                message: 'Prioritizes finishing started and almost-completed streets',
-                                child: Text('Complete streets', style: TextStyle(fontSize: 13)),
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'local',
-                              child: Tooltip(
-                                message: 'Completes streets closest to Start first, expanding outward',
-                                child: Text('Fill local area', style: TextStyle(fontSize: 13)),
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 'no_repeat',
-                              child: Tooltip(
-                                message: 'Strongly avoids already-walked segments and backtracking',
-                                child: Text('Min repeat', style: TextStyle(fontSize: 13)),
-                              ),
-                            ),
-                          ],
-                          onChanged: (v) {
-                            if (v == null) return;
-                            setState(() {
-                              _optimizeMode = v;
-                              _resetRouteHistory();
-                            });
-                          },
+                        SizedBox(
+                          width: isWideFields ? 210 : fieldConstraints.maxWidth,
+                          child: startField,
                         ),
-                      ),
-                    ),
-                    ChoiceChip(
-                      label: Text(_waypoints.isEmpty ? 'Waypoint' : 'Waypoint (${_waypoints.length})'),
-                      selected: _pickMode == 'waypoint',
-                      onSelected: (_) => setState(() => _pickMode = _pickMode == 'waypoint' ? 'start' : 'waypoint'),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    if (_waypoints.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.clear_all, size: 17),
-                        tooltip: 'Clear all waypoints',
-                        onPressed: () => setState(() {
-                          _waypoints.clear();
-                          _movingWaypointIndex = null;
-                          _resetRouteHistory();
-                        }),
-                      ),
-                    ChoiceChip(
-                      label: const Text('Edit'),
-                      selected: _pickMode == 'edit',
-                      onSelected: (_) => setState(() => _pickMode = _pickMode == 'edit' ? 'start' : 'edit'),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    if (_pickMode == 'edit' && _routePoints.length > 2)
-                      IconButton(
-                        icon: const Icon(Icons.undo, size: 17),
-                        tooltip: 'Undo last point',
-                        onPressed: () {
-                          setState(() => _routePoints.removeLast());
-                          _evaluateCustomRoute();
-                        },
-                      ),
+                        SizedBox(
+                          width: isWideFields ? 210 : fieldConstraints.maxWidth,
+                          child: endField,
+                        ),
+                        Tooltip(
+                          message: _optimizeMode == 'complete'
+                              ? 'Prioritizes finishing started and almost-completed streets'
+                              : _optimizeMode == 'local'
+                                  ? 'Completes streets closest to Start first, expanding outward'
+                                  : _optimizeMode == 'point_to_point'
+                                      ? 'Shortest point-to-point route maximizing covered streets'
+                                      : 'Strongly avoids already-walked segments and backtracking',
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _optimizeMode,
+                              isDense: true,
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'complete',
+                                  child: Tooltip(
+                                    message: 'Prioritizes finishing started and almost-completed streets',
+                                    child: Text('Complete streets', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'local',
+                                  child: Tooltip(
+                                    message: 'Completes streets closest to Start first, expanding outward',
+                                    child: Text('Fill local area', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'no_repeat',
+                                  child: Tooltip(
+                                    message: 'Strongly avoids already-walked segments and backtracking',
+                                    child: Text('Min repeat', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'point_to_point',
+                                  child: Tooltip(
+                                    message: 'Shortest point-to-point route maximizing covered streets',
+                                    child: Text('Point-to-point (max streets)', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (v) {
+                                if (v == null) return;
+                                setState(() {
+                                  _optimizeMode = v;
+                                  _resetRouteHistory();
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                        ChoiceChip(
+                          label: Text(_waypoints.isEmpty ? 'Waypoint' : 'Waypoint (${_waypoints.length})'),
+                          selected: _pickMode == 'waypoint',
+                          onSelected: (_) => setState(() => _pickMode = _pickMode == 'waypoint' ? 'start' : 'waypoint'),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        if (_waypoints.isNotEmpty)
+                          IconButton(
+                            icon: const Icon(Icons.clear_all, size: 17),
+                            tooltip: 'Clear all waypoints',
+                            onPressed: () => setState(() {
+                              _waypoints.clear();
+                              _movingWaypointIndex = null;
+                              _resetRouteHistory();
+                            }),
+                          ),
+                        ChoiceChip(
+                          label: const Text('Edit'),
+                          selected: _pickMode == 'edit',
+                          onSelected: (_) => setState(() => _pickMode = _pickMode == 'edit' ? 'start' : 'edit'),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        if (_pickMode == 'edit' && _routePoints.length > 2)
+                          IconButton(
+                            icon: const Icon(Icons.undo, size: 17),
+                            tooltip: 'Undo last point',
+                            onPressed: () {
+                              setState(() => _routePoints.removeLast());
+                              _evaluateCustomRoute();
+                            },
+                          ),
                     SizedBox(
                       width: 82,
                       child: Focus(
@@ -851,7 +850,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           : const Icon(Icons.route, size: 17),
                       label: const Text('Optimize'),
                     ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
                 if (_movingWaypointIndex != null && _movingWaypointIndex! < _waypoints.length)
                   Padding(

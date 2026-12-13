@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'models/activity_summary.dart';
+import 'models/map_colors.dart';
 import 'models/street_coverage.dart';
 
 class ActivityMapPage extends StatefulWidget {
@@ -22,6 +23,7 @@ class ActivityMapPage extends StatefulWidget {
 
 class _ActivityMapPageState extends State<ActivityMapPage> {
   bool _loading = true;
+  bool _loadingStreets = true;
   bool _showSidebar = true;
   String? _error;
   List<LatLng> _points = const [];
@@ -58,14 +60,21 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
       http
           .get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/streets'))
           .then((streetsRes) {
-        if (!mounted || streetsRes.statusCode != 200) return;
-        final list = jsonDecode(streetsRes.body) as List<dynamic>;
-        setState(() {
-          _streets = list
-              .map((s) => StreetCoverage.fromJson(s as Map<String, dynamic>))
-              .toList();
-        });
-      }).catchError((_) {});
+        if (!mounted) return;
+        if (streetsRes.statusCode == 200) {
+          final list = jsonDecode(streetsRes.body) as List<dynamic>;
+          setState(() {
+            _streets = list
+                .map((s) => StreetCoverage.fromJson(s as Map<String, dynamic>))
+                .toList();
+            _loadingStreets = false;
+          });
+        } else {
+          setState(() => _loadingStreets = false);
+        }
+      }).catchError((_) {
+        if (mounted) setState(() => _loadingStreets = false);
+      });
 
       // Stage 2: refine track in the background
       http
@@ -108,7 +117,16 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 12),
+                  Text('Loading route...'),
+                ],
+              ),
+            )
           : _error != null
               ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
               : LayoutBuilder(
@@ -128,14 +146,19 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
                                     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                                     userAgentPackageName: 'com.streetstracker.app',
                                   ),
-                                  PolylineLayer(
-                                    polylines: [
-                                      Polyline(
-                                        points: _points,
-                                        strokeWidth: 4.5,
-                                        color: Theme.of(context).colorScheme.primary,
-                                      ),
-                                    ],
+                                  ValueListenableBuilder<MapColorsConfig>(
+                                    valueListenable: mapColorsNotifier,
+                                    builder: (context, colors, _) {
+                                      return PolylineLayer(
+                                        polylines: [
+                                          Polyline(
+                                            points: _points,
+                                            strokeWidth: 4.5,
+                                            color: colors.activityTrack,
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
                                 ],
                               ),
@@ -149,7 +172,9 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
                                     borderRadius: BorderRadius.circular(16),
                                   ),
                                   child: Text(
-                                    '${((widget.activity.distanceM ?? 0) / 1000).toStringAsFixed(2)} km • ${_streets.length} streets ($closedCount closed)',
+                                    _loadingStreets
+                                        ? '${((widget.activity.distanceM ?? 0) / 1000).toStringAsFixed(2)} km • Loading streets...'
+                                        : '${((widget.activity.distanceM ?? 0) / 1000).toStringAsFixed(2)} km • ${_streets.length} streets ($closedCount closed)',
                                     style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
                                   ),
                                 ),

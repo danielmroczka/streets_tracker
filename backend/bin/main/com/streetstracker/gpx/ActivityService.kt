@@ -73,7 +73,11 @@ class ActivityService(
         val whereClause = if (conditions.isEmpty()) "" else "WHERE " + conditions.joinToString(" AND ")
         val sql = """
             SELECT a.id, a.name, a.activity_type, a.started_at, a.distance_m, a.imported_at,
-                   (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, ST_StartPoint(a.geom)) LIMIT 1) AS city_name
+                   COALESCE(
+                       (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, ST_StartPoint(a.geom)) LIMIT 1),
+                       (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, a.geom) LIMIT 1),
+                       (SELECT c.name FROM activity_street_coverage asc2 JOIN street_segments ss ON ss.id = asc2.segment_id JOIN cities c ON c.id = ss.city_id WHERE asc2.activity_id = a.id GROUP BY c.id, c.name ORDER BY COUNT(*) DESC LIMIT 1)
+                   ) AS city_name
             FROM activities a
             $whereClause
             ORDER BY a.started_at DESC NULLS LAST, a.id DESC

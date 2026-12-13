@@ -819,6 +819,19 @@ class _AdminPageState extends State<AdminPage> {
                               (c) => updateMapColors(colors.copyWith(walked: c)),
                             ),
                             _colorPickerRow(
+                              'Activity Track',
+                              colors.activityTrack,
+                              const [
+                                Color(0xFFEF4444),
+                                Color(0xFFDC2626),
+                                Color(0xFFF97316),
+                                Color(0xFF3B82F6),
+                                Color(0xFF10B981),
+                                Color(0xFFA855F7),
+                              ],
+                              (c) => updateMapColors(colors.copyWith(activityTrack: c)),
+                            ),
+                            _colorPickerRow(
                               'Selected Street',
                               colors.selectedStreet,
                               const [

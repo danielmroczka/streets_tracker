@@ -287,9 +287,13 @@ class RouteOptimizerService(
                         -((dStart - localRingM) * 45.0)
                     }
                 } else 0.0
+                val detourPenalty = if (normalizedMode == "point_to_point" && hasExplicitEnd) {
+                    val curDistToTarget = distToTarget[currentKey] ?: 0.0
+                    ((edge.lengthM + returnDist) - curDistToTarget).coerceAtLeast(0.0) * 3.0
+                } else 0.0
                 val jitter = if (rng != null) rng.nextDouble() * (if (isLocalMode) 150.0 else 700.0) else 0.0
 
-                val score = newReward * (if (isLocalMode) 1.5 else 3.0) + sameStreetBonus + nearCompletionBonus + localRingScore - repetitionPenalty - uTurnPenalty - deadEndPenalty + (edge.lengthM * 0.1) + jitter
+                val score = newReward * (if (isLocalMode) 1.5 else 3.0) + sameStreetBonus + nearCompletionBonus + localRingScore - repetitionPenalty - uTurnPenalty - deadEndPenalty - detourPenalty + (edge.lengthM * 0.1) + jitter
                 if (score > bestScore) {
                     bestScore = score
                     bestEdge = edge
@@ -300,6 +304,7 @@ class RouteOptimizerService(
             // Stop exploring once we've reached target distance (or -5% when explicit end is set and no new streets remain)
             if (!hasExplicitEnd && currentDistM >= targetM) break
             if (hasExplicitEnd && currentDistM >= targetM * 0.95 && bestScore <= 0.0) break
+            if (normalizedMode == "point_to_point" && hasExplicitEnd && currentKey == targetKey && bestScore <= 0.0) break
 
             if (bestScore <= 0.0 || (bestEdge.segmentId in visitedSegmentIds && bestEdge.segmentId == lastSegmentId)) {
                 val bridge = shortestPathToNearestUncovered(
