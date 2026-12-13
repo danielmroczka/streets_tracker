@@ -332,4 +332,38 @@ class RouteOptimizerServiceTest {
         )
         assertTrue(completeN.streetNames.size >= 2, "complete_n should cover at least targetStreets")
     }
+
+    @Test
+    fun `complete_n completes N streets on a multi-street grid without excessive repetition`() {
+        val segments = mutableListOf<GraphSegment>()
+        var segId = 1L
+        val cols = 6
+        val rows = 5
+        for (r in 0 until rows) {
+            for (c in 0 until cols - 1) {
+                val pA = TrackPoint(52.230 + r * 0.001, 21.010 + c * 0.0015)
+                val pB = TrackPoint(52.230 + r * 0.001, 21.010 + (c + 1) * 0.0015)
+                segments.add(GraphSegment(segId++, "H_${r}_$c", 110.0, 0.0, listOf(pA, pB)))
+            }
+        }
+        for (r in 0 until rows - 1) {
+            for (c in 0 until cols) {
+                val pA = TrackPoint(52.230 + r * 0.001, 21.010 + c * 0.0015)
+                val pB = TrackPoint(52.230 + (r + 1) * 0.001, 21.010 + c * 0.0015)
+                segments.add(GraphSegment(segId++, "V_${r}_$c", 110.0, 0.0, listOf(pA, pB)))
+            }
+        }
+
+        val res = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.230,
+            startLon = 21.010,
+            targetKm = 1.0,
+            mode = "complete_n",
+            targetStreets = 20
+        )
+
+        assertTrue(res.completedStreets.size >= 20, "Expected >= 20 completed streets, got ${res.completedStreets.size}")
+        assertTrue(res.newCoverageRatio >= 0.4, "Expected reasonable new coverage ratio, got ${res.newCoverageRatio}")
+    }
 }

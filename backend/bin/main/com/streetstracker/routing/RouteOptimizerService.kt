@@ -344,7 +344,7 @@ class RouteOptimizerService(
                     localDetour + pacingPenalty
                 } else 0.0
                 val distToStartPenalty = if (isCompleteNMode && midPt != null) {
-                    haversineMeters(startLat, startLon, midPt.lat, midPt.lon) * 0.4
+                    haversineMeters(startLat, startLon, midPt.lat, midPt.lon) * 0.05
                 } else 0.0
                 val shortStreetBonus = if (isCompleteNMode && !alreadyInRoute && edge.uncoveredLengthM > 0.0) {
                     (300.0 - edge.lengthM).coerceAtLeast(0.0) * 2.0
@@ -383,6 +383,7 @@ class RouteOptimizerService(
                     visitedSegmentIds = visitedSegmentIds,
                     remainingBudgetM = effectiveMaxBudgetM - currentDistM
                 )
+                if (bridge == null) break
                 if (bridge.isEmpty()) break
                 for (edge in bridge) {
                     traversedEdges.add(edge)

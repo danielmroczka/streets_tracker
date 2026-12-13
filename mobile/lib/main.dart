@@ -1298,6 +1298,8 @@ class ActivitiesPage extends StatefulWidget {
 
 class _ActivitiesPageState extends State<ActivitiesPage> {
   bool _loading = false;
+  bool _loadingMore = false;
+  bool _hasMore = true;
   String? _statusMessage;
   bool _isError = false;
   Timer? _statusTimer;
@@ -1411,6 +1413,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
               .map((e) => ActivitySummary.fromJson(e as Map<String, dynamic>))
               .toList();
           _totalCount = totalCount;
+          _hasMore = list.isNotEmpty && (totalCount == null || _activities.length < totalCount);
           _selectedIds.clear();
         });
       }
@@ -1418,6 +1421,29 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       setState(() => _statusMessage = 'Error loading activities: $e');
     } finally {
       setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadMoreActivities() async {
+    if (_loading || _loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final qp = <String, String>{'offset': _activities.length.toString()};
+      if (_filterFrom != null) qp['from'] = _fmtDate(_filterFrom!);
+      if (_filterTo != null) qp['to'] = _fmtDate(_filterTo!);
+      final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp);
+      final res = await http.get(uri);
+      if (res.statusCode == 200 && mounted) {
+        final list = jsonDecode(res.body) as List<dynamic>;
+        final more = list.map((e) => ActivitySummary.fromJson(e as Map<String, dynamic>)).toList();
+        setState(() {
+          _activities = [..._activities, ...more];
+          _hasMore = more.isNotEmpty && (_totalCount == null || _activities.length < _totalCount!);
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -1838,15 +1864,33 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                               if (!twoCol) {
                                 return ListView.builder(
                                   padding: const EdgeInsets.fromLTRB(6, 0, 6, 16),
-                                  itemCount: _activities.length,
-                                  itemBuilder: (context, index) => _buildActivityCard(context, _activities[index]),
+                                  itemCount: _activities.length + (_hasMore ? 1 : 0),
+                                  itemBuilder: (context, index) {
+                                    if (index >= _activities.length) {
+                                      _loadMoreActivities();
+                                      return const Padding(
+                                        padding: EdgeInsets.all(16),
+                                        child: Center(child: CircularProgressIndicator()),
+                                      );
+                                    }
+                                    if (index >= _activities.length - 4) _loadMoreActivities();
+                                    return _buildActivityCard(context, _activities[index]);
+                                  },
                                 );
                               }
                               final rowCount = (_activities.length / 2).ceil();
                               return ListView.builder(
                                 padding: const EdgeInsets.fromLTRB(6, 0, 6, 16),
-                                itemCount: rowCount,
+                                itemCount: rowCount + (_hasMore ? 1 : 0),
                                 itemBuilder: (context, rowIdx) {
+                                  if (rowIdx >= rowCount) {
+                                    _loadMoreActivities();
+                                    return const Padding(
+                                      padding: EdgeInsets.all(16),
+                                      child: Center(child: CircularProgressIndicator()),
+                                    );
+                                  }
+                                  if (rowIdx >= rowCount - 2) _loadMoreActivities();
                                   final first = rowIdx * 2;
                                   final second = first + 1;
                                   return IntrinsicHeight(
