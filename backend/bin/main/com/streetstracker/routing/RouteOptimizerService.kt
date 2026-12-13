@@ -93,7 +93,7 @@ class RouteOptimizerService(
         val maxRouteKm = runtimeConfigService?.getRouteMaxKm() ?: 50.0
         val clampedTargetKm = targetKm.coerceIn(0.5, maxRouteKm)
         val hasExplicitEnd = endLat != null && endLon != null
-        val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, endLat!!, endLon!!) else 0.0
+        val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, endLat, endLon) else 0.0
         val isCompleteN = mode.trim().lowercase() == "complete_n"
         val requestedStreets = (targetStreets ?: 5).coerceIn(1, 100)
         val searchRadiusM = if (hasExplicitEnd) {
@@ -264,12 +264,18 @@ class RouteOptimizerService(
         val completedStreetSet = mutableSetOf<String>()
         val streetTotalUncovered = mutableMapOf<String, Double>()
         val streetWalkedUncovered = mutableMapOf<String, Double>()
+        var longStreetThreshold = 800.0
         if (isCompleteNMode) {
             for (seg in segments) {
                 val unc = seg.lengthM * (1.0 - seg.coveredRatio.coerceIn(0.0, 1.0))
                 if (seg.streetName.isNotBlank() && unc > 0.0) {
                     streetTotalUncovered[seg.streetName] = (streetTotalUncovered[seg.streetName] ?: 0.0) + unc
                 }
+            }
+            if (streetTotalUncovered.isNotEmpty()) {
+                val sorted = streetTotalUncovered.values.sorted()
+                val median = sorted[sorted.size / 2]
+                longStreetThreshold = max(300.0, median * 1.5)
             }
         }
         val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
@@ -337,9 +343,18 @@ class RouteOptimizerService(
                     val pacingPenalty = (returnDist - expectedRemaining).coerceAtLeast(0.0) * 0.8
                     localDetour + pacingPenalty
                 } else 0.0
-                val jitter = if (rng != null) rng.nextDouble() * (if (isLocalMode) 150.0 else 700.0) else 0.0
+                val distToStartPenalty = if (isCompleteNMode && midPt != null) {
+                    haversineMeters(startLat, startLon, midPt.lat, midPt.lon) * 0.4
+                } else 0.0
+                val shortStreetBonus = if (isCompleteNMode && !alreadyInRoute && edge.uncoveredLengthM > 0.0) {
+                    (300.0 - edge.lengthM).coerceAtLeast(0.0) * 2.0
+                } else 0.0
+                val longStreetPenalty = if (isCompleteNMode && !alreadyInRoute && edge.streetName.isNotBlank()) {
+                    ((streetTotalUncovered[edge.streetName] ?: 0.0) - longStreetThreshold).coerceAtLeast(0.0) * 0.8
+                } else 0.0
+                val jitter = if (rng != null) rng.nextDouble() * (if (isLocalMode || isCompleteNMode) 150.0 else 700.0) else 0.0
 
-                val score = newReward * (if (isLocalMode) 1.5 else 3.0) + sameStreetBonus + nearCompletionBonus + localRingScore - repetitionPenalty - uTurnPenalty - deadEndPenalty - detourPenalty + (edge.lengthM * 0.1) + jitter
+                val score = newReward * (if (isLocalMode || isCompleteNMode) 1.5 else 3.0) + sameStreetBonus + nearCompletionBonus + localRingScore + shortStreetBonus - repetitionPenalty - uTurnPenalty - deadEndPenalty - detourPenalty - distToStartPenalty - longStreetPenalty + (edge.lengthM * 0.1) + jitter
                 if (score > bestScore) {
                     bestScore = score
                     bestEdge = edge
@@ -362,7 +377,7 @@ class RouteOptimizerService(
                     fromKey = currentKey,
                     startLat = startLat,
                     startLon = startLon,
-                    preferCloseToStart = isLocalMode,
+                    preferCloseToStart = isLocalMode || isCompleteNMode,
                     hasExplicitEnd = hasExplicitEnd,
                     distToTarget = distToTarget,
                     visitedSegmentIds = visitedSegmentIds,
