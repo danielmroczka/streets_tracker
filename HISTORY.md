@@ -147,3 +147,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Anchored `/data/` and `/backend/data/` in `.gitignore` so `mobile/lib/data/release_notes.dart` is tracked by Git instead of being silently ignored and breaking CI `flutter analyze`.
   - Added `.githooks/pre-commit` (enforced via `git config core.hooksPath .githooks`) to block commits containing untracked source/test files or failing backend (`./gradlew test`) / mobile (`flutter analyze --no-fatal-infos && flutter test`) checks.
   - Ordered `RouteOptimizerService.loadSegmentsNear` by PostGIS KNN distance to the start coordinate (`ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326) LIMIT 12000`) and bounded open-end search radius (`<= 6500 m`) so dense areas around Start are always loaded first, ensuring `15 km` routes in `Fill local area` expand outward from the `5 km` inner core rather than skipping local streets.
+
+## 2026-12-13 — Version 0.1.1 & Dependency Updates
+- Bumped project version from `0.1.0-SNAPSHOT` to `0.1.1-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
+- Upgraded 26 Flutter dependencies in `mobile/pubspec.lock` via `flutter pub upgrade` (including `file_picker` 13.6.3, `flutter_map` 8.4.0, `geolocator` 14.2.0, `http` 1.7.0).
+- Verified Gradle wrapper is at `9.9.2`.
