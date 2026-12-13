@@ -220,7 +220,6 @@ class RouteOptimizerService(
             if (wpKey == currentKey) continue
             val leg = shortestPathEdges(adjacency, currentKey, wpKey, visitedSegmentIds)
             for (edge in leg) {
-                if (currentDistM + edge.lengthM > maxBudgetM) break
                 traversedEdges.add(edge)
                 visitedSegmentIds.add(edge.segmentId)
                 currentDistM += edge.lengthM

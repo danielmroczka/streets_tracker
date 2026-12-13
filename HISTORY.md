@@ -165,5 +165,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added `Point-to-point (max streets)` (`point_to_point`) mode in both `RoutePlannerPage` and `RouteOptimizerService` to find the shortest point-to-point route while maximizing covered streets.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
 - Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.
+- Fixed `RouteOptimizerService` Phase 0 waypoint routing so requested waypoints are always reached instead of stopping early at `maxBudgetM`.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
 - Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.
+- Fixed `RouteOptimizerService` Phase 0 waypoint routing so requested waypoints are always reached instead of stopping early at `maxBudgetM`.
