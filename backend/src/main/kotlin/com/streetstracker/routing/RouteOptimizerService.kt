@@ -298,7 +298,12 @@ class RouteOptimizerService(
                 } else 0.0
                 val detourPenalty = if (normalizedMode == "point_to_point" && hasExplicitEnd) {
                     val curDistToTarget = distToTarget[currentKey] ?: 0.0
-                    ((edge.lengthM + returnDist) - curDistToTarget).coerceAtLeast(0.0) * 3.0
+                    val localDetour = ((edge.lengthM + returnDist) - curDistToTarget).coerceAtLeast(0.0) * 3.0
+                    val totalStartToEnd = (distToTarget[startKey] ?: 1.0).coerceAtLeast(1.0)
+                    val progressRatio = (nextDist / effectiveMaxBudgetM).coerceIn(0.0, 1.0)
+                    val expectedRemaining = totalStartToEnd * (1.0 - progressRatio)
+                    val pacingPenalty = (returnDist - expectedRemaining).coerceAtLeast(0.0) * 0.8
+                    localDetour + pacingPenalty
                 } else 0.0
                 val jitter = if (rng != null) rng.nextDouble() * (if (isLocalMode) 150.0 else 700.0) else 0.0
 

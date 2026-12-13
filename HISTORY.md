@@ -169,9 +169,11 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added favorite/recent addresses persistence (`route_favorite_addresses`) in `RoutePlannerPage`: found addresses are saved automatically, suggested first in the dropdown, and include a remove button.
 - Removed redundant raw coordinate input fields (`Start Lat`, `Start Lon`, `End Lat`, `End Lon`) and their toggle from `RoutePlannerPage`.
 - Updated `RouteOptimizerService` when an explicit `End` is set: if the minimum required route exceeds the distance limit, the limit is ignored (`minRequiredM * 1.02`); otherwise the remaining budget is utilized to plan a route close to the limit.
+- Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
 - Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.
 - Fixed `RouteOptimizerService` Phase 0 waypoint routing so requested waypoints are always reached instead of stopping early at `maxBudgetM`.
 - Added favorite/recent addresses persistence (`route_favorite_addresses`) in `RoutePlannerPage`: found addresses are saved automatically, suggested first in the dropdown, and include a remove button.
 - Removed redundant raw coordinate input fields (`Start Lat`, `Start Lon`, `End Lat`, `End Lon`) and their toggle from `RoutePlannerPage`.
 - Updated `RouteOptimizerService` when an explicit `End` is set: if the minimum required route exceeds the distance limit, the limit is ignored (`minRequiredM * 1.02`); otherwise the remaining budget is utilized to plan a route close to the limit.
+- Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
