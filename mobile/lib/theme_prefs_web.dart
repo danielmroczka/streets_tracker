@@ -11,6 +11,9 @@ external void _setItem(String key, String value);
 @JS('window.location.reload')
 external void _windowReload();
 
+@JS('window.open')
+external void _windowOpenTab(String url, String target);
+
 const _themeKey = 'streets_tracker_theme_mode';
 
 ThemeMode loadSavedThemeMode() {
@@ -29,4 +32,6 @@ String? loadPref(String key) => _getItem('streets_tracker_$key');
 void savePref(String key, String value) => _setItem('streets_tracker_$key', value);
 
 void reloadWebApp() => _windowReload();
+
+void openExternalUrl(String url) => _windowOpenTab(url, '_blank');
 

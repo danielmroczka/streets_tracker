@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
+
 class StravaSyncPage extends StatefulWidget {
   final String apiBaseUrl;
 
@@ -13,10 +15,16 @@ class StravaSyncPage extends StatefulWidget {
 }
 
 class _StravaSyncPageState extends State<StravaSyncPage> {
+  final _clientIdController = TextEditingController();
+  final _clientSecretController = TextEditingController();
+  final _refreshTokenController = TextEditingController();
   final _tokenController = TextEditingController();
   Timer? _pollTimer;
 
   bool _hasToken = false;
+  bool _hasClientCredentials = false;
+  bool _hasRefreshToken = false;
+  String? _savedClientId;
   bool _autoSync = false;
   String _status = 'IDLE';
   int _currentPage = 1;
@@ -35,6 +43,9 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _clientIdController.dispose();
+    _clientSecretController.dispose();
+    _refreshTokenController.dispose();
     _tokenController.dispose();
     super.dispose();
   }
@@ -52,6 +63,12 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
     if (!mounted) return;
     setState(() {
       _hasToken = data['hasToken'] == true;
+      _hasClientCredentials = data['hasClientCredentials'] == true;
+      _hasRefreshToken = data['hasRefreshToken'] == true;
+      _savedClientId = data['clientId'] as String?;
+      if (_clientIdController.text.isEmpty && _savedClientId != null) {
+        _clientIdController.text = _savedClientId!;
+      }
       _autoSync = data['autoSyncEnabled'] == true;
       _status = data['status'] as String? ?? 'IDLE';
       _currentPage = (data['currentPage'] as num?)?.toInt() ?? 1;
@@ -67,14 +84,41 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
       Uri.parse('${widget.apiBaseUrl}/strava/config'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
+        'clientId': _clientIdController.text.trim().isEmpty ? null : _clientIdController.text.trim(),
+        'clientSecret': _clientSecretController.text.trim().isEmpty ? null : _clientSecretController.text.trim(),
+        'refreshToken': _refreshTokenController.text.trim().isEmpty ? null : _refreshTokenController.text.trim(),
         'accessToken': _tokenController.text.trim().isEmpty ? null : _tokenController.text.trim(),
         'autoSyncEnabled': autoSync ?? _autoSync,
       }),
     );
     if (res.statusCode == 200) {
+      _clientSecretController.clear();
+      _refreshTokenController.clear();
       _tokenController.clear();
       _applyStatus(jsonDecode(res.body) as Map<String, dynamic>);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Strava settings saved')),
+        );
+      }
     }
+  }
+
+  Future<void> _connectWithStrava() async {
+    await _saveConfig();
+    final cid = _clientIdController.text.trim().isNotEmpty
+        ? _clientIdController.text.trim()
+        : (_savedClientId ?? '');
+    if (cid.isEmpty) return;
+    final redirectUri = '${widget.apiBaseUrl}/strava/oauth/callback';
+    final authUri = Uri.https('www.strava.com', '/oauth/authorize', {
+      'client_id': cid,
+      'response_type': 'code',
+      'redirect_uri': redirectUri,
+      'approval_prompt': 'force',
+      'scope': 'activity:read_all',
+    });
+    openExternalUrl(authUri.toString());
   }
 
   Future<void> _action(String endpoint) async {
@@ -93,7 +137,10 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Strava Sync (Web Only • Walk & Run)')),
-      body: ListView(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Card(
@@ -102,25 +149,113 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Configuration', style: Theme.of(context).textTheme.titleMedium),
+                  Text('Free API Key Setup (strava.com/settings/api)', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(
+                    '1. Create a free app at strava.com/settings/api (Authorization Callback Domain: localhost or your server host).\n'
+                    '2. Enter Client ID & Client Secret below, click "Connect with Strava" (auto-refreshes tokens every 6h) or paste your Refresh Token directly.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Chip(
+                        avatar: Icon(_hasClientCredentials ? Icons.check_circle : Icons.radio_button_unchecked, size: 16),
+                        label: Text(_hasClientCredentials ? 'Client ID/Secret saved' : 'Client ID/Secret missing'),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      Chip(
+                        avatar: Icon(_hasRefreshToken ? Icons.autorenew : Icons.radio_button_unchecked, size: 16),
+                        label: Text(_hasRefreshToken ? 'Auto-refresh active' : 'No refresh token'),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      Chip(
+                        avatar: Icon(_hasToken ? Icons.key : Icons.key_off, size: 16),
+                        label: Text(_hasToken ? 'Token ready' : 'No token'),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _clientIdController,
+                          decoration: const InputDecoration(
+                            labelText: 'Strava Client ID',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _clientSecretController,
+                          obscureText: true,
+                          decoration: InputDecoration(
+                            labelText: _hasClientCredentials ? 'Client Secret (saved)' : 'Strava Client Secret',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: _tokenController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: _hasToken ? 'Strava Access Token (saved)' : 'Strava Access Token',
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _refreshTokenController,
+                          obscureText: true,
+                          decoration: InputDecoration(
+                            labelText: _hasRefreshToken ? 'Refresh Token (saved)' : 'Refresh Token (optional if using Connect)',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _tokenController,
+                          obscureText: true,
+                          decoration: InputDecoration(
+                            labelText: _hasToken ? 'Access Token (auto-managed)' : 'Manual Access Token (optional)',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Auto-sync new Walk/Run activities'),
+                    title: const Text('Auto-sync new Walk/Run activities (every 5 min)'),
                     value: _autoSync,
                     onChanged: (val) => _saveConfig(autoSync: val),
                   ),
-                  ElevatedButton(
-                    onPressed: () => _saveConfig(),
-                    child: const Text('Save Token & Settings'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: () => _saveConfig(),
+                        icon: const Icon(Icons.save, size: 18),
+                        label: const Text('Save Credentials'),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: _connectWithStrava,
+                        icon: const Icon(Icons.link, size: 18),
+                        label: const Text('Connect with Strava'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -175,6 +310,8 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

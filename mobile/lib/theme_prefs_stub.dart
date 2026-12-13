@@ -10,3 +10,5 @@ void savePref(String key, String value) {}
 
 void reloadWebApp() {}
 
+void openExternalUrl(String url) {}
+

@@ -22,7 +22,7 @@ data class RuntimeConfigDto(
 @Service
 class RuntimeConfigService(
     private val objectMapper: ObjectMapper,
-    @Value("\${streets-tracker.runtime-config.path:./data/runtime_config.json}")
+    @param:Value("\${streets-tracker.runtime-config.path:./data/runtime_config.json}")
     private val configPathStr: String
 ) {
     private val log = LoggerFactory.getLogger(javaClass)

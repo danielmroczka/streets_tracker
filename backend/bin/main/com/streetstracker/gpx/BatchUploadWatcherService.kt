@@ -40,7 +40,7 @@ class BatchUploadWatcherService(
     private val jdbcTemplate: JdbcTemplate,
     @Value("\${streets-tracker.batch-upload.enabled:true}")
     initialEnabled: Boolean,
-    @Value("\${streets-tracker.batch-upload.dir:./batch/upload}")
+    @param:Value("\${streets-tracker.batch-upload.dir:./batch/upload}")
     private val uploadDirPath: String,
     private val eventPublisher: ApplicationEventPublisher?
 ) {

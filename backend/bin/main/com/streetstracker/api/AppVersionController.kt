@@ -23,11 +23,11 @@ data class AppVersionDto(
 @RestController
 @RequestMapping("/api/v1/app")
 class AppVersionController(
-    @Value("\${streets-tracker.app.version:0.6.0}")
+    @param:Value("\${streets-tracker.app.version:0.6.0}")
     private val appVersion: String,
-    @Value("\${streets-tracker.app.build-number:6}")
+    @param:Value("\${streets-tracker.app.build-number:6}")
     private val buildNumber: Int,
-    @Value("\${streets-tracker.app.releases-dir:./data/releases}")
+    @param:Value("\${streets-tracker.app.releases-dir:./data/releases}")
     private val releasesDir: String
 ) {
 

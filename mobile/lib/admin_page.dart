@@ -243,6 +243,8 @@ class _AdminPageState extends State<AdminPage> {
         appBar: AppBar(
           title: const Text('Admin Panel'),
           bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.center,
             tabs: [
               Tab(icon: Icon(Icons.task_alt), text: 'Tasks & Logs'),
               Tab(icon: Icon(Icons.tune), text: 'Runtime Parameters'),
@@ -861,8 +863,21 @@ class _AdminPageState extends State<AdminPage> {
                           const SizedBox(height: 6),
                           Text(
                             'PWA: Open in mobile browser and tap "Install app / Add to Home Screen". Updates apply automatically via reload.\n'
-                            'Android APK (${_remoteAppVersion ?? appVersion}): Place release APK at ./data/releases/streets-tracker-latest.apk on the server.',
+                            'Android APK (${_remoteAppVersion ?? appVersion}): Build and publish to ./data/releases/streets-tracker-latest.apk:',
                             style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const SelectableText(
+                              './scripts/build_android_apk.sh 0.6.0 6 http://<SERVER_IP>:8080/api/v1',
+                              style: TextStyle(fontFamily: 'monospace', fontSize: 12),
+                            ),
                           ),
                           const SizedBox(height: 10),
                           Wrap(

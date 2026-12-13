@@ -50,6 +50,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final List<LatLng> _waypoints = [];
   int? _movingWaypointIndex;
   List<List<LatLng>> _walkedSegments = [];
+  int _walkedLoadGen = 0;
+  bool _walkedLoading = false;
 
   final List<Map<String, dynamic>> _routeHistory = [];
   int _historyIndex = -1;
@@ -171,26 +173,52 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     final lat = double.tryParse(_startLatController.text.trim());
     final lon = double.tryParse(_startLonController.text.trim());
     if (lat == null || lon == null) return;
+    final gen = ++_walkedLoadGen;
+    setState(() {
+      _walkedSegments = [];
+      _walkedLoading = true;
+    });
+
+    int offset = 0;
+    const firstBatch = 250;
+    const nextBatch = 350;
+    const maxSegments = 1500;
+
     try {
-      final uri = Uri.parse('${widget.apiBaseUrl}/routes/walked-segments').replace(
-        queryParameters: {
-          'lat': lat.toString(),
-          'lon': lon.toString(),
-          'radiusM': '2500',
-        },
-      );
-      final res = await http.get(uri);
-      if (res.statusCode == 200 && mounted) {
+      while (mounted && _showWalkedRoads && gen == _walkedLoadGen && offset < maxSegments) {
+        final limit = offset == 0 ? firstBatch : nextBatch;
+        final uri = Uri.parse('${widget.apiBaseUrl}/routes/walked-segments').replace(
+          queryParameters: {
+            'lat': lat.toString(),
+            'lon': lon.toString(),
+            'radiusM': '2500',
+            'limit': limit.toString(),
+            'offset': offset.toString(),
+          },
+        );
+        final res = await http.get(uri);
+        if (res.statusCode != 200 || !mounted || !_showWalkedRoads || gen != _walkedLoadGen) break;
         final raw = jsonDecode(res.body) as List<dynamic>;
-        final segs = raw
+        if (raw.isEmpty) break;
+        final chunk = raw
             .map((line) => (line as List<dynamic>)
                 .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
                 .toList())
             .where((line) => line.length >= 2)
             .toList();
-        setState(() => _walkedSegments = segs);
+        if (chunk.isEmpty) break;
+        setState(() {
+          _walkedSegments = [..._walkedSegments, ...chunk];
+        });
+        offset += raw.length;
+        if (raw.length < limit) break;
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      if (mounted && gen == _walkedLoadGen) {
+        setState(() => _walkedLoading = false);
+      }
+    }
   }
 
   Future<void> _geocodeAndSetPoint([String? overrideQuery]) async {
@@ -651,22 +679,47 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _optimizeMode,
-                        isDense: true,
-                        items: const [
-                          DropdownMenuItem(value: 'complete', child: Text('Complete streets', style: TextStyle(fontSize: 13))),
-                          DropdownMenuItem(value: 'local', child: Text('Fill local area', style: TextStyle(fontSize: 13))),
-                          DropdownMenuItem(value: 'no_repeat', child: Text('Min repeat', style: TextStyle(fontSize: 13))),
-                        ],
-                        onChanged: (v) {
-                          if (v == null) return;
-                          setState(() {
-                            _optimizeMode = v;
-                            _resetRouteHistory();
-                          });
-                        },
+                    Tooltip(
+                      message: _optimizeMode == 'complete'
+                          ? 'Prioritizes finishing started and almost-completed streets'
+                          : _optimizeMode == 'local'
+                              ? 'Completes streets closest to Start first, expanding outward'
+                              : 'Strongly avoids already-walked segments and backtracking',
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _optimizeMode,
+                          isDense: true,
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'complete',
+                              child: Tooltip(
+                                message: 'Prioritizes finishing started and almost-completed streets',
+                                child: Text('Complete streets', style: TextStyle(fontSize: 13)),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'local',
+                              child: Tooltip(
+                                message: 'Completes streets closest to Start first, expanding outward',
+                                child: Text('Fill local area', style: TextStyle(fontSize: 13)),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'no_repeat',
+                              child: Tooltip(
+                                message: 'Strongly avoids already-walked segments and backtracking',
+                                child: Text('Min repeat', style: TextStyle(fontSize: 13)),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v == null) return;
+                            setState(() {
+                              _optimizeMode = v;
+                              _resetRouteHistory();
+                            });
+                          },
+                        ),
                       ),
                     ),
                     ChoiceChip(
@@ -1021,27 +1074,33 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         ),
                         width: 36,
                         height: 36,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
+                        child: Tooltip(
+                          message: 'End (user-selected)',
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: const Icon(Icons.flag, color: Colors.white, size: 20),
                           ),
-                          child: const Icon(Icons.flag, color: Colors.white, size: 20),
                         ),
                       )
                     else if (_routePoints.isNotEmpty)
                       Marker(
                         point: _routePoints.last,
-                        width: 36,
-                        height: 36,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
+                        width: 34,
+                        height: 34,
+                        child: Tooltip(
+                          message: 'Auto finish (calculated)',
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.orange.shade800, width: 2.5),
+                            ),
+                            child: Icon(Icons.outlined_flag, color: Colors.orange.shade800, size: 19),
                           ),
-                          child: const Icon(Icons.flag, color: Colors.white, size: 20),
                         ),
                       ),
                   ],
@@ -1073,7 +1132,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Walked roads',
+                                    _showWalkedRoads
+                                        ? (_walkedLoading
+                                            ? 'Walked roads (${_walkedSegments.length}...)'
+                                            : 'Walked roads (${_walkedSegments.length})')
+                                        : 'Walked roads',
                                     style: TextStyle(
                                       color: _showWalkedRoads ? mapColors.walked : Colors.white,
                                       fontSize: 12,

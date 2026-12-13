@@ -854,7 +854,9 @@
         "parameterTypes": [
           "double",
           "double",
-          "double"
+          "double",
+          "int",
+          "int"
         ]
       }
     ],
@@ -913,8 +915,23 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
           "java.lang.String",
           "boolean"
         ]
@@ -923,6 +940,9 @@
         "name": "copy$default",
         "parameterTypes": [
           "com.streetstracker.api.StravaConfigRequest",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
           "java.lang.String",
           "boolean",
           "int",
@@ -936,6 +956,18 @@
       {
         "name": "getAutoSyncEnabled",
         "parameterTypes": [ ]
+      },
+      {
+        "name": "getClientId",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getClientSecret",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRefreshToken",
+        "parameterTypes": [ ]
       }
     ]
   },
@@ -948,6 +980,12 @@
         "name": "config",
         "parameterTypes": [
           "com.streetstracker.api.StravaConfigRequest"
+        ]
+      },
+      {
+        "name": "oauthCallback",
+        "parameterTypes": [
+          "java.lang.String"
         ]
       },
       {
@@ -2976,7 +3014,8 @@
         "name": "<init>",
         "parameterTypes": [
           "org.springframework.jdbc.core.JdbcTemplate",
-          "com.fasterxml.jackson.databind.ObjectMapper"
+          "com.fasterxml.jackson.databind.ObjectMapper",
+          "org.springframework.context.ApplicationEventPublisher"
         ]
       }
     ]
@@ -2989,6 +3028,14 @@
     "methods": [
       {
         "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component10",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component11",
         "parameterTypes": [ ]
       },
       {
@@ -3020,9 +3067,16 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component9",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "boolean",
+          "boolean",
+          "boolean",
+          "java.lang.String",
           "boolean",
           "java.lang.String",
           "int",
@@ -3037,6 +3091,9 @@
         "parameterTypes": [
           "com.streetstracker.strava.StravaSyncStatusDto",
           "boolean",
+          "boolean",
+          "boolean",
+          "java.lang.String",
           "boolean",
           "java.lang.String",
           "int",
@@ -3053,6 +3110,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "getClientId",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "getCurrentPage",
         "parameterTypes": [ ]
       },
@@ -3062,6 +3123,14 @@
       },
       {
         "name": "getFailedCount",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getHasClientCredentials",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getHasRefreshToken",
         "parameterTypes": [ ]
       },
       {

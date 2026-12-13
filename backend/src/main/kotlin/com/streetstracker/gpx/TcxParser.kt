@@ -73,7 +73,7 @@ class TcxParser {
                 XMLStreamConstants.END_ELEMENT -> {
                     if (reader.localName == "Position") {
                         if (lat != null && lon != null) {
-                            points.add(TrackPoint(lat!!, lon!!))
+                            points.add(TrackPoint(lat, lon))
                         }
                         inPosition = false
                     }

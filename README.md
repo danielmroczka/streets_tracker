@@ -31,10 +31,12 @@ The mobile companion app uses live GPS (or manual coordinates/parameters) to tel
 | [HISTORY.md](HISTORY.md) | Chronological log of requirement changes and architectural decisions. |
 | [LEARNING_DART.md](LEARNING_DART.md) | Dart & Flutter learning guide tailored to this project. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Remote Linux backend deployment, local Flutter Web setup, and test commands. |
+| [RUNBOOK.md](RUNBOOK.md) | Local/server operations guide (Docker, bootJar, Flutter Web/PWA, Android APK). |
+| [ADR 0001](docs/adr/0001-local-first-postgis-and-event-driven-coverage.md) | Architecture Decision Record: PostGIS, event-driven pipeline, and self-hosted updates. |
 
 ## Getting Started
 
-> *Project is currently in the specification and architecture phase. See [PLAN.md](PLAN.md) for Phase 0 & Phase 1 setup steps.*
+See [RUNBOOK.md](RUNBOOK.md) for starting PostgreSQL + PostGIS (`docker compose up -d`), running the Spring Boot backend (`bootJar`), building Flutter Web / PWA, and publishing the self-hosted Android APK (`./scripts/build_android_apk.sh`).
 
 ## Optional Host Dependencies
 

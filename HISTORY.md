@@ -120,3 +120,15 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added `/api/v1/app/version` and `/api/v1/app/android/latest.apk` endpoints for version checking and self-hosted Android APK updates (`./data/releases/streets-tracker-latest.apk`).
   - Updated PWA `manifest.json` (`Streets Tracker`, standalone, Sky Blue/Slate colors) and Android `AndroidManifest.xml` (`INTERNET`, `REQUEST_INSTALL_PACKAGES`).
   - Added startup update banner in `HomeShell` (Reload on Web / Download APK on Android) and a `Mobile Install & Updates` card in `AdminPage` -> `Release Notes`.
+- **Local-Area Concentric Routing & Customizable Map Colors (`RouteOptimizerService.kt`, `RouteOptimizerServiceTest.kt`, `map_colors.dart`, `admin_page.dart`, `route_planner_page.dart`):**
+  - Strengthened `local` mode (`dStart * 4.5` penalty + proximity bonus + start-proximity-biased bridging in `shortestPathToNearestUncovered`) so routes finish nearby unfinished streets before expanding outward.
+  - Improved `Walked roads` visibility (`#10B981`, `strokeWidth: 4.5`, alpha `0.85`) and added persistent `Map Layer Colors` pickers in `AdminPage` (`New Coverage`, `Repetition`, `Walked Roads`, `Selected Street`) saved via `localStorage`.
+- **Strava OAuth2 Auto-Refresh & Free API Key Setup (`V7__strava_oauth_credentials.sql`, `StravaSyncService.kt`, `StravaController.kt`, `strava_sync_page.dart`, `StravaSyncServiceTest.kt`):**
+  - Added `client_id`, `client_secret`, `refresh_token`, and `expires_at` to `strava_sync_state` with automatic OAuth token refresh before Strava API calls and `GET /api/v1/strava/oauth/callback` code exchange.
+  - Wired `StravaSyncService` to publish `ActivitiesImportedEvent` for synced activities so city discovery and incremental coverage recalculation run automatically.
+  - Updated `StravaSyncPage` with `Client ID`, `Client Secret`, `Refresh Token` inputs, status chips, and `Connect with Strava` button.
+- **Route Planner Progressive Walked Roads & Polish (`RouteOptimizerService.kt`, `RouteController.kt`, `route_planner_page.dart`, `admin_page.dart`, `main.dart`):**
+  - Added paginated KNN-sorted `ST_SimplifyPreserveTopology` SQL query in `getWalkedSegmentsNear` and progressive chunked loading (`250` + `350` batches) in `RoutePlannerPage`.
+  - Added mode hover tooltips, distinct user-selected `End` vs. auto-finish markers, centered Admin tabs, clean `#/<tab>` URL persistence on refresh, and zero-warning Kotlin compilation.
+- **Documentation & Tooling Files (`.editorconfig`, `RUNBOOK.md`, `docs/adr/0001-local-first-postgis-and-event-driven-coverage.md`, `web_drop_web.dart`):**
+  - Added `.editorconfig` (LF endings and consistent Kotlin/Dart indentation), `RUNBOOK.md` (Linux/Docker/PWA/APK operations), ADR `0001`, and browser drag-and-drop `.gpx`/`.tcx` upload on `ActivitiesPage`.

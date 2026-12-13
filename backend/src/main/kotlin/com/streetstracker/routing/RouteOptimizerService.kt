@@ -105,14 +105,40 @@ class RouteOptimizerService(
         )
     }
 
-    fun getWalkedSegmentsNear(lat: Double, lon: Double, radiusMeters: Double = 2500.0): List<List<TrackPoint>> {
+    fun getWalkedSegmentsNear(
+        lat: Double,
+        lon: Double,
+        radiusMeters: Double = 2500.0,
+        limit: Int = 300,
+        offset: Int = 0
+    ): List<List<TrackPoint>> {
         val clampedRadius = radiusMeters.coerceIn(200.0, 10000.0)
-        return loadSegmentsNear(lat, lon, clampedRadius)
-            .asSequence()
-            .filter { it.coveredRatio >= 0.5 && it.points.size >= 2 }
-            .take(1500)
-            .map { it.points }
-            .toList()
+        val safeLimit = limit.coerceIn(50, 1500)
+        val safeOffset = offset.coerceAtLeast(0)
+        val sql = """
+            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, 0.00004)) AS geojson
+            FROM street_segments ss
+            JOIN street_coverage sc ON sc.segment_id = ss.id
+            WHERE sc.covered_ratio >= 0.5
+              AND ST_DWithin(
+                  ss.geom::geography,
+                  ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
+                  ?
+              )
+            ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
+            LIMIT ? OFFSET ?
+        """.trimIndent()
+        return jdbcTemplate.query(
+            sql,
+            { rs, _ -> parseLineStringGeoJson(rs.getString("geojson")) },
+            lon,
+            lat,
+            clampedRadius,
+            lon,
+            lat,
+            safeLimit,
+            safeOffset
+        ).filter { it.size >= 2 }
     }
 
     internal fun optimizeFromSegments(
@@ -149,8 +175,8 @@ class RouteOptimizerService(
             )
 
         val hasExplicitEnd = endLat != null && endLon != null
-        val targetKey = if (hasExplicitEnd) {
-            findNearestNode(nodes, adjacency, endLat!!, endLon!!) ?: startKey
+        val targetKey = if (endLat != null && endLon != null) {
+            findNearestNode(nodes, adjacency, endLat, endLon) ?: startKey
         } else {
             startKey
         }

@@ -10,7 +10,7 @@ import org.springframework.web.client.RestClient
 @Service
 class ValhallaMapMatchingService(
     private val objectMapper: ObjectMapper,
-    @Value("\${valhalla.url:http://localhost:8002}")
+    @param:Value("\${valhalla.url:http://localhost:8002}")
     private val valhallaUrl: String
 ) {
     private val log = LoggerFactory.getLogger(javaClass)

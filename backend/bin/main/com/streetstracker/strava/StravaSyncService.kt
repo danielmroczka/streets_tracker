@@ -1,11 +1,14 @@
 package com.streetstracker.strava
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.events.ActivitiesImportedEvent
 import com.streetstracker.gpx.ActivityTypeFilter
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
+import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClient
 import java.security.MessageDigest
 import java.sql.Timestamp
@@ -17,6 +20,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 data class StravaSyncStatusDto(
     val hasToken: Boolean,
+    val hasClientCredentials: Boolean = false,
+    val hasRefreshToken: Boolean = false,
+    val clientId: String? = null,
     val autoSyncEnabled: Boolean,
     val status: String,
     val currentPage: Int,
@@ -29,7 +35,8 @@ data class StravaSyncStatusDto(
 @Service
 class StravaSyncService(
     private val jdbcTemplate: JdbcTemplate,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val eventPublisher: ApplicationEventPublisher?
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
@@ -77,8 +84,15 @@ class StravaSyncService(
         return jdbcTemplate.queryForObject(
             "SELECT * FROM strava_sync_state WHERE id = 1"
         ) { rs, _ ->
+            val clientId = rs.getString("client_id")
+            val clientSecret = rs.getString("client_secret")
+            val refreshToken = rs.getString("refresh_token")
+            val accessToken = rs.getString("access_token")
             StravaSyncStatusDto(
-                hasToken = !rs.getString("access_token").isNullOrBlank(),
+                hasToken = !accessToken.isNullOrBlank() || !refreshToken.isNullOrBlank(),
+                hasClientCredentials = !clientId.isNullOrBlank() && !clientSecret.isNullOrBlank(),
+                hasRefreshToken = !refreshToken.isNullOrBlank(),
+                clientId = clientId,
                 autoSyncEnabled = rs.getBoolean("auto_sync_enabled"),
                 status = rs.getString("status"),
                 currentPage = rs.getInt("current_page"),
@@ -87,22 +101,131 @@ class StravaSyncService(
                 failedCount = rs.getInt("failed_count"),
                 lastError = rs.getString("last_error")
             )
-        } ?: StravaSyncStatusDto(false, false, "IDLE", 1, 0, 0, 0, null)
+        } ?: StravaSyncStatusDto(false, false, false, null, false, "IDLE", 1, 0, 0, 0, null)
     }
 
-    fun updateConfig(accessToken: String?, autoSyncEnabled: Boolean) {
-        if (!accessToken.isNullOrBlank()) {
-            jdbcTemplate.update(
-                "UPDATE strava_sync_state SET access_token = ?, auto_sync_enabled = ?, updated_at = NOW() WHERE id = 1",
-                accessToken.trim(),
-                autoSyncEnabled
-            )
-        } else {
-            jdbcTemplate.update(
-                "UPDATE strava_sync_state SET auto_sync_enabled = ?, updated_at = NOW() WHERE id = 1",
-                autoSyncEnabled
-            )
+    fun updateConfig(
+        clientId: String?,
+        clientSecret: String?,
+        refreshToken: String?,
+        accessToken: String?,
+        autoSyncEnabled: Boolean
+    ) {
+        jdbcTemplate.update(
+            """
+            UPDATE strava_sync_state SET
+                client_id = COALESCE(NULLIF(?, ''), client_id),
+                client_secret = COALESCE(NULLIF(?, ''), client_secret),
+                refresh_token = COALESCE(NULLIF(?, ''), refresh_token),
+                access_token = COALESCE(NULLIF(?, ''), access_token),
+                auto_sync_enabled = ?,
+                updated_at = NOW()
+            WHERE id = 1
+            """.trimIndent(),
+            clientId?.trim() ?: "",
+            clientSecret?.trim() ?: "",
+            refreshToken?.trim() ?: "",
+            accessToken?.trim() ?: "",
+            autoSyncEnabled
+        )
+    }
+
+    fun exchangeAuthorizationCode(code: String): Boolean {
+        val creds = jdbcTemplate.queryForObject(
+            "SELECT client_id, client_secret FROM strava_sync_state WHERE id = 1"
+        ) { rs, _ -> rs.getString("client_id") to rs.getString("client_secret") }
+            ?: return false
+        val (clientId, clientSecret) = creds
+        if (clientId.isNullOrBlank() || clientSecret.isNullOrBlank()) return false
+
+        val form = LinkedMultiValueMap<String, String>().apply {
+            add("client_id", clientId)
+            add("client_secret", clientSecret)
+            add("code", code)
+            add("grant_type", "authorization_code")
         }
+        val body = RestClient.create("https://www.strava.com")
+            .post()
+            .uri("/oauth/token")
+            .body(form)
+            .retrieve()
+            .body(String::class.java) ?: return false
+
+        val json = objectMapper.readTree(body)
+        val access = json.path("access_token").asText("")
+        val refresh = json.path("refresh_token").asText("")
+        val expiresAt = json.path("expires_at").asLong(0L)
+        if (access.isBlank()) return false
+
+        jdbcTemplate.update(
+            """
+            UPDATE strava_sync_state
+            SET access_token = ?, refresh_token = NULLIF(?, ''), expires_at = ?, last_error = NULL, updated_at = NOW()
+            WHERE id = 1
+            """.trimIndent(),
+            access,
+            refresh,
+            expiresAt
+        )
+        return true
+    }
+
+    internal fun ensureValidAccessToken(): String? {
+        val state = jdbcTemplate.queryForObject(
+            "SELECT access_token, refresh_token, client_id, client_secret, expires_at FROM strava_sync_state WHERE id = 1"
+        ) { rs, _ ->
+            mapOf(
+                "access" to rs.getString("access_token"),
+                "refresh" to rs.getString("refresh_token"),
+                "clientId" to rs.getString("client_id"),
+                "clientSecret" to rs.getString("client_secret"),
+                "expiresAt" to (rs.getObject("expires_at") as? Number)?.toLong()
+            )
+        } ?: return null
+
+        val access = state["access"] as? String
+        val refresh = state["refresh"] as? String
+        val clientId = state["clientId"] as? String
+        val clientSecret = state["clientSecret"] as? String
+        val expiresAt = state["expiresAt"] as? Long
+        val nowSec = Instant.now().epochSecond
+
+        val needsRefresh = access.isNullOrBlank() || (expiresAt != null && nowSec >= expiresAt - 120)
+        if (!needsRefresh) return access
+        if (refresh.isNullOrBlank() || clientId.isNullOrBlank() || clientSecret.isNullOrBlank()) {
+            return access?.takeIf { it.isNotBlank() }
+        }
+
+        val form = LinkedMultiValueMap<String, String>().apply {
+            add("client_id", clientId)
+            add("client_secret", clientSecret)
+            add("refresh_token", refresh)
+            add("grant_type", "refresh_token")
+        }
+        val body = RestClient.create("https://www.strava.com")
+            .post()
+            .uri("/oauth/token")
+            .body(form)
+            .retrieve()
+            .body(String::class.java) ?: return access
+
+        val json = objectMapper.readTree(body)
+        val newAccess = json.path("access_token").asText("")
+        val newRefresh = json.path("refresh_token").asText(refresh)
+        val newExpiresAt = json.path("expires_at").asLong(nowSec + 21600)
+        if (newAccess.isBlank()) return access
+
+        jdbcTemplate.update(
+            """
+            UPDATE strava_sync_state
+            SET access_token = ?, refresh_token = ?, expires_at = ?, updated_at = NOW()
+            WHERE id = 1
+            """.trimIndent(),
+            newAccess,
+            newRefresh,
+            newExpiresAt
+        )
+        return newAccess
     }
 
     fun startOrResume(): StravaSyncStatusDto {
@@ -146,14 +269,12 @@ class StravaSyncService(
     }
 
     private fun runSyncLoop() {
+        val importedIds = mutableListOf<Long>()
         try {
-            val token = jdbcTemplate.queryForObject(
-                "SELECT access_token FROM strava_sync_state WHERE id = 1",
-                String::class.java
-            )
+            val token = ensureValidAccessToken()
             if (token.isNullOrBlank()) {
                 jdbcTemplate.update(
-                    "UPDATE strava_sync_state SET status = 'ERROR', last_error = 'Missing Strava access token', updated_at = NOW() WHERE id = 1"
+                    "UPDATE strava_sync_state SET status = 'ERROR', last_error = 'Missing Strava token or API credentials', updated_at = NOW() WHERE id = 1"
                 )
                 return
             }
@@ -163,6 +284,7 @@ class StravaSyncService(
 
             while (running.get()) {
                 if (!acquireReadPermit()) break
+                val activeToken = ensureValidAccessToken() ?: token
                 val page = jdbcTemplate.queryForObject(
                     "SELECT current_page FROM strava_sync_state WHERE id = 1",
                     Int::class.java
@@ -170,7 +292,7 @@ class StravaSyncService(
 
                 val body = client.get()
                     .uri("/athlete/activities?page=$page&per_page=50")
-                    .header("Authorization", "Bearer $token")
+                    .header("Authorization", "Bearer $activeToken")
                     .retrieve()
                     .body(String::class.java)
                     ?: break
@@ -196,8 +318,9 @@ class StravaSyncService(
                     if (exists > 0) continue
 
                     if (!acquireReadPermit()) break
-                    val ok = importStravaStreams(client, token, stravaId, hash, act.path("name").asText("Strava $sportType"), sportType, act.path("start_date").asText(null))
-                    if (ok) {
+                    val newActivityId = importStravaStreams(client, activeToken, stravaId, hash, act.path("name").asText("Strava $sportType"), sportType, act.path("start_date").asText(null))
+                    if (newActivityId != null) {
+                        importedIds.add(newActivityId)
                         jdbcTemplate.update("UPDATE strava_sync_state SET exported_count = exported_count + 1, updated_at = NOW() WHERE id = 1")
                     } else {
                         jdbcTemplate.update("UPDATE strava_sync_state SET failed_count = failed_count + 1, updated_at = NOW() WHERE id = 1")
@@ -216,6 +339,9 @@ class StravaSyncService(
             )
         } finally {
             running.set(false)
+            if (importedIds.isNotEmpty()) {
+                eventPublisher?.publishEvent(ActivitiesImportedEvent(importedIds))
+            }
         }
     }
 
@@ -227,24 +353,24 @@ class StravaSyncService(
         name: String,
         sportType: String,
         startDate: String?
-    ): Boolean {
+    ): Long? {
         return runCatching {
             val streamBody = client.get()
                 .uri("/activities/$stravaId/streams?keys=latlng&key_by_type=true")
                 .header("Authorization", "Bearer $token")
                 .retrieve()
                 .body(String::class.java)
-                ?: return false
+                ?: return null
 
             val latlng = objectMapper.readTree(streamBody).path("latlng").path("data")
-            if (!latlng.isArray || latlng.size() < 2) return false
+            if (!latlng.isArray || latlng.size() < 2) return null
 
             val wkt = latlng.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") { pt ->
                 "${pt[1].asDouble()} ${pt[0].asDouble()}"
             }
 
             val startedAt = startDate?.let { runCatching { Instant.parse(it) }.getOrNull() }
-            jdbcTemplate.update(
+            jdbcTemplate.queryForObject(
                 """
                 INSERT INTO activities (external_id, file_hash, name, activity_type, started_at, distance_m, geom)
                 VALUES (
@@ -252,7 +378,9 @@ class StravaSyncService(
                     ST_Length(ST_GeomFromText(?, 4326)::geography),
                     ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
                 )
+                RETURNING id
                 """.trimIndent(),
+                Long::class.java,
                 "strava_$stravaId",
                 hash,
                 name,
@@ -261,8 +389,7 @@ class StravaSyncService(
                 wkt,
                 wkt
             )
-            true
-        }.getOrElse { false }
+        }.getOrNull()
     }
 
     private fun sha256Hex(bytes: ByteArray): String =

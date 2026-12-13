@@ -15,6 +15,7 @@ import 'lifemap_page.dart';
 import 'route_planner_page.dart';
 import 'city_map_page.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
+import 'web_drop_stub.dart' if (dart.library.js_interop) 'web_drop_web.dart';
 import 'widgets/empty_state.dart';
 import 'models/activity_summary.dart';
 import 'models/city_coverage.dart';
@@ -812,6 +813,8 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   DateTime? _filterTo;
   String? _filterLabel;
   bool _showMiniMaps = loadPref('show_mini_maps') == 'true';
+  bool _isDraggingFiles = false;
+  VoidCallback? _unregisterDrop;
   final Map<int, List<LatLng>> _trackCache = {};
   final Set<int> _loadingTracks = {};
 
@@ -851,10 +854,23 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   void initState() {
     super.initState();
     _loadActivities();
+    _unregisterDrop = registerWebFileDrop(
+      onDraggingChanged: (dragging) {
+        if (mounted && _isDraggingFiles != dragging) {
+          setState(() => _isDraggingFiles = dragging);
+        }
+      },
+      onFilesDropped: (files) {
+        if (mounted) {
+          _uploadRawFiles(files);
+        }
+      },
+    );
   }
 
   @override
   void dispose() {
+    _unregisterDrop?.call();
     _statusTimer?.cancel();
     super.dispose();
   }
@@ -981,6 +997,15 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       allowedExtensions: ['gpx', 'tcx', 'gz'],
     );
     if (files.isEmpty) return;
+    final raw = <({String name, Uint8List bytes})>[];
+    for (final f in files) {
+      raw.add((name: f.name, bytes: await f.readAsBytes()));
+    }
+    await _uploadRawFiles(raw);
+  }
+
+  Future<void> _uploadRawFiles(List<({String name, Uint8List bytes})> files) async {
+    if (files.isEmpty) return;
 
     setState(() {
       _loading = true;
@@ -993,10 +1018,9 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         Uri.parse('$apiBaseUrl/activities/upload'),
       );
       for (final file in files) {
-        final bytes = await file.readAsBytes();
         request.files.add(http.MultipartFile.fromBytes(
           'files',
-          bytes,
+          file.bytes,
           filename: file.name,
         ));
       }
@@ -1065,8 +1089,10 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
           ),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
+          Column(
+            children: [
           if (_loading) const LinearProgressIndicator(),
           if (_statusMessage != null)
             Container(
@@ -1245,6 +1271,33 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
               },
             ),
           ),
+        ],
+          ),
+          if (_isDraggingFiles)
+            Positioned.fill(
+              child: Container(
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+                child: Center(
+                  child: Card(
+                    elevation: 6,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.cloud_upload_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Drop .gpx or .tcx files to upload',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
