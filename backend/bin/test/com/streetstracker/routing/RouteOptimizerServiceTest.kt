@@ -129,4 +129,18 @@ class RouteOptimizerServiceTest {
         assertTrue(noRepeatRes.totalDistanceKm > 0.0)
         assertEquals(0.0, noRepeatRes.repetitionKm)
     }
+
+    @Test
+    fun `local mode prefers finishing nearby street before going far away`() {
+        val pStart = TrackPoint(52.23000, 21.01000)
+        val pNear = TrackPoint(52.23100, 21.01000)
+        val pFar = TrackPoint(52.23800, 21.01000)
+        val segments = listOf(
+            GraphSegment(1L, "Near St", 120.0, 0.0, listOf(pStart, pNear)),
+            GraphSegment(2L, "Far St", 900.0, 0.0, listOf(pStart, pFar))
+        )
+
+        val localRes = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.3, mode = "local")
+        assertEquals("Near St", localRes.streetNames.first())
+    }
 }

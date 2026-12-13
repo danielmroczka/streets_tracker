@@ -1,11 +1,11 @@
 {
-    "name": "streets_tracker_mobile",
-    "short_name": "streets_tracker_mobile",
+    "name": "Streets Tracker",
+    "short_name": "Streets Tracker",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F172A",
+    "theme_color": "#0284C7",
+    "description": "Track walked streets across cities and plan optimal walking routes.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

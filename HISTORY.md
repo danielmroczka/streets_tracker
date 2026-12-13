@@ -116,3 +116,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Precomputed `distToTarget` once per route optimization (`computeAllShortestDistances`), replacing hundreds of per-candidate Dijkstra runs with $O(1)$ lookups, and capped `getWalkedSegmentsNear` to 1,500 segments.
   - Added spatial GIST index on `cities(boundary)` (`V6__cities_boundary_gist_idx.sql`) for fast `ST_Intersects` city lookups.
   - Throttled concurrent `ActivitiesPage` mini-map `/track` requests (max 4 in-flight) and added `Release Notes` tab in `AdminPage`.
+- **Mobile Install & Self-Update (`AppVersionController.kt`, `AppVersionControllerTest.kt`, `manifest.json`, `AndroidManifest.xml`, `main.dart`, `admin_page.dart`):**
+  - Added `/api/v1/app/version` and `/api/v1/app/android/latest.apk` endpoints for version checking and self-hosted Android APK updates (`./data/releases/streets-tracker-latest.apk`).
+  - Updated PWA `manifest.json` (`Streets Tracker`, standalone, Sky Blue/Slate colors) and Android `AndroidManifest.xml` (`INTERNET`, `REQUEST_INSTALL_PACKAGES`).
+  - Added startup update banner in `HomeShell` (Reload on Web / Download APK on Android) and a `Mobile Install & Updates` card in `AdminPage` -> `Release Notes`.

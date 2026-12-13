@@ -7,7 +7,9 @@ import 'package:http/http.dart' as http;
 
 import 'batch_upload_page.dart';
 import 'data/release_notes.dart';
+import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'main.dart' show appBuildTime, appVersion, themeModeNotifier;
+import 'models/map_colors.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.apiBaseUrl});
@@ -33,6 +35,8 @@ class _AdminPageState extends State<AdminPage> {
   int? _recalcCurrentSegmentId;
   String _cityDiscoveryStatus = 'idle';
   List<({String cellKey, int attemptCount, String? lastError, String? cityName})> _discoveryErrors = [];
+  bool _apkAvailable = false;
+  String? _remoteAppVersion;
   String _batchImportStatus = 'idle';
 
   bool _segRunning = false;
@@ -73,8 +77,21 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _loadAll() async {
-    await Future.wait([_loadTasks(), _loadConfig(), _loadImportLog()]);
+    await Future.wait([_loadTasks(), _loadConfig(), _loadImportLog(), _loadAppVersion()]);
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/app/version'));
+      if (res.statusCode == 200 && mounted) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        setState(() {
+          _apkAvailable = data['apkAvailable'] == true;
+          _remoteAppVersion = data['version']?.toString();
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadImportLog() async {
@@ -734,7 +751,89 @@ class _AdminPageState extends State<AdminPage> {
                   icon: const Icon(Icons.save),
                   label: const Text('Save Runtime Parameters'),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
+                ValueListenableBuilder<MapColorsConfig>(
+                  valueListenable: mapColorsNotifier,
+                  builder: (context, colors, _) {
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Map Layer Colors',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                ),
+                                TextButton(
+                                  onPressed: () => updateMapColors(const MapColorsConfig()),
+                                  child: const Text('Reset defaults'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            _colorPickerRow(
+                              'New Coverage',
+                              colors.newCoverage,
+                              const [
+                                Color(0xFF3B82F6),
+                                Color(0xFF0284C7),
+                                Color(0xFF6366F1),
+                                Color(0xFF06B6D4),
+                                Color(0xFF8B5CF6),
+                                Color(0xFF2563EB),
+                              ],
+                              (c) => updateMapColors(colors.copyWith(newCoverage: c)),
+                            ),
+                            _colorPickerRow(
+                              'Repetition',
+                              colors.repetition,
+                              const [
+                                Color(0xFFEF4444),
+                                Color(0xFFF97316),
+                                Color(0xFFEC4899),
+                                Color(0xFF94A3B8),
+                                Color(0xFFDC2626),
+                                Color(0xFFE11D48),
+                              ],
+                              (c) => updateMapColors(colors.copyWith(repetition: c)),
+                            ),
+                            _colorPickerRow(
+                              'Walked Roads',
+                              colors.walked,
+                              const [
+                                Color(0xFF10B981),
+                                Color(0xFF22C55E),
+                                Color(0xFF14B8A6),
+                                Color(0xFFA855F7),
+                                Color(0xFF0EA5E9),
+                                Color(0xFF84CC16),
+                              ],
+                              (c) => updateMapColors(colors.copyWith(walked: c)),
+                            ),
+                            _colorPickerRow(
+                              'Selected Street',
+                              colors.selectedStreet,
+                              const [
+                                Color(0xFFFACC15),
+                                Color(0xFFF59E0B),
+                                Color(0xFFFB7185),
+                                Color(0xFF2DD4BF),
+                                Color(0xFFE879F9),
+                                Color(0xFFFFFFFF),
+                              ],
+                              (c) => updateMapColors(colors.copyWith(selectedStreet: c)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
                 Center(
                   child: Text(
                     'App Version: $appVersion  •  Build: $appBuildTime',
@@ -745,9 +844,51 @@ class _AdminPageState extends State<AdminPage> {
             ),
             ListView.builder(
               padding: const EdgeInsets.all(12),
-              itemCount: appReleaseNotes.length,
+              itemCount: appReleaseNotes.length + 1,
               itemBuilder: (context, index) {
-                final note = appReleaseNotes[index];
+                if (index == 0) {
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Mobile Install & Updates',
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'PWA: Open in mobile browser and tap "Install app / Add to Home Screen". Updates apply automatically via reload.\n'
+                            'Android APK (${_remoteAppVersion ?? appVersion}): Place release APK at ./data/releases/streets-tracker-latest.apk on the server.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: _apkAvailable
+                                    ? () => downloadGpxUrl('${widget.apiBaseUrl}/app/android/latest.apk')
+                                    : null,
+                                icon: const Icon(Icons.android, size: 18),
+                                label: Text(_apkAvailable ? 'Download Android APK' : 'APK not uploaded on server'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _loadAppVersion,
+                                icon: const Icon(Icons.refresh, size: 18),
+                                label: const Text('Check for updates'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                final note = appReleaseNotes[index - 1];
                 return Card(
                   margin: const EdgeInsets.only(bottom: 10),
                   child: Padding(
@@ -793,6 +934,54 @@ class _AdminPageState extends State<AdminPage> {
         ),
                 ),
               ),
+      ),
+    );
+  }
+
+  Widget _colorPickerRow(
+    String label,
+    Color selected,
+    List<Color> options,
+    ValueChanged<Color> onPick,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+          ),
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final c in options)
+                  GestureDetector(
+                    onTap: () => onPick(c),
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected.toARGB32() == c.toARGB32()
+                              ? Theme.of(context).colorScheme.onSurface
+                              : Colors.black26,
+                          width: selected.toARGB32() == c.toARGB32() ? 3 : 1,
+                        ),
+                      ),
+                      child: selected.toARGB32() == c.toARGB32()
+                          ? const Icon(Icons.check, size: 15, color: Colors.black87)
+                          : null,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

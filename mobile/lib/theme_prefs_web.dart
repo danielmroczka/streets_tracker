@@ -8,6 +8,9 @@ external String? _getItem(String key);
 @JS('localStorage.setItem')
 external void _setItem(String key, String value);
 
+@JS('window.location.reload')
+external void _windowReload();
+
 const _themeKey = 'streets_tracker_theme_mode';
 
 ThemeMode loadSavedThemeMode() {
@@ -24,4 +27,6 @@ void saveThemeMode(ThemeMode mode) {
 String? loadPref(String key) => _getItem('streets_tracker_$key');
 
 void savePref(String key, String value) => _setItem('streets_tracker_$key', value);
+
+void reloadWebApp() => _windowReload();
 

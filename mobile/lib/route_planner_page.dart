@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
+import 'models/map_colors.dart';
 
 class RoutePlannerPage extends StatefulWidget {
   const RoutePlannerPage({
@@ -836,7 +837,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth >= 720;
-                final mapStack = Stack(
+                final mapStack = ValueListenableBuilder<MapColorsConfig>(
+                  valueListenable: mapColorsNotifier,
+                  builder: (context, mapColors, _) => Stack(
                   children: [
                     FlutterMap(
               mapController: _mapController,
@@ -887,8 +890,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     polylines: _walkedSegments
                         .map((pts) => Polyline(
                               points: pts,
-                              strokeWidth: 3.5,
-                              color: Colors.teal.withValues(alpha: 0.55),
+                              strokeWidth: 4.5,
+                              color: mapColors.walked.withValues(alpha: 0.85),
                             ))
                         .toList(),
                   ),
@@ -898,7 +901,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         .map((seg) => Polyline(
                               points: seg.points,
                               strokeWidth: 4.5,
-                              color: seg.isRepetition ? Colors.redAccent : Colors.blueAccent,
+                              color: seg.isRepetition ? mapColors.repetition : mapColors.newCoverage,
                             ))
                         .toList(),
                   )
@@ -908,7 +911,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       Polyline(
                         points: _routePoints,
                         strokeWidth: 4.5,
-                        color: Colors.blueAccent,
+                        color: mapColors.newCoverage,
                       ),
                     ],
                   ),
@@ -919,7 +922,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         .map((pts) => Polyline(
                               points: pts,
                               strokeWidth: 11.0,
-                              color: Colors.amberAccent,
+                              color: mapColors.selectedStreet,
                               borderStrokeWidth: 2.5,
                               borderColor: Colors.black87,
                             ))
@@ -934,7 +937,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         height: 34,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Colors.amberAccent,
+                            color: mapColors.selectedStreet,
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.black87, width: 2.5),
                           ),
@@ -1066,13 +1069,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   Icon(
                                     _showWalkedRoads ? Icons.layers : Icons.layers_outlined,
                                     size: 16,
-                                    color: _showWalkedRoads ? Colors.tealAccent : Colors.white,
+                                    color: _showWalkedRoads ? mapColors.walked : Colors.white,
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Walked roads',
                                     style: TextStyle(
-                                      color: _showWalkedRoads ? Colors.tealAccent : Colors.white,
+                                      color: _showWalkedRoads ? mapColors.walked : Colors.white,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -1097,10 +1100,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (_routePoints.isNotEmpty) ...[
-                                  const SizedBox(
+                                  SizedBox(
                                     width: 14,
                                     height: 4,
-                                    child: ColoredBox(color: Colors.blueAccent),
+                                    child: ColoredBox(color: mapColors.newCoverage),
                                   ),
                                   const SizedBox(width: 6),
                                   const Text(
@@ -1108,10 +1111,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                     style: TextStyle(color: Colors.white, fontSize: 11),
                                   ),
                                   const SizedBox(width: 10),
-                                  const SizedBox(
+                                  SizedBox(
                                     width: 14,
                                     height: 4,
-                                    child: ColoredBox(color: Colors.redAccent),
+                                    child: ColoredBox(color: mapColors.repetition),
                                   ),
                                   const SizedBox(width: 6),
                                   const Text(
@@ -1121,10 +1124,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 ],
                                 if (_showWalkedRoads) ...[
                                   if (_routePoints.isNotEmpty) const SizedBox(width: 10),
-                                  const SizedBox(
+                                  SizedBox(
                                     width: 14,
                                     height: 4,
-                                    child: ColoredBox(color: Colors.teal),
+                                    child: ColoredBox(color: mapColors.walked),
                                   ),
                                   const SizedBox(width: 6),
                                   const Text(
@@ -1137,6 +1140,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           ),
                         ),
                     ],
+                  ),
                 );
                 if (_totalDistanceKm == null || !_showReport) {
                   return mapStack;

@@ -238,8 +238,9 @@ class RouteOptimizerService(
                     if (normalizedMode == "complete") 400.0 else 250.0
                 } else 0.0
                 val localDistPenalty = if (normalizedMode == "local" && edge.points.isNotEmpty()) {
-                    val endPt = edge.points.last()
-                    haversineMeters(startLat, startLon, endPt.lat, endPt.lon) * 1.5
+                    val midPt = edge.points[edge.points.size / 2]
+                    val dStart = haversineMeters(startLat, startLon, midPt.lat, midPt.lon)
+                    (dStart * 4.5) - (600.0 - dStart).coerceAtLeast(0.0)
                 } else 0.0
                 val jitter = if (rng != null) rng.nextDouble() * 700.0 else 0.0
 
@@ -259,6 +260,9 @@ class RouteOptimizerService(
                 val bridge = shortestPathToNearestUncovered(
                     adjacency = adjacency,
                     fromKey = currentKey,
+                    startLat = startLat,
+                    startLon = startLon,
+                    preferCloseToStart = mode.lowercase() == "local",
                     hasExplicitEnd = hasExplicitEnd,
                     distToTarget = distToTarget,
                     visitedSegmentIds = visitedSegmentIds,
@@ -549,6 +553,9 @@ class RouteOptimizerService(
     private fun shortestPathToNearestUncovered(
         adjacency: Map<String, List<GraphEdge>>,
         fromKey: String,
+        startLat: Double,
+        startLon: Double,
+        preferCloseToStart: Boolean,
         hasExplicitEnd: Boolean,
         distToTarget: Map<String, Double>,
         visitedSegmentIds: Set<Long>,
@@ -563,6 +570,10 @@ class RouteOptimizerService(
         distMap[fromKey] = 0.0
         pq.add(fromKey to 0.0)
 
+        var bestLocalPath: List<GraphEdge>? = null
+        var bestLocalScore = Double.POSITIVE_INFINITY
+        var candidatesEvaluated = 0
+
         while (pq.isNotEmpty()) {
             val (u, c) = pq.poll()
             if (c > (costMap[u] ?: Double.POSITIVE_INFINITY)) continue
@@ -570,15 +581,15 @@ class RouteOptimizerService(
             if (d > remainingBudgetM) continue
 
             if (u != fromKey) {
-                val hasUncovered = adjacency[u].orEmpty().any { edge ->
-                    if (edge.segmentId in visitedSegmentIds || edge.uncoveredLengthM <= 0.0) return@any false
+                val uncoveredEdges = adjacency[u].orEmpty().filter { edge ->
+                    if (edge.segmentId in visitedSegmentIds || edge.uncoveredLengthM <= 0.0) return@filter false
                     val afterEdge = d + edge.lengthM
-                    if (afterEdge > remainingBudgetM) return@any false
-                    if (!hasExplicitEnd) return@any true
+                    if (afterEdge > remainingBudgetM) return@filter false
+                    if (!hasExplicitEnd) return@filter true
                     val ret = distToTarget[edge.to] ?: Double.POSITIVE_INFINITY
                     !ret.isInfinite() && afterEdge + ret <= remainingBudgetM
                 }
-                if (hasUncovered) {
+                if (uncoveredEdges.isNotEmpty()) {
                     val path = mutableListOf<GraphEdge>()
                     var cur = u
                     while (cur != fromKey) {
@@ -587,14 +598,32 @@ class RouteOptimizerService(
                         cur = edge.from
                     }
                     path.reverse()
-                    return path
+                    if (!preferCloseToStart) return path
+
+                    val minStartDist = uncoveredEdges.minOf { e ->
+                        val pt = if (e.points.isNotEmpty()) e.points[e.points.size / 2] else TrackPoint(startLat, startLon)
+                        haversineMeters(startLat, startLon, pt.lat, pt.lon)
+                    }
+                    val combinedScore = minStartDist * 3.0 + d
+                    if (combinedScore < bestLocalScore) {
+                        bestLocalScore = combinedScore
+                        bestLocalPath = path
+                    }
+                    candidatesEvaluated++
+                    if (candidatesEvaluated >= 8) {
+                        return bestLocalPath!!
+                    }
                 }
             }
 
             for (edge in adjacency[u].orEmpty()) {
                 val nd = d + edge.lengthM
                 if (nd > remainingBudgetM) continue
-                val weight = if (edge.segmentId in visitedSegmentIds) edge.lengthM * 25.0 else edge.lengthM
+                val startBias = if (preferCloseToStart && edge.points.isNotEmpty()) {
+                    val pt = edge.points.last()
+                    haversineMeters(startLat, startLon, pt.lat, pt.lon) * 0.5
+                } else 0.0
+                val weight = (if (edge.segmentId in visitedSegmentIds) edge.lengthM * 25.0 else edge.lengthM) + startBias
                 val nc = c + weight
                 if (nc < (costMap[edge.to] ?: Double.POSITIVE_INFINITY)) {
                     costMap[edge.to] = nc
@@ -604,7 +633,7 @@ class RouteOptimizerService(
                 }
             }
         }
-        return emptyList()
+        return bestLocalPath ?: emptyList()
     }
 
     private fun computeAllShortestDistances(

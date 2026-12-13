@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'activity_map_page.dart';
 import 'admin_page.dart';
+import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'lifemap_page.dart';
 import 'route_planner_page.dart';
 import 'city_map_page.dart';
@@ -27,7 +28,12 @@ const String apiBaseUrl = String.fromEnvironment(
 
 const String appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '0.1.0+1',
+  defaultValue: '0.6.0',
+);
+
+const int appBuildNumber = int.fromEnvironment(
+  'BUILD_NUMBER',
+  defaultValue: 6,
 );
 
 const String appBuildTime = String.fromEnvironment(
@@ -39,7 +45,32 @@ final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(loadSavedThemeM
 final ValueNotifier<String?> routeTargetCityNotifier = ValueNotifier(null);
 final ValueNotifier<int?> tabIndexNotifier = ValueNotifier(null);
 
+const List<String> _appTabSlugs = [
+  'activities',
+  'cities',
+  'streets',
+  'routes',
+  'lifemap',
+  if (kIsWeb) 'strava',
+  'admin',
+];
+
+int _resolveInitialTabIndex() {
+  final rawUrl = Uri.base.toString();
+  final fragment = rawUrl.contains('#')
+      ? rawUrl.split('#').last.replaceAll('/', '').trim()
+      : '';
+  final urlIdx = _appTabSlugs.indexOf(fragment);
+  if (urlIdx != -1) return urlIdx;
+  final saved = loadPref('active_tab');
+  final savedIdx = saved != null ? _appTabSlugs.indexOf(saved) : -1;
+  return savedIdx != -1 ? savedIdx : 0;
+}
+
+int initialTabIndex = 0;
+
 void main() {
+  initialTabIndex = _resolveInitialTabIndex();
   runApp(const StreetsTrackerApp());
 }
 
@@ -119,43 +150,50 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _selectedIndex = 0;
+  int _selectedIndex = initialTabIndex;
+  ({String version, String notes, bool apkAvailable, String apkUrl})? _availableUpdate;
 
-  static const _tabSlugs = [
-    'activities',
-    'cities',
-    'streets',
-    'routes',
-    'lifemap',
-    if (kIsWeb) 'strava',
-    'admin',
-  ];
+  static const _tabSlugs = _appTabSlugs;
 
   @override
   void initState() {
     super.initState();
     tabIndexNotifier.addListener(_onTabIndexRequested);
-    final rawUrl = Uri.base.toString();
-    final fragment = rawUrl.contains('#')
-        ? rawUrl.split('#').last.replaceAll('/', '').trim()
-        : '';
-    final idx = _tabSlugs.indexOf(fragment);
-    if (idx != -1) {
-      _selectedIndex = idx;
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       SystemNavigator.routeInformationUpdated(
-        uri: Uri(path: '/', fragment: _tabSlugs[_selectedIndex]),
+        uri: Uri(path: '/${_tabSlugs[_selectedIndex]}'),
       );
+      _checkAppUpdate();
     });
+  }
+
+  Future<void> _checkAppUpdate() async {
+    try {
+      final res = await http.get(Uri.parse('$apiBaseUrl/app/version'));
+      if (res.statusCode == 200 && mounted) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final remoteBuild = (data['buildNumber'] as num?)?.toInt() ?? appBuildNumber;
+        if (remoteBuild > appBuildNumber) {
+          setState(() {
+            _availableUpdate = (
+              version: data['version']?.toString() ?? '',
+              notes: data['releaseNotes']?.toString() ?? '',
+              apkAvailable: data['apkAvailable'] == true,
+              apkUrl: '$apiBaseUrl/app/android/latest.apk',
+            );
+          });
+        }
+      }
+    } catch (_) {}
   }
 
   void _onTabIndexRequested() {
     final idx = tabIndexNotifier.value;
     if (idx != null && idx >= 0 && idx < _pages.length) {
       setState(() => _selectedIndex = idx);
+      savePref('active_tab', _tabSlugs[idx]);
       SystemNavigator.routeInformationUpdated(
-        uri: Uri(path: '/', fragment: _tabSlugs[idx]),
+        uri: Uri(path: '/${_tabSlugs[idx]}'),
       );
       tabIndexNotifier.value = null;
     }
@@ -185,7 +223,36 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       body: Stack(
         children: [
-          _pages[_selectedIndex],
+          Column(
+            children: [
+              if (_availableUpdate != null)
+                MaterialBanner(
+                  content: Text(
+                    'Update available (${_availableUpdate!.version}): ${_availableUpdate!.notes}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  leading: const Icon(Icons.system_update),
+                  actions: [
+                    TextButton(
+                      onPressed: () => setState(() => _availableUpdate = null),
+                      child: const Text('Later'),
+                    ),
+                    FilledButton(
+                      onPressed: () {
+                        if (kIsWeb) {
+                          reloadWebApp();
+                        } else if (_availableUpdate!.apkAvailable) {
+                          downloadGpxUrl(_availableUpdate!.apkUrl);
+                        }
+                      },
+                      child: Text(kIsWeb ? 'Reload' : 'Download APK'),
+                    ),
+                  ],
+                ),
+              Expanded(child: _pages[_selectedIndex]),
+            ],
+          ),
           Positioned(
             right: 12,
             bottom: 12,
@@ -213,8 +280,9 @@ class _HomeShellState extends State<HomeShell> {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (index) {
           setState(() => _selectedIndex = index);
+          savePref('active_tab', _tabSlugs[index]);
           SystemNavigator.routeInformationUpdated(
-            uri: Uri(path: '/', fragment: _tabSlugs[index]),
+            uri: Uri(path: '/${_tabSlugs[index]}'),
           );
         },
         destinations: const [

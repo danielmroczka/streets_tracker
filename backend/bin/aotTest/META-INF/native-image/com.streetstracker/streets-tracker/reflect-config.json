@@ -525,6 +525,102 @@
     ]
   },
   {
+    "name": "com.streetstracker.api.AppVersionController",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "downloadLatestApk",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "version",
+        "parameterTypes": [ ]
+      }
+    ],
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "java.lang.String",
+          "int",
+          "java.lang.String"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.api.AppVersionDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.lang.String",
+          "int",
+          "boolean",
+          "java.lang.String",
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.api.AppVersionDto",
+          "java.lang.String",
+          "int",
+          "boolean",
+          "java.lang.String",
+          "java.lang.String",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getApkAvailable",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getApkUrl",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getBuildNumber",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getReleaseNotes",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getVersion",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "com.streetstracker.api.BatchDeleteRequest",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
@@ -3729,6 +3825,12 @@
     ]
   },
   {
+    "name": "java.io.File"
+  },
+  {
+    "name": "java.io.InputStream"
+  },
+  {
     "name": "java.lang.Double"
   },
   {
@@ -3792,6 +3894,9 @@
   {
     "name": "java.net.URI",
     "allDeclaredConstructors": true
+  },
+  {
+    "name": "java.net.URL"
   },
   {
     "name": "java.nio.charset.Charset"
@@ -16671,8 +16776,60 @@
     "queryAllPublicMethods": true
   },
   {
+    "name": "org.springframework.core.io.InputStreamSource",
+    "methods": [
+      {
+        "name": "getInputStream",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "org.springframework.core.io.ProtocolResolver",
     "allDeclaredConstructors": true
+  },
+  {
+    "name": "org.springframework.core.io.Resource",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getContentAsByteArray",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDescription",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getFile",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getFilename",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getURI",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getURL",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isFile",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isOpen",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isReadable",
+        "parameterTypes": [ ]
+      }
+    ]
   },
   {
     "name": "org.springframework.core.io.ResourceEditor",

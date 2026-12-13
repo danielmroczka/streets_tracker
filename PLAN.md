@@ -44,3 +44,4 @@
 - [x] Activities Strava-style cards with city name lookup and configurable `Mini-maps` preview, persistent Dark Mode & filter preferences, and desktop `960px` max-width Admin layout.
 - [x] Persistent `city_discovery_cells` (`V5` + `@PostConstruct`) with exponential backoff, `(name, country)` city uniqueness, Flyway auto-repair, and Admin discovery error viewer/retry.
 - [x] Persistent `RuntimeConfigService` (`./data/runtime_config.json`) applied immediately without restart (including `ActivityController` default limit), autonomous event-driven incremental coverage recalculation & discovery after imports, and unit tests for `RuntimeConfigService`, `ActivityTypeFilter`, and `ActivityService`.
+- [x] Mobile install & self-update: PWA manifest polish + web reload banner, `AppVersionController` (`/api/v1/app/version` & `/api/v1/app/android/latest.apk`), Android `REQUEST_INSTALL_PACKAGES` permission, and Admin `Release Notes` + APK download card.
