@@ -57,6 +57,9 @@ class _AdminPageState extends State<AdminPage> {
   final _dWithinDegCtrl = TextEditingController(text: '0.0003');
   final _quadSegsCtrl = TextEditingController(text: '2');
   final _activityLimitCtrl = TextEditingController(text: '200');
+  final _routeMaxKmCtrl = TextEditingController(text: '50.0');
+  final _routeSegmentLimitCtrl = TextEditingController(text: '12000');
+  final _completeNMaxKmCtrl = TextEditingController(text: '150.0');
 
   @override
   void initState() {
@@ -74,6 +77,9 @@ class _AdminPageState extends State<AdminPage> {
     _dWithinDegCtrl.dispose();
     _quadSegsCtrl.dispose();
     _activityLimitCtrl.dispose();
+    _routeMaxKmCtrl.dispose();
+    _routeSegmentLimitCtrl.dispose();
+    _completeNMaxKmCtrl.dispose();
     super.dispose();
   }
 
@@ -194,6 +200,9 @@ class _AdminPageState extends State<AdminPage> {
         _dWithinDegCtrl.text = '${cfg['recalcDWithinDeg'] ?? 0.0003}';
         _quadSegsCtrl.text = '${cfg['recalcQuadSegs'] ?? 2}';
         _activityLimitCtrl.text = '${cfg['activityListDefaultLimit'] ?? 200}';
+        _routeMaxKmCtrl.text = '${cfg['routeMaxKm'] ?? 50.0}';
+        _routeSegmentLimitCtrl.text = '${cfg['routeSegmentLimit'] ?? 12000}';
+        _completeNMaxKmCtrl.text = '${cfg['completeNMaxKm'] ?? 150.0}';
       }
     } catch (e) {
       if (mounted) setState(() => _statusMessage = 'Failed to load config: $e');
@@ -209,6 +218,9 @@ class _AdminPageState extends State<AdminPage> {
         'recalcDWithinDeg': double.tryParse(_dWithinDegCtrl.text.trim()) ?? 0.0003,
         'recalcQuadSegs': int.tryParse(_quadSegsCtrl.text.trim()) ?? 2,
         'activityListDefaultLimit': int.tryParse(_activityLimitCtrl.text.trim()) ?? 200,
+        'routeMaxKm': double.tryParse(_routeMaxKmCtrl.text.trim()) ?? 50.0,
+        'routeSegmentLimit': int.tryParse(_routeSegmentLimitCtrl.text.trim()) ?? 12000,
+        'completeNMaxKm': double.tryParse(_completeNMaxKmCtrl.text.trim()) ?? 150.0,
       });
       final res = await http.put(
         Uri.parse('${widget.apiBaseUrl}/admin/config'),
@@ -751,6 +763,9 @@ class _AdminPageState extends State<AdminPage> {
                 _numField(_dWithinDegCtrl, 'Recalc DWithin Degrees (e.g. 0.0003)'),
                 _numField(_quadSegsCtrl, 'Recalc Buffer Quad Segs (1 - 8)'),
                 _numField(_activityLimitCtrl, 'Default Activity List Limit (20 - 1000)'),
+                _numField(_routeMaxKmCtrl, 'Route Max Distance km (5 - 200)'),
+                _numField(_routeSegmentLimitCtrl, 'Route Graph Segment Limit (2000 - 50000)'),
+                _numField(_completeNMaxKmCtrl, 'Complete-N Mode Safety Cap km (10 - 500)'),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _saveConfig,

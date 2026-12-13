@@ -1,6 +1,7 @@
 package com.streetstracker.routing
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.admin.RuntimeConfigService
 import com.streetstracker.events.CoverageUpdatedEvent
 import com.streetstracker.gpx.TrackPoint
 import org.springframework.context.event.EventListener
@@ -72,7 +73,8 @@ data class GraphEdge(
 @Service
 class RouteOptimizerService(
     private val jdbcTemplate: JdbcTemplate,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val runtimeConfigService: RuntimeConfigService? = null
 ) {
 
     open fun optimizeRoute(
@@ -86,7 +88,8 @@ class RouteOptimizerService(
         mode: String = "complete",
         targetStreets: Int? = null
     ): OptimalRouteDto {
-        val clampedTargetKm = targetKm.coerceIn(0.5, 50.0)
+        val maxRouteKm = runtimeConfigService?.getRouteMaxKm() ?: 50.0
+        val clampedTargetKm = targetKm.coerceIn(0.5, maxRouteKm)
         val hasExplicitEnd = endLat != null && endLon != null
         val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, endLat!!, endLon!!) else 0.0
         val searchRadiusM = if (hasExplicitEnd) {
@@ -129,6 +132,7 @@ class RouteOptimizerService(
         val clampedRadius = radiusMeters.coerceIn(200.0, 10000.0)
         val safeLimit = limit.coerceIn(50, 1500)
         val safeOffset = offset.coerceAtLeast(0)
+        val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
         val sql = """
             SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, 0.00004)) AS geojson
             FROM street_segments ss
@@ -241,8 +245,9 @@ class RouteOptimizerService(
         } else {
             0.0
         }
+        val completeNCapM = (runtimeConfigService?.getCompleteNMaxKm() ?: 150.0) * 1000.0
         val effectiveMaxBudgetM = if (isCompleteNMode) {
-            maxOf(maxBudgetM * 3.0, requestedStreets * 2000.0, 150000.0)
+            maxOf(maxBudgetM * 3.0, requestedStreets * 2000.0, completeNCapM)
         } else if (hasExplicitEnd && minRequiredM > maxBudgetM) {
             minRequiredM * 1.02
         } else {
@@ -535,6 +540,7 @@ class RouteOptimizerService(
         }
 
         val lineWkt = points.joinToString(",") { "${it.lon} ${it.lat}" }
+        val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
         val sql = """
             SELECT
                 s.name,
@@ -613,6 +619,7 @@ class RouteOptimizerService(
     }
 
     fun findNearestCityName(lat: Double, lon: Double): String? {
+        val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
         val sql = """
             SELECT name FROM cities
             WHERE boundary IS NOT NULL
@@ -958,6 +965,7 @@ class RouteOptimizerService(
             if (cached.expiresAtMs > now) return cached.segments
         }
 
+        val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
         val sql = """
             SELECT
                 ss.id,
@@ -974,7 +982,7 @@ class RouteOptimizerService(
                 ?
             )
             ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
-            LIMIT 12000
+            LIMIT $segLimit
         """.trimIndent()
 
         val segments = jdbcTemplate.query(sql, { rs, _ ->

@@ -141,6 +141,18 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component7",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component8",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component9",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "int",
@@ -148,7 +160,10 @@
           "double",
           "double",
           "int",
-          "int"
+          "int",
+          "double",
+          "int",
+          "double"
         ]
       },
       {
@@ -161,12 +176,19 @@
           "double",
           "int",
           "int",
+          "double",
+          "int",
+          "double",
           "int",
           "java.lang.Object"
         ]
       },
       {
         "name": "getActivityListDefaultLimit",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCompleteNMaxKm",
         "parameterTypes": [ ]
       },
       {
@@ -187,6 +209,14 @@
       },
       {
         "name": "getRecalcWorkers",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRouteMaxKm",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRouteSegmentLimit",
         "parameterTypes": [ ]
       }
     ]
@@ -2894,6 +2924,7 @@
   {
     "name": "com.streetstracker.routing.RouteOptimizerService",
     "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
     "methods": [
@@ -2901,15 +2932,6 @@
         "name": "onCoverageUpdated",
         "parameterTypes": [
           "com.streetstracker.events.CoverageUpdatedEvent"
-        ]
-      }
-    ],
-    "queriedMethods": [
-      {
-        "name": "<init>",
-        "parameterTypes": [
-          "org.springframework.jdbc.core.JdbcTemplate",
-          "com.fasterxml.jackson.databind.ObjectMapper"
         ]
       }
     ]
@@ -3341,8 +3363,7 @@
   },
   {
     "name": "io.micrometer.core.instrument.config.MeterFilter",
-    "queryAllPublicMethods": true,
-    "queryAllDeclaredMethods": true
+    "queryAllPublicMethods": true
   },
   {
     "name": "io.micrometer.core.instrument.config.MeterRegistryConfig",
@@ -3905,10 +3926,47 @@
     ]
   },
   {
+    "name": "java.io.Console",
+    "queriedMethods": [
+      {
+        "name": "charset",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isTerminal",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "java.io.File"
   },
   {
     "name": "java.io.InputStream"
+  },
+  {
+    "name": "java.io.Reader",
+    "queriedMethods": [
+      {
+        "name": "of",
+        "parameterTypes": [
+          "java.lang.CharSequence"
+        ]
+      },
+      {
+        "name": "readAllLines",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "java.lang.Class",
+    "queriedMethods": [
+      {
+        "name": "accessFlags",
+        "parameterTypes": [ ]
+      }
+    ]
   },
   {
     "name": "java.lang.Double"
@@ -4000,7 +4058,40 @@
     ]
   },
   {
-    "name": "java.time.Duration"
+    "name": "java.sql.Timestamp",
+    "condition": {
+      "typeReachable": "java.sql.Timestamp"
+    },
+    "methods": [
+      {
+        "name": "from",
+        "parameterTypes": [
+          "java.time.Instant"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "java.sql.Types",
+    "allPublicFields": true
+  },
+  {
+    "name": "java.text.NumberFormat",
+    "queriedMethods": [
+      {
+        "name": "isStrict",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "java.time.Duration",
+    "queriedMethods": [
+      {
+        "name": "isPositive",
+        "parameterTypes": [ ]
+      }
+    ]
   },
   {
     "name": "java.time.Instant"
@@ -4011,6 +4102,15 @@
   {
     "name": "java.util.concurrent.Executor",
     "queryAllPublicMethods": true
+  },
+  {
+    "name": "java.util.concurrent.Future",
+    "queriedMethods": [
+      {
+        "name": "state",
+        "parameterTypes": [ ]
+      }
+    ]
   },
   {
     "name": "java.util.concurrent.ThreadFactory",
@@ -4038,6 +4138,15 @@
   },
   {
     "name": "java.util.Set"
+  },
+  {
+    "name": "java.util.SortedSet",
+    "queriedMethods": [
+      {
+        "name": "getFirst",
+        "parameterTypes": [ ]
+      }
+    ]
   },
   {
     "name": "java.util.UUID"
@@ -8103,6 +8212,11 @@
     ]
   },
   {
+    "name": "org.springframework.boot.actuate.autoconfigure.metrics.OnlyOnceLoggingDenyMeterFilter",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
     "name": "org.springframework.boot.actuate.autoconfigure.metrics.PropertiesMeterFilter",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
@@ -8664,6 +8778,7 @@
   },
   {
     "name": "org.springframework.boot.actuate.autoconfigure.ssl.SslMeterBinder",
+    "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
   },
@@ -12265,7 +12380,7 @@
       {
         "name": "setFormat",
         "parameterTypes": [
-          "org.springframework.boot.autoconfigure.web.ServerProperties$Jetty$Accesslog$FORMAT"
+          "org.springframework.boot.autoconfigure.web.ServerProperties$Jetty$Accesslog$Format"
         ]
       },
       {
@@ -12653,6 +12768,12 @@
         "name": "maxParameterCount"
       },
       {
+        "name": "maxPartCount"
+      },
+      {
+        "name": "maxPartHeaderSize"
+      },
+      {
         "name": "maxSwallowSize"
       },
       {
@@ -12740,6 +12861,14 @@
       },
       {
         "name": "getMaxParameterCount",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMaxPartCount",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMaxPartHeaderSize",
         "parameterTypes": [ ]
       },
       {
@@ -12854,6 +12983,18 @@
         "name": "setMaxParameterCount",
         "parameterTypes": [
           "int"
+        ]
+      },
+      {
+        "name": "setMaxPartCount",
+        "parameterTypes": [
+          "int"
+        ]
+      },
+      {
+        "name": "setMaxPartHeaderSize",
+        "parameterTypes": [
+          "org.springframework.util.unit.DataSize"
         ]
       },
       {
@@ -14062,6 +14203,17 @@
           "org.springframework.beans.factory.ObjectProvider",
           "org.springframework.beans.factory.ObjectProvider"
         ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration$TomcatConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
       },
       {
         "name": "tomcatServletWebServerFactoryCustomizer",
@@ -16987,6 +17139,12 @@
         "parameterTypes": [
           "int"
         ]
+      },
+      {
+        "name": "setReadTimeout",
+        "parameterTypes": [
+          "java.time.Duration"
+        ]
       }
     ]
   },
@@ -17003,9 +17161,21 @@
         ]
       },
       {
+        "name": "setConnectTimeout",
+        "parameterTypes": [
+          "java.time.Duration"
+        ]
+      },
+      {
         "name": "setReadTimeout",
         "parameterTypes": [
           "int"
+        ]
+      },
+      {
+        "name": "setReadTimeout",
+        "parameterTypes": [
+          "java.time.Duration"
         ]
       }
     ]
