@@ -234,7 +234,11 @@ class BatchUploadWatcherService(
                     hash
                 ) ?: 0
 
-                if (exists == 0 && ActivityTypeFilter.isAllowed(parsed.activityType)) {
+                if (!ActivityTypeFilter.isAllowed(parsed.activityType)) {
+                    val reason = "Unsupported or missing activity type: ${parsed.activityType ?: "none"}"
+                    log.warn("Batch upload skipped ({}): {}", reason, file.fileName)
+                    recordError(file.fileName.toString(), reason)
+                } else if (exists == 0) {
                     jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
                     val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
                         "${it.lon} ${it.lat}"
