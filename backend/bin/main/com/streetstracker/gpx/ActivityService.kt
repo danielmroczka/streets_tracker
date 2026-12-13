@@ -3,6 +3,7 @@ package com.streetstracker.gpx
 import com.streetstracker.coverage.StreetCoverageDto
 import com.streetstracker.events.ActivitiesImportedEvent
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
@@ -10,6 +11,7 @@ import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import java.sql.Timestamp
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.zip.GZIPInputStream
 
@@ -40,6 +42,12 @@ class ActivityService(
 ) {
 
     private val ignoredLog = ConcurrentLinkedDeque<IgnoredImportEntryDto>()
+    private val lifeMapCache = ConcurrentHashMap<Long, List<List<TrackPoint>>>()
+
+    @EventListener
+    fun onActivitiesImported(event: ActivitiesImportedEvent) {
+        lifeMapCache.clear()
+    }
 
     fun getIgnoredImportLog(): List<IgnoredImportEntryDto> = ignoredLog.toList()
 
@@ -185,28 +193,34 @@ class ActivityService(
     fun deleteActivities(ids: List<Long>): Int {
         if (ids.isEmpty()) return 0
         val placeholders = ids.joinToString(",") { "?" }
-        return jdbcTemplate.update(
+        val deleted = jdbcTemplate.update(
             "DELETE FROM activities WHERE id IN ($placeholders)",
             *ids.toTypedArray()
         )
+        if (deleted > 0) lifeMapCache.clear()
+        return deleted
     }
 
-    fun getLifeMapTracks(): List<List<TrackPoint>> {
+    fun getLifeMapTracks(userId: Long = 1L): List<List<TrackPoint>> {
+        lifeMapCache[userId]?.let { return it }
         val sql = """
             SELECT act.id AS activity_id, ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
             FROM activities act
             CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(act.geom, 0.0005)) AS dp
-            WHERE LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+            WHERE act.user_id = ?
+              AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
             ORDER BY act.id, (dp).path
         """.trimIndent()
 
         val grouped = LinkedHashMap<Long, MutableList<TrackPoint>>()
-        jdbcTemplate.query(sql) { rs ->
+        jdbcTemplate.query(sql, { rs ->
             val actId = rs.getLong("activity_id")
             val point = TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
             grouped.computeIfAbsent(actId) { mutableListOf() }.add(point)
-        }
-        return grouped.values.toList()
+        }, userId)
+        val result = grouped.values.toList()
+        lifeMapCache[userId] = result
+        return result
     }
 
     fun getActivityTrack(id: Long, tolerance: Double = 0.00005): List<TrackPoint> {

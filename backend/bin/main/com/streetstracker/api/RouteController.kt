@@ -49,9 +49,10 @@ class RouteController(
         @RequestParam lon: Double,
         @RequestParam(defaultValue = "2500") radiusM: Double,
         @RequestParam(defaultValue = "300") limit: Int,
-        @RequestParam(defaultValue = "0") offset: Int
+        @RequestParam(defaultValue = "0") offset: Int,
+        @RequestParam(defaultValue = "0.00004") tolerance: Double
     ): List<List<com.streetstracker.gpx.TrackPoint>> =
-        routeOptimizerService.getWalkedSegmentsNear(lat, lon, radiusM, limit, offset)
+        routeOptimizerService.getWalkedSegmentsNear(lat, lon, radiusM, limit, offset, tolerance)
 
     private fun parseWaypoints(raw: String?): List<com.streetstracker.gpx.TrackPoint> {
         if (raw.isNullOrBlank()) return emptyList()

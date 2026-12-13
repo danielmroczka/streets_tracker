@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'models/map_colors.dart';
+import 'services/geocode_cache.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
 class RoutePlannerPage extends StatefulWidget {
@@ -70,6 +71,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final List<LatLng> _waypoints = [];
   int? _movingWaypointIndex;
   List<List<LatLng>> _walkedSegments = [];
+  String? _walkedCacheKey;
   int _walkedLoadGen = 0;
   bool _walkedLoading = false;
 
@@ -99,6 +101,35 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     super.initState();
     _loadFavoriteAddresses();
     widget.targetPlaceNotifier?.addListener(_onTargetPlaceChanged);
+    final initialPlace = widget.targetPlaceNotifier?.value;
+    if (initialPlace != null && initialPlace.isNotEmpty) {
+      _startDisplayController.text = initialPlace;
+      _geocodeAndSetPoint(initialPlace);
+    } else {
+      _initCurrentLocation();
+    }
+  }
+
+  Future<void> _initCurrentLocation() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        return;
+      }
+      final pos = await Geolocator.getCurrentPosition().timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      final coords = '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
+      setState(() {
+        _startLatController.text = pos.latitude.toStringAsFixed(5);
+        _startLonController.text = pos.longitude.toStringAsFixed(5);
+        _startDisplayController.text = coords;
+      });
+      _mapController.move(LatLng(pos.latitude, pos.longitude), 14);
+      if (_showWalkedRoads) _loadWalkedSegments();
+    } catch (_) {}
   }
 
   void _onTargetPlaceChanged() {
@@ -181,6 +212,21 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       return;
     }
     _autocompleteTimer = Timer(const Duration(milliseconds: 400), () async {
+      final cached = GeocodeCache.get(q);
+      if (cached != null) {
+        final qLower = q.toLowerCase();
+        final favMatches = _favoriteAddresses.where((f) => f.label.toLowerCase().contains(qLower)).toList();
+        final favLabels = favMatches.map((f) => f.label.toLowerCase()).toSet();
+        if (mounted) {
+          setState(() {
+            _addressSuggestions = [
+              ...favMatches,
+              ...cached.where((p) => !favLabels.contains(p.label.split(',').first.toLowerCase())),
+            ];
+          });
+        }
+        return;
+      }
       try {
         final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
           'q': q,
@@ -207,6 +253,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             final db = dist.as(LengthUnit.Meter, refPoint, LatLng(b.lat, b.lon));
             return da.compareTo(db);
           });
+          GeocodeCache.put(q, parsed);
           final qLower = q.toLowerCase();
           final favMatches = _favoriteAddresses
               .where((f) => f.label.toLowerCase().contains(qLower))
@@ -261,6 +308,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             const Distance().as(LengthUnit.Meter, LatLng(startLat, startLon), LatLng(endLat, endLon)) * 0.65 + 1500.0,
           )
         : 2500.0;
+    final cacheKey = '${lat.toStringAsFixed(4)},${lon.toStringAsFixed(4)},${radiusM.round()}';
+    if (_walkedCacheKey == cacheKey && _walkedSegments.isNotEmpty) return;
+    _walkedCacheKey = cacheKey;
     final gen = ++_walkedLoadGen;
     setState(() {
       _walkedSegments = [];
@@ -282,6 +332,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             'radiusM': radiusM.round().toString(),
             'limit': limit.toString(),
             'offset': offset.toString(),
+            'tolerance': '0.0002',
           },
         );
         final res = await http.get(uri);
@@ -300,6 +351,41 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         });
         offset += raw.length;
         if (raw.length < limit) break;
+      }
+
+      // Stage 2: refine walked roads with high precision
+      if (mounted && _showWalkedRoads && gen == _walkedLoadGen && _walkedSegments.isNotEmpty) {
+        final fineSegments = <List<LatLng>>[];
+        int fineOffset = 0;
+        while (mounted && _showWalkedRoads && gen == _walkedLoadGen && fineOffset < maxSegments) {
+          final fineUri = Uri.parse('${widget.apiBaseUrl}/routes/walked-segments').replace(
+            queryParameters: {
+              'lat': lat.toString(),
+              'lon': lon.toString(),
+              'radiusM': radiusM.round().toString(),
+              'limit': nextBatch.toString(),
+              'offset': fineOffset.toString(),
+              'tolerance': '0.00001',
+            },
+          );
+          final fineRes = await http.get(fineUri);
+          if (fineRes.statusCode != 200 || !mounted || !_showWalkedRoads || gen != _walkedLoadGen) break;
+          final raw = jsonDecode(fineRes.body) as List<dynamic>;
+          if (raw.isEmpty) break;
+          final chunk = raw
+              .map((line) => (line as List<dynamic>)
+                  .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                  .toList())
+              .where((line) => line.length >= 2)
+              .toList();
+          if (chunk.isEmpty) break;
+          fineSegments.addAll(chunk);
+          fineOffset += raw.length;
+          if (raw.length < nextBatch) break;
+        }
+        if (mounted && _showWalkedRoads && gen == _walkedLoadGen && fineSegments.isNotEmpty) {
+          setState(() => _walkedSegments = fineSegments);
+        }
       }
     } catch (_) {
     } finally {

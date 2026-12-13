@@ -175,6 +175,9 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Started multi-user preparation: added Flyway migration `V8__activities_user_id.sql` (`user_id BIGINT NOT NULL DEFAULT 1` on `activities`) and `userId` field to `ActivityDto` (no login or foreign keys yet).
 - Added `Batch Import` as a dedicated 4th tab in `AdminPage` embedding `BatchUploadPage`.
 - Moved routing constants (`routeMaxKm`, `routeSegmentLimit`, `completeNMaxKm`) from hardcoded values in `RouteOptimizerService` into `RuntimeConfigService` and exposed them in `AdminPage` -> `Runtime Parameters`.
+- Added multi-user-safe `LifeMap` cache keyed by `userId` in `ActivityService` (invalidated on `ActivitiesImportedEvent` and `deleteActivities`).
+- Improved `RouteOptimizerService`: excluded already-completed (`>= 99%`) streets from `progressedStreets`, and added `tolerance` parameter to `/routes/walked-segments` for two-stage (coarse -> fine) loading in `RoutePlannerPage`.
+- Added multi-user-safe caches: `GeocodeCache` (LRU 500, 24h TTL) in mobile, `segmentGeometryCache` in `RouteOptimizerService`, and `_walkedCacheKey` in `RoutePlannerPage`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
 - Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.
@@ -188,4 +191,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Started multi-user preparation: added Flyway migration `V8__activities_user_id.sql` (`user_id BIGINT NOT NULL DEFAULT 1` on `activities`) and `userId` field to `ActivityDto` (no login or foreign keys yet).
 - Added `Batch Import` as a dedicated 4th tab in `AdminPage` embedding `BatchUploadPage`.
 - Moved routing constants (`routeMaxKm`, `routeSegmentLimit`, `completeNMaxKm`) from hardcoded values in `RouteOptimizerService` into `RuntimeConfigService` and exposed them in `AdminPage` -> `Runtime Parameters`.
+- Added multi-user-safe `LifeMap` cache keyed by `userId` in `ActivityService` (invalidated on `ActivitiesImportedEvent` and `deleteActivities`).
+- Improved `RouteOptimizerService`: excluded already-completed (`>= 99%`) streets from `progressedStreets`, and added `tolerance` parameter to `/routes/walked-segments` for two-stage (coarse -> fine) loading in `RoutePlannerPage`.
+- Added multi-user-safe caches: `GeocodeCache` (LRU 500, 24h TTL) in mobile, `segmentGeometryCache` in `RouteOptimizerService`, and `_walkedCacheKey` in `RoutePlannerPage`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.

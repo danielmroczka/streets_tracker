@@ -77,6 +77,8 @@ class RouteOptimizerService(
     private val runtimeConfigService: RuntimeConfigService? = null
 ) {
 
+    private val segmentGeometryCache = java.util.concurrent.ConcurrentHashMap<Long, List<TrackPoint>>()
+
     open fun optimizeRoute(
         startLat: Double,
         startLon: Double,
@@ -92,8 +94,12 @@ class RouteOptimizerService(
         val clampedTargetKm = targetKm.coerceIn(0.5, maxRouteKm)
         val hasExplicitEnd = endLat != null && endLon != null
         val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, endLat!!, endLon!!) else 0.0
+        val isCompleteN = mode.trim().lowercase() == "complete_n"
+        val requestedStreets = (targetStreets ?: 5).coerceIn(1, 100)
         val searchRadiusM = if (hasExplicitEnd) {
             max(max(1500.0, clampedTargetKm * 650.0), directDistM * 0.65 + 1500.0)
+        } else if (isCompleteN) {
+            max(6500.0, (requestedStreets * 150.0).coerceAtMost(25000.0))
         } else {
             max(1500.0, (clampedTargetKm * 450.0).coerceAtMost(6500.0))
         }
@@ -127,14 +133,16 @@ class RouteOptimizerService(
         lon: Double,
         radiusMeters: Double = 2500.0,
         limit: Int = 300,
-        offset: Int = 0
+        offset: Int = 0,
+        tolerance: Double = 0.00004
     ): List<List<TrackPoint>> {
         val clampedRadius = radiusMeters.coerceIn(200.0, 10000.0)
         val safeLimit = limit.coerceIn(50, 1500)
         val safeOffset = offset.coerceAtLeast(0)
+        val safeTolerance = tolerance.coerceIn(0.000005, 0.001)
         val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
         val sql = """
-            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, 0.00004)) AS geojson
+            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, $safeTolerance)) AS geojson
             FROM street_segments ss
             JOIN street_coverage sc ON sc.segment_id = ss.id
             WHERE sc.covered_ratio >= 0.5
@@ -491,6 +499,7 @@ class RouteOptimizerService(
             if (uncovered <= 0.0) continue
             val total = streetTotalM[name] ?: 0.0
             val covered = streetCoveredM[name] ?: 0.0
+            if (total > 0.0 && covered / total >= 0.99) continue
             if (total > 0.0 && uncovered / total >= 0.9) {
                 completedStreets.add(name)
             } else {
@@ -991,7 +1000,10 @@ class RouteOptimizerService(
             val lengthM = rs.getDouble("length_m")
             val coveredRatio = rs.getDouble("covered_ratio")
             val geoJson = rs.getString("geojson")
-            val points = parseLineStringGeoJson(geoJson)
+            val points = segmentGeometryCache.getOrPut(id) {
+                if (segmentGeometryCache.size > 50000) segmentGeometryCache.clear()
+                parseLineStringGeoJson(geoJson)
+            }
             GraphSegment(id, name, lengthM, coveredRatio, points)
         }, lon, lat, radiusMeters, orderLon, orderLat)
 

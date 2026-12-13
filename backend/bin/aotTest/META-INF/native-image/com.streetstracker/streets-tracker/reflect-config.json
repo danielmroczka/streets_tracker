@@ -887,7 +887,8 @@
           "double",
           "double",
           "int",
-          "int"
+          "int",
+          "double"
         ]
       }
     ],
@@ -1829,6 +1830,14 @@
     "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "onActivitiesImported",
+        "parameterTypes": [
+          "com.streetstracker.events.ActivitiesImportedEvent"
+        ]
+      }
+    ],
     "queriedMethods": [
       {
         "name": "<init>",
