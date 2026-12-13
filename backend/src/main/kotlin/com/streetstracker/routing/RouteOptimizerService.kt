@@ -331,9 +331,6 @@ class RouteOptimizerService(
             if (bestEdge == null) break
             // Stop exploring once we've reached target distance (or -5% when explicit end is set and no new streets remain)
             if (isCompleteNMode) {
-                if (bestEdge.uncoveredLengthM > 0.0 && bestEdge.streetName.isNotBlank() && bestEdge.coveredRatio >= 0.5) {
-                    completedStreetSet.add(bestEdge.streetName)
-                }
                 if (completedStreetSet.size >= requestedStreets) break
             } else {
                 if (!hasExplicitEnd && currentDistM >= targetM) break
@@ -372,6 +369,9 @@ class RouteOptimizerService(
 
             traversedEdges.add(bestEdge)
             visitedSegmentIds.add(bestEdge.segmentId)
+            if (isCompleteNMode && bestEdge.uncoveredLengthM > 0.0 && bestEdge.streetName.isNotBlank()) {
+                completedStreetSet.add(bestEdge.streetName)
+            }
             currentDistM += bestEdge.lengthM
             lastSegmentId = bestEdge.segmentId
             lastStreetName = bestEdge.streetName
