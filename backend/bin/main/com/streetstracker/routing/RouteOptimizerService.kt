@@ -262,6 +262,16 @@ class RouteOptimizerService(
             maxBudgetM
         }
         val completedStreetSet = mutableSetOf<String>()
+        val streetTotalUncovered = mutableMapOf<String, Double>()
+        val streetWalkedUncovered = mutableMapOf<String, Double>()
+        if (isCompleteNMode) {
+            for (seg in segments) {
+                val unc = seg.lengthM * (1.0 - seg.coveredRatio.coerceIn(0.0, 1.0))
+                if (seg.streetName.isNotBlank() && unc > 0.0) {
+                    streetTotalUncovered[seg.streetName] = (streetTotalUncovered[seg.streetName] ?: 0.0) + unc
+                }
+            }
+        }
         val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
         for (step in 0 until maxSteps) {
             val candidates = adjacency[currentKey].orEmpty()
@@ -378,7 +388,13 @@ class RouteOptimizerService(
             traversedEdges.add(bestEdge)
             visitedSegmentIds.add(bestEdge.segmentId)
             if (isCompleteNMode && bestEdge.uncoveredLengthM > 0.0 && bestEdge.streetName.isNotBlank()) {
-                completedStreetSet.add(bestEdge.streetName)
+                val sName = bestEdge.streetName
+                val acc = (streetWalkedUncovered[sName] ?: 0.0) + bestEdge.uncoveredLengthM
+                streetWalkedUncovered[sName] = acc
+                val totalUnc = streetTotalUncovered[sName] ?: 0.0
+                if (totalUnc > 0.0 && acc >= totalUnc * 0.9) {
+                    completedStreetSet.add(sName)
+                }
             }
             currentDistM += bestEdge.lengthM
             lastSegmentId = bestEdge.segmentId
