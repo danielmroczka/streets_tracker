@@ -1425,10 +1425,10 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       _statusMessage = null;
     });
     try {
-      final qp = <String, String>{};
+      final qp = <String, String>{'limit': '50'};
       if (_filterFrom != null) qp['from'] = _fmtDate(_filterFrom!);
       if (_filterTo != null) qp['to'] = _fmtDate(_filterTo!);
-      final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp.isEmpty ? null : qp);
+      final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp);
       final responses = await Future.wait([
         http.get(uri),
         http.get(Uri.parse('$apiBaseUrl/activities/count')),
@@ -1462,7 +1462,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     if (_loading || _loadingMore || !_hasMore) return;
     setState(() => _loadingMore = true);
     try {
-      final qp = <String, String>{'offset': _activities.length.toString()};
+      final qp = <String, String>{'limit': '50', 'offset': _activities.length.toString()};
       if (_filterFrom != null) qp['from'] = _fmtDate(_filterFrom!);
       if (_filterTo != null) qp['to'] = _fmtDate(_filterTo!);
       final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp);
@@ -1549,7 +1549,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   Future<void> _uploadGpxFiles() async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['gpx', 'tcx', 'fit', 'gz'],
+      allowedExtensions: ['gpx', 'tcx', 'fit', 'gz', 'zip'],
     );
     if (files.isEmpty) return;
     final raw = <({String name, Uint8List bytes})>[];

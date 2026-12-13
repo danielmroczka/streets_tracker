@@ -17,6 +17,8 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  tomcat:
+    max-part-count: 10000
   compression:
     enabled: true
     mime-types: application/json,application/xml,text/html,text/xml,text/plain

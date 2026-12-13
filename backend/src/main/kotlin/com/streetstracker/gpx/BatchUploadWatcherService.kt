@@ -165,9 +165,7 @@ class BatchUploadWatcherService(
                 .filter { Files.isRegularFile(it) }
                 .filter { p ->
                     val name = p.fileName.toString().lowercase()
-                    name.endsWith(".gpx") || name.endsWith(".gpx.gz") ||
-                        name.endsWith(".tcx") || name.endsWith(".tcx.gz") ||
-                        name.endsWith(".fit") || name.endsWith(".fit.gz")
+                    name.endsWith(".gpx") || name.endsWith(".tcx") || name.endsWith(".fit") || name.endsWith(".gz")
                 }
                 .toList()
         }
@@ -186,15 +184,16 @@ class BatchUploadWatcherService(
             val bytes = Files.readAllBytes(file)
             val lower = file.fileName.toString().lowercase()
             val parsed = runCatching {
-                val raw = bytes.inputStream()
-                val stream = if (lower.endsWith(".gz")) {
-                    GZIPInputStream(raw)
+                val rawBytes = if (lower.endsWith(".gz")) {
+                    GZIPInputStream(bytes.inputStream()).use { it.readAllBytes() }
                 } else {
-                    raw
+                    bytes
                 }
-                val isTcx = lower.endsWith(".tcx") || lower.endsWith(".tcx.gz")
-                val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz")
-                stream.use {
+                val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz") ||
+                    (rawBytes.size >= 12 && rawBytes[8] == '.'.code.toByte() && rawBytes[9] == 'F'.code.toByte() && rawBytes[10] == 'I'.code.toByte() && rawBytes[11] == 'T'.code.toByte())
+                val isTcx = !isFit && (lower.endsWith(".tcx") || lower.endsWith(".tcx.gz") ||
+                    String(rawBytes, 0, minOf(rawBytes.size, 512), Charsets.UTF_8).contains("<TrainingCenterDatabase"))
+                rawBytes.inputStream().use {
                     when {
                         isFit -> fitParser.parse(it, null)
                         isTcx -> tcxParser.parse(it)
@@ -295,10 +294,7 @@ class BatchUploadWatcherService(
                         if (!entry.isDirectory) {
                             val entryName = Path.of(entry.name).fileName.toString()
                             val lower = entryName.lowercase()
-                            if (lower.endsWith(".gpx") || lower.endsWith(".gpx.gz") ||
-                                lower.endsWith(".tcx") || lower.endsWith(".tcx.gz") ||
-                                lower.endsWith(".fit") || lower.endsWith(".fit.gz")
-                            ) {
+                            if (lower.endsWith(".gpx") || lower.endsWith(".tcx") || lower.endsWith(".fit") || lower.endsWith(".gz")) {
                                 Files.copy(zis, uploadDir.resolve(entryName), StandardCopyOption.REPLACE_EXISTING)
                             }
                         }

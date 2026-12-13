@@ -14,6 +14,7 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.zip.GZIPInputStream
+import java.util.zip.ZipInputStream
 
 data class IgnoredImportEntryDto(
     val filename: String,
@@ -94,8 +95,7 @@ class ActivityService(
             SELECT a.id, a.name, a.activity_type, a.started_at, a.distance_m, a.imported_at, a.user_id,
                    COALESCE(
                        (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, ST_StartPoint(a.geom)) LIMIT 1),
-                       (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, a.geom) LIMIT 1),
-                       (SELECT c.name FROM street_segments ss JOIN streets s ON s.id = ss.street_id JOIN cities c ON c.id = s.city_id WHERE a.geom IS NOT NULL AND ST_DWithin(ss.geom, a.geom, 0.0003) GROUP BY c.id, c.name ORDER BY COUNT(*) DESC LIMIT 1)
+                       (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, a.geom) LIMIT 1)
                    ) AS city_name
             FROM activities a
             $whereClause
@@ -119,14 +119,42 @@ class ActivityService(
         }, *params.toTypedArray())
     }
 
+    private fun expandUploadedFiles(files: List<MultipartFile>): List<Pair<String, ByteArray>> {
+        val result = mutableListOf<Pair<String, ByteArray>>()
+        for (file in files) {
+            val origName = file.originalFilename ?: "upload.gpx"
+            val bytes = file.bytes
+            if (origName.lowercase().endsWith(".zip")) {
+                runCatching {
+                    ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory) {
+                                val entryName = java.nio.file.Path.of(entry.name).fileName?.toString().orEmpty()
+                                val lower = entryName.lowercase()
+                                if (lower.endsWith(".gpx") || lower.endsWith(".tcx") || lower.endsWith(".fit") || lower.endsWith(".gz")) {
+                                    result.add(entryName to zis.readAllBytes())
+                                }
+                            }
+                            zis.closeEntry()
+                            entry = zis.nextEntry
+                        }
+                    }
+                }
+            } else {
+                result.add(origName to bytes)
+            }
+        }
+        return result
+    }
+
     fun uploadFiles(files: List<MultipartFile>): ImportSummary {
         var imported = 0
         var duplicates = 0
         var invalid = 0
         val importedIds = mutableListOf<Long>()
 
-        for (file in files) {
-            val bytes = file.bytes
+        for ((fileName, bytes) in expandUploadedFiles(files)) {
             val hash = MessageDigest.getInstance("SHA-256")
                 .digest(bytes)
                 .joinToString("") { "%02x".format(it) }
@@ -137,7 +165,7 @@ class ActivityService(
                 hash
             ) ?: 0
 
-            val fileName = file.originalFilename ?: "upload.gpx"
+            val fileName = fileName.ifBlank { "upload.gpx" }
             if (exists > 0) {
                 duplicates++
                 recordIgnored(fileName, "Duplicate file hash", bytes)
@@ -146,11 +174,16 @@ class ActivityService(
 
             val lower = fileName.lowercase()
             val parsed = runCatching {
-                val raw = ByteArrayInputStream(bytes)
-                val stream = if (lower.endsWith(".gz")) GZIPInputStream(raw) else raw
-                val isTcx = lower.endsWith(".tcx") || lower.endsWith(".tcx.gz")
-                val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz")
-                stream.use {
+                val rawBytes = if (lower.endsWith(".gz")) {
+                    GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readAllBytes() }
+                } else {
+                    bytes
+                }
+                val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz") ||
+                    (rawBytes.size >= 12 && rawBytes[8] == '.'.code.toByte() && rawBytes[9] == 'F'.code.toByte() && rawBytes[10] == 'I'.code.toByte() && rawBytes[11] == 'T'.code.toByte())
+                val isTcx = !isFit && (lower.endsWith(".tcx") || lower.endsWith(".tcx.gz") ||
+                    String(rawBytes, 0, minOf(rawBytes.size, 512), Charsets.UTF_8).contains("<TrainingCenterDatabase"))
+                ByteArrayInputStream(rawBytes).use {
                     when {
                         isFit -> fitParser.parse(it, fileName)
                         isTcx -> tcxParser.parse(it)

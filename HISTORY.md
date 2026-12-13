@@ -186,6 +186,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added Start/End markers for selected activities in `LifeMapPage` and unified activity type labels (`normalizeActivityType`: `WALK`, `HIKE`, `RUN`, `TRAIL RUN`) across `LifeMapPage` and `ActivitiesPage`.
 - Added Garmin `.fit` / `.fit.gz` binary file support (`FitParser`, `FitParserTest`) across `ActivityService`, `BatchUploadWatcherService`, `GpxImportService`, and `BatchUploadPage`.
 - Enabled `.fit` in `ActivitiesPage` file picker & drop overlay, and added a SnackBar notification when duplicate activities are uploaded.
+- Sped up `Activities` loading: removed slow `street_segments` `ST_DWithin` fallback in `ActivityService.listActivities` and reduced initial page size to `50` in `ActivitiesPage`.
+- Added `.zip` expansion in `ActivityService.uploadFiles`, `server.tomcat.max-part-count: 10000`, and content-based `.gz` format auto-detection (`.gpx`, `.tcx`, `.fit`) across `ActivityService` and `BatchUploadWatcherService`.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -211,5 +213,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added Start/End markers for selected activities in `LifeMapPage` and unified activity type labels (`normalizeActivityType`: `WALK`, `HIKE`, `RUN`, `TRAIL RUN`) across `LifeMapPage` and `ActivitiesPage`.
 - Added Garmin `.fit` / `.fit.gz` binary file support (`FitParser`, `FitParserTest`) across `ActivityService`, `BatchUploadWatcherService`, `GpxImportService`, and `BatchUploadPage`.
 - Enabled `.fit` in `ActivitiesPage` file picker & drop overlay, and added a SnackBar notification when duplicate activities are uploaded.
+- Sped up `Activities` loading: removed slow `street_segments` `ST_DWithin` fallback in `ActivityService.listActivities` and reduced initial page size to `50` in `ActivitiesPage`.
+- Added `.zip` expansion in `ActivityService.uploadFiles`, `server.tomcat.max-part-count: 10000`, and content-based `.gz` format auto-detection (`.gpx`, `.tcx`, `.fit`) across `ActivityService` and `BatchUploadWatcherService`.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
