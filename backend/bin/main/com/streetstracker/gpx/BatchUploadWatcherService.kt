@@ -45,6 +45,7 @@ class BatchUploadWatcherService(
     private val eventPublisher: ApplicationEventPublisher?
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val fitParser = FitParser()
     private val enabled = AtomicBoolean(initialEnabled)
     private val running = AtomicBoolean(false)
     private val batchTotal = AtomicInteger(0)
@@ -165,7 +166,8 @@ class BatchUploadWatcherService(
                 .filter { p ->
                     val name = p.fileName.toString().lowercase()
                     name.endsWith(".gpx") || name.endsWith(".gpx.gz") ||
-                        name.endsWith(".tcx") || name.endsWith(".tcx.gz")
+                        name.endsWith(".tcx") || name.endsWith(".tcx.gz") ||
+                        name.endsWith(".fit") || name.endsWith(".fit.gz")
                 }
                 .toList()
         }
@@ -191,7 +193,14 @@ class BatchUploadWatcherService(
                     raw
                 }
                 val isTcx = lower.endsWith(".tcx") || lower.endsWith(".tcx.gz")
-                stream.use { if (isTcx) tcxParser.parse(it) else gpxParser.parse(it) }
+                val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz")
+                stream.use {
+                    when {
+                        isFit -> fitParser.parse(it, null)
+                        isTcx -> tcxParser.parse(it)
+                        else -> gpxParser.parse(it)
+                    }
+                }
             }.getOrNull()
 
             val fallbackTime = runCatching { Files.getLastModifiedTime(file).toInstant() }
@@ -287,7 +296,8 @@ class BatchUploadWatcherService(
                             val entryName = Path.of(entry.name).fileName.toString()
                             val lower = entryName.lowercase()
                             if (lower.endsWith(".gpx") || lower.endsWith(".gpx.gz") ||
-                                lower.endsWith(".tcx") || lower.endsWith(".tcx.gz")
+                                lower.endsWith(".tcx") || lower.endsWith(".tcx.gz") ||
+                                lower.endsWith(".fit") || lower.endsWith(".fit.gz")
                             ) {
                                 Files.copy(zis, uploadDir.resolve(entryName), StandardCopyOption.REPLACE_EXISTING)
                             }

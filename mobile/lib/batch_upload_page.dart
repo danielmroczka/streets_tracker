@@ -97,7 +97,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   Future<void> _enqueueFiles() async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['gpx', 'tcx', 'gz', 'zip'],
+      allowedExtensions: ['gpx', 'tcx', 'fit', 'gz', 'zip'],
     );
     if (files.isEmpty) return;
     final items = <({String name, List<int> bytes})>[];
@@ -243,7 +243,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                           Icon(Icons.cloud_upload, size: 40, color: Theme.of(context).colorScheme.primary),
                           const SizedBox(height: 8),
                           const Text(
-                            'Drop GPX / TCX / ZIP / GZ files to enqueue',
+                            'Drop GPX / TCX / FIT / ZIP / GZ files to enqueue',
                             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                           ),
                         ],

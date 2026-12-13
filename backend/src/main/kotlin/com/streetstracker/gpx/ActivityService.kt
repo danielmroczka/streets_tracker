@@ -51,6 +51,7 @@ class ActivityService(
 ) {
 
     private val ignoredLog = ConcurrentLinkedDeque<IgnoredImportEntryDto>()
+    private val fitParser = FitParser()
     private val lifeMapCache = ConcurrentHashMap<Long, List<List<TrackPoint>>>()
 
     @EventListener
@@ -148,7 +149,14 @@ class ActivityService(
                 val raw = ByteArrayInputStream(bytes)
                 val stream = if (lower.endsWith(".gz")) GZIPInputStream(raw) else raw
                 val isTcx = lower.endsWith(".tcx") || lower.endsWith(".tcx.gz")
-                stream.use { if (isTcx) tcxParser.parse(it) else gpxParser.parse(it) }
+                val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz")
+                stream.use {
+                    when {
+                        isFit -> fitParser.parse(it, fileName)
+                        isTcx -> tcxParser.parse(it)
+                        else -> gpxParser.parse(it)
+                    }
+                }
             }.getOrNull()
 
             if (parsed == null) {

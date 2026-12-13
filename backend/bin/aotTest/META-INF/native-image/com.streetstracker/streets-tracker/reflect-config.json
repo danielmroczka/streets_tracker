@@ -2062,6 +2062,17 @@
     ]
   },
   {
+    "name": "com.streetstracker.gpx.FitParser",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "com.streetstracker.gpx.GpxImportService",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,

@@ -24,6 +24,7 @@ class GpxImportService(
     private val jdbcTemplate: JdbcTemplate
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val fitParser = FitParser()
 
     fun importDirectory(directory: Path): ImportSummary {
         require(Files.isDirectory(directory)) { "Not a valid directory: $directory" }
@@ -39,7 +40,8 @@ class GpxImportService(
                 .filter { path ->
                     val name = path.fileName.toString().lowercase()
                     name.endsWith(".gpx") || name.endsWith(".gpx.gz") ||
-                        name.endsWith(".tcx") || name.endsWith(".tcx.gz")
+                        name.endsWith(".tcx") || name.endsWith(".tcx.gz") ||
+                        name.endsWith(".fit") || name.endsWith(".fit.gz")
                 }
                 .forEach { file ->
                     total++
@@ -79,7 +81,14 @@ class GpxImportService(
                 rawStream
             }
             val isTcx = fileName.endsWith(".tcx") || fileName.endsWith(".tcx.gz")
-            inputStream.use { if (isTcx) tcxParser.parse(it) else gpxParser.parse(it) }
+            val isFit = fileName.endsWith(".fit") || fileName.endsWith(".fit.gz")
+            inputStream.use {
+                when {
+                    isFit -> fitParser.parse(it, fileName)
+                    isTcx -> tcxParser.parse(it)
+                    else -> gpxParser.parse(it)
+                }
+            }
         }.getOrElse { ex ->
             log.warn("Failed to parse GPX file {}: {}", file, ex.message)
             return ImportResult.INVALID
