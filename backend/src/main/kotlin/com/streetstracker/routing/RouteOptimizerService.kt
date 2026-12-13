@@ -264,25 +264,27 @@ class RouteOptimizerService(
                 val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * (if (normalizedMode == "no_repeat") 20.0 else 5.0) else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
                 val deadEndPenalty = if (isDeadEnd) edge.lengthM * (if (normalizedMode == "no_repeat") 12.0 else 3.0) else 0.0
+                val midPt = if (edge.points.isNotEmpty()) edge.points[edge.points.size / 2] else null
+                val dStart = if (isLocalMode && midPt != null) {
+                    haversineMeters(startLat, startLon, midPt.lat, midPt.lon)
+                } else 0.0
                 val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) {
                     when (normalizedMode) {
                         "complete" -> 950.0
-                        "local" -> 700.0
+                        "local" -> if (dStart <= localRingM) 300.0 else 0.0
                         else -> 500.0
                     }
                 } else 0.0
                 val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.5..0.99) {
-                    if (normalizedMode == "complete") 1000.0 else 700.0
+                    if (normalizedMode == "complete") 1000.0 else 500.0
                 } else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) {
-                    if (normalizedMode == "complete") 400.0 else 250.0
+                    if (normalizedMode == "complete") 400.0 else 200.0
                 } else 0.0
-                val localRingScore = if (isLocalMode && edge.points.isNotEmpty()) {
-                    val midPt = edge.points[edge.points.size / 2]
-                    val dStart = haversineMeters(startLat, startLon, midPt.lat, midPt.lon)
+                val localRingScore = if (isLocalMode && midPt != null) {
                     if (dStart <= localRingM) {
-                        (localRingM - dStart) * 3.0 + 400.0
+                        (localRingM - dStart) * 6.0 + 800.0
                     } else {
-                        -((dStart - localRingM) * 20.0)
+                        -((dStart - localRingM) * 45.0)
                     }
                 } else 0.0
                 val jitter = if (rng != null) rng.nextDouble() * (if (isLocalMode) 150.0 else 700.0) else 0.0
@@ -322,7 +324,7 @@ class RouteOptimizerService(
                     if (isLocalMode && edge.points.isNotEmpty()) {
                         val pt = edge.points.last()
                         val d = haversineMeters(startLat, startLon, pt.lat, pt.lon)
-                        if (d > localRingM) localRingM = d + 150.0
+                        if (d > localRingM) localRingM = d + 100.0
                     }
                 }
                 continue
@@ -334,11 +336,6 @@ class RouteOptimizerService(
             lastSegmentId = bestEdge.segmentId
             lastStreetName = bestEdge.streetName
             currentKey = bestEdge.to
-            if (isLocalMode && bestEdge.points.isNotEmpty()) {
-                val pt = bestEdge.points.last()
-                val d = haversineMeters(startLat, startLon, pt.lat, pt.lon)
-                if (d > localRingM) localRingM = d + 150.0
-            }
         }
 
         // Phase 2: Route back to targetKey only when explicit end is declared
@@ -754,7 +751,7 @@ class RouteOptimizerService(
                         val pt = if (e.points.isNotEmpty()) e.points[e.points.size / 2] else TrackPoint(startLat, startLon)
                         haversineMeters(startLat, startLon, pt.lat, pt.lon)
                     }
-                    val combinedScore = minStartDist * 8.0 + d
+                    val combinedScore = minStartDist * 12.0 + d
                     if (combinedScore < bestLocalScore) {
                         bestLocalScore = combinedScore
                         bestLocalPath = path
