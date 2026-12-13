@@ -35,6 +35,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _startDisplayController = TextEditingController(text: '52.22970, 21.01220');
   final _endDisplayController = TextEditingController();
   final _targetKmController = TextEditingController(text: '5.0');
+  final _targetStreetsController = TextEditingController(text: '5');
+  int _targetStreets = 5;
   final _mapController = MapController();
 
   double _targetKm = 5.0;
@@ -164,6 +166,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _startDisplayController.dispose();
     _endDisplayController.dispose();
     _targetKmController.dispose();
+    _targetStreetsController.dispose();
     _autocompleteTimer?.cancel();
     super.dispose();
   }
@@ -393,6 +396,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         'targetKm': _targetKm.toStringAsFixed(1),
         'variant': _variant.toString(),
         'mode': _optimizeMode,
+        if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
         if (_waypoints.isNotEmpty)
           'waypoints': _waypoints
               .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')
@@ -681,7 +685,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   ? 'Completes streets closest to Start first, expanding outward'
                                   : _optimizeMode == 'point_to_point'
                                       ? 'Shortest point-to-point route maximizing covered streets'
-                                      : 'Strongly avoids already-walked segments and backtracking',
+                                      : _optimizeMode == 'complete_n'
+                                          ? 'Closes N streets from Start (km limit & End are suggestions)'
+                                          : 'Strongly avoids already-walked segments and backtracking',
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
                               value: _optimizeMode,
@@ -715,6 +721,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                     child: Text('Point-to-point (max streets)', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
+                                DropdownMenuItem(
+                                  value: 'complete_n',
+                                  child: Tooltip(
+                                    message: 'Closes N streets from Start (km limit & End are suggestions)',
+                                    child: Text('Complete N streets', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
                               ],
                               onChanged: (v) {
                                 if (v == null) return;
@@ -726,6 +739,27 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             ),
                           ),
                         ),
+                        if (_optimizeMode == 'complete_n')
+                          SizedBox(
+                            width: 72,
+                            child: TextField(
+                              controller: _targetStreetsController,
+                              keyboardType: TextInputType.number,
+                              style: const TextStyle(fontSize: 13),
+                              decoration: const InputDecoration(
+                                labelText: 'Streets',
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              ),
+                              onChanged: (v) {
+                                final parsed = int.tryParse(v.trim());
+                                if (parsed != null && parsed > 0) {
+                                  _targetStreets = parsed.clamp(1, 100);
+                                }
+                              },
+                            ),
+                          ),
                         ChoiceChip(
                           label: Text(_waypoints.isEmpty ? 'Waypoint' : 'Waypoint (${_waypoints.length})'),
                           selected: _pickMode == 'waypoint',
@@ -1168,7 +1202,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       if (_addressSuggestions.isNotEmpty)
                         Positioned(
                           top: 10,
-                          left: 10,
+                          left: (_pickMode == 'end' && constraints.maxWidth >= 720)
+                              ? math.min(constraints.maxWidth - math.min(380.0, constraints.maxWidth - 20) - 10, 320.0)
+                              : 10,
                           child: Material(
                             elevation: 6,
                             borderRadius: BorderRadius.circular(10),
@@ -1219,6 +1255,27 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             ),
                           ),
                         ),
+                        if (_optimizeMode == 'complete_n')
+                          SizedBox(
+                            width: 72,
+                            child: TextField(
+                              controller: _targetStreetsController,
+                              keyboardType: TextInputType.number,
+                              style: const TextStyle(fontSize: 13),
+                              decoration: const InputDecoration(
+                                labelText: 'Streets',
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              ),
+                              onChanged: (v) {
+                                final parsed = int.tryParse(v.trim());
+                                if (parsed != null && parsed > 0) {
+                                  _targetStreets = parsed.clamp(1, 100);
+                                }
+                              },
+                            ),
+                          ),
                       Positioned(
                         top: 10,
                         right: 10,
@@ -1314,6 +1371,27 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             ),
                           ),
                         ),
+                        if (_optimizeMode == 'complete_n')
+                          SizedBox(
+                            width: 72,
+                            child: TextField(
+                              controller: _targetStreetsController,
+                              keyboardType: TextInputType.number,
+                              style: const TextStyle(fontSize: 13),
+                              decoration: const InputDecoration(
+                                labelText: 'Streets',
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              ),
+                              onChanged: (v) {
+                                final parsed = int.tryParse(v.trim());
+                                if (parsed != null && parsed > 0) {
+                                  _targetStreets = parsed.clamp(1, 100);
+                                }
+                              },
+                            ),
+                          ),
                     ],
                   ),
                 );

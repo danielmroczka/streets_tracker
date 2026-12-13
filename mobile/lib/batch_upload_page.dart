@@ -4,6 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'web_drop_stub.dart' if (dart.library.js_interop) 'web_drop_web.dart';
+
 class BatchUploadPage extends StatefulWidget {
   final String apiBaseUrl;
 
@@ -25,16 +27,29 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   String? _lastError;
   List<String> _recentErrors = const [];
   int _diskUsageBytes = 0;
+  bool _isDraggingFiles = false;
+  VoidCallback? _unregisterDrop;
 
   @override
   void initState() {
     super.initState();
     _fetchStatus();
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) => _fetchStatus());
+    _unregisterDrop = registerWebFileDrop(
+      onDraggingChanged: (dragging) {
+        if (mounted) setState(() => _isDraggingFiles = dragging);
+      },
+      onFilesDropped: (files) {
+        _enqueueByteFiles(
+          files.map((f) => (name: f.name, bytes: f.bytes as List<int>)).toList(),
+        );
+      },
+    );
   }
 
   @override
   void dispose() {
+    _unregisterDrop?.call();
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -84,23 +99,34 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
       allowedExtensions: ['gpx', 'tcx', 'gz', 'zip'],
     );
     if (files.isEmpty) return;
+    final items = <({String name, List<int> bytes})>[];
+    for (final file in files) {
+      final bytes = await file.readAsBytes();
+      items.add((name: file.name, bytes: bytes));
+    }
+    await _enqueueByteFiles(items);
+  }
 
+  Future<void> _enqueueByteFiles(List<({String name, List<int> bytes})> items) async {
+    if (items.isEmpty) return;
     final request = http.MultipartRequest(
       'POST',
       Uri.parse('${widget.apiBaseUrl}/batch-upload/enqueue'),
     );
-    for (final file in files) {
-      final bytes = await file.readAsBytes();
+    for (final item in items) {
       request.files.add(http.MultipartFile.fromBytes(
         'files',
-        bytes,
-        filename: file.name,
+        item.bytes,
+        filename: item.name,
       ));
     }
     final streamed = await request.send();
     if (streamed.statusCode == 200) {
       final body = await streamed.stream.bytesToString();
       _apply(jsonDecode(body) as Map<String, dynamic>);
+      if (!_running) {
+        await _post('trigger');
+      }
     }
   }
 
@@ -111,8 +137,10 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Batch Upload (Web Only)')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Stack(
+        children: [
+          ListView(
+            padding: const EdgeInsets.all(16),
         children: [
           Card(
             child: Padding(
@@ -177,7 +205,9 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Errors (${_recentErrors.length})',
+                      _errorCount > _recentErrors.length
+                          ? 'Recent Errors (${_recentErrors.length} of $_errorCount)'
+                          : 'Errors (${_recentErrors.length})',
                       style: TextStyle(
                         color: Colors.red.shade900,
                         fontWeight: FontWeight.bold,
@@ -197,6 +227,33 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
               ),
             ),
           ],
+        ],
+      ),
+          if (_isDraggingFiles)
+            Positioned.fill(
+              child: Container(
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                child: Center(
+                  child: Card(
+                    elevation: 6,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.cloud_upload, size: 40, color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Drop GPX / TCX / ZIP / GZ files to enqueue',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

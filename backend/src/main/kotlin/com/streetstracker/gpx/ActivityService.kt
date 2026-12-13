@@ -27,7 +27,8 @@ data class ActivityDto(
     val startedAt: Instant?,
     val distanceM: Double?,
     val importedAt: Instant,
-    val cityName: String? = null
+    val cityName: String? = null,
+    val userId: Long = 1L
 )
 
 @Service
@@ -72,7 +73,7 @@ class ActivityService(
         }
         val whereClause = if (conditions.isEmpty()) "" else "WHERE " + conditions.joinToString(" AND ")
         val sql = """
-            SELECT a.id, a.name, a.activity_type, a.started_at, a.distance_m, a.imported_at,
+            SELECT a.id, a.name, a.activity_type, a.started_at, a.distance_m, a.imported_at, a.user_id,
                    COALESCE(
                        (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, ST_StartPoint(a.geom)) LIMIT 1),
                        (SELECT c.name FROM cities c WHERE c.boundary IS NOT NULL AND a.geom IS NOT NULL AND ST_Intersects(c.boundary, a.geom) LIMIT 1),
@@ -94,7 +95,8 @@ class ActivityService(
                 startedAt = rs.getTimestamp("started_at")?.toInstant(),
                 distanceM = rs.getObject("distance_m")?.let { (it as Number).toDouble() },
                 importedAt = rs.getTimestamp("imported_at").toInstant(),
-                cityName = rs.getString("city_name")
+                cityName = rs.getString("city_name"),
+                userId = rs.getLong("user_id")
             )
         }, *params.toTypedArray())
     }

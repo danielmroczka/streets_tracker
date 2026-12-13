@@ -283,4 +283,53 @@ class RouteOptimizerServiceTest {
         assertTrue(sqlCaptor.value.contains("ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)"))
         assertTrue(sqlCaptor.value.contains("LIMIT 12000"))
     }
+
+    @Test
+    fun `optimizeFromSegments handles all five modes cleanly`() {
+        val p0 = TrackPoint(52.23000, 21.01000)
+        val p1 = TrackPoint(52.23200, 21.01000)
+        val p2 = TrackPoint(52.23200, 21.01200)
+        val p3 = TrackPoint(52.23000, 21.01200)
+
+        val segments = listOf(
+            GraphSegment(1L, "North St", 220.0, 0.0, listOf(p0, p1)),
+            GraphSegment(2L, "East St", 150.0, 0.0, listOf(p1, p2)),
+            GraphSegment(3L, "South St", 220.0, 0.0, listOf(p2, p3)),
+            GraphSegment(4L, "West St", 150.0, 0.0, listOf(p3, p0))
+        )
+
+        for (mode in listOf("complete", "local", "no_repeat")) {
+            val res = service.optimizeFromSegments(
+                segments = segments,
+                startLat = 52.23000,
+                startLon = 21.01000,
+                targetKm = 0.8,
+                mode = mode
+            )
+            assertTrue(res.totalDistanceKm > 0.0, "Mode $mode should produce non-empty route")
+            assertTrue(res.newCoverageKm > 0.0, "Mode $mode should cover new streets")
+        }
+
+        val p2p = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.23000,
+            startLon = 21.01000,
+            targetKm = 0.5,
+            endLat = 52.23200,
+            endLon = 21.01200,
+            mode = "point_to_point"
+        )
+        assertEquals(p0, p2p.points.first())
+        assertEquals(p2, p2p.points.last())
+
+        val completeN = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.23000,
+            startLon = 21.01000,
+            targetKm = 0.2,
+            mode = "complete_n",
+            targetStreets = 2
+        )
+        assertTrue(completeN.streetNames.size >= 2, "complete_n should cover at least targetStreets")
+    }
 }

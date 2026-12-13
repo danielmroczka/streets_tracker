@@ -20,7 +20,8 @@ class RouteControllerTest {
             endLon: Double?,
             variant: Int,
             waypoints: List<TrackPoint>,
-            mode: String
+            mode: String,
+            targetStreets: Int?
         ): OptimalRouteDto = OptimalRouteDto(
             totalDistanceKm = 4.8,
             newCoverageKm = 3.9,

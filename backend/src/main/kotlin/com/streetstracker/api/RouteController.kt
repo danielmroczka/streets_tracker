@@ -28,7 +28,8 @@ class RouteController(
         @RequestParam(required = false) endLon: Double?,
         @RequestParam(defaultValue = "0") variant: Int,
         @RequestParam(required = false) waypoints: String?,
-        @RequestParam(defaultValue = "complete") mode: String
+        @RequestParam(defaultValue = "complete") mode: String,
+        @RequestParam(required = false) targetStreets: Int?
     ): OptimalRouteDto =
         routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -38,7 +39,8 @@ class RouteController(
             endLon = endLon,
             variant = variant,
             waypoints = parseWaypoints(waypoints),
-            mode = mode
+            mode = mode,
+            targetStreets = targetStreets
         )
 
     @GetMapping("/walked-segments")

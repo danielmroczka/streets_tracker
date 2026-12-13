@@ -83,12 +83,14 @@ class RouteOptimizerService(
         endLon: Double? = null,
         variant: Int = 0,
         waypoints: List<TrackPoint> = emptyList(),
-        mode: String = "complete"
+        mode: String = "complete",
+        targetStreets: Int? = null
     ): OptimalRouteDto {
         val clampedTargetKm = targetKm.coerceIn(0.5, 50.0)
         val hasExplicitEnd = endLat != null && endLon != null
+        val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, endLat!!, endLon!!) else 0.0
         val searchRadiusM = if (hasExplicitEnd) {
-            max(1500.0, clampedTargetKm * 650.0)
+            max(max(1500.0, clampedTargetKm * 650.0), directDistM * 0.65 + 1500.0)
         } else {
             max(1500.0, (clampedTargetKm * 450.0).coerceAtMost(6500.0))
         }
@@ -100,8 +102,8 @@ class RouteOptimizerService(
             lat = centerLat,
             lon = centerLon,
             radiusMeters = searchRadiusM,
-            orderLat = startLat,
-            orderLon = startLon
+            orderLat = centerLat,
+            orderLon = centerLon
         )
         return optimizeFromSegments(
             segments = segments,
@@ -112,7 +114,8 @@ class RouteOptimizerService(
             endLon = endLon,
             variant = variant,
             waypoints = waypoints,
-            mode = mode
+            mode = mode,
+            targetStreets = targetStreets
         )
     }
 
@@ -161,7 +164,8 @@ class RouteOptimizerService(
         endLon: Double? = null,
         variant: Int = 0,
         waypoints: List<TrackPoint> = emptyList(),
-        mode: String = "complete"
+        mode: String = "complete",
+        targetStreets: Int? = null
     ): OptimalRouteDto {
         if (segments.isEmpty()) {
             return OptimalRouteDto(
@@ -210,6 +214,8 @@ class RouteOptimizerService(
         var lastStreetName: String? = null
 
         val normalizedMode = mode.lowercase()
+        val isCompleteNMode = normalizedMode == "complete_n"
+        val requestedStreets = (targetStreets ?: 5).coerceIn(1, 100)
         val isLocalMode = normalizedMode == "local"
         var localRingM = 350.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
@@ -235,11 +241,14 @@ class RouteOptimizerService(
         } else {
             0.0
         }
-        val effectiveMaxBudgetM = if (hasExplicitEnd && minRequiredM > maxBudgetM) {
+        val effectiveMaxBudgetM = if (isCompleteNMode) {
+            maxOf(maxBudgetM * 3.0, 50000.0)
+        } else if (hasExplicitEnd && minRequiredM > maxBudgetM) {
             minRequiredM * 1.02
         } else {
             maxBudgetM
         }
+        val completedStreetSet = mutableSetOf<String>()
         val maxSteps = 1500
         for (step in 0 until maxSteps) {
             val candidates = adjacency[currentKey].orEmpty()
@@ -316,9 +325,16 @@ class RouteOptimizerService(
 
             if (bestEdge == null) break
             // Stop exploring once we've reached target distance (or -5% when explicit end is set and no new streets remain)
-            if (!hasExplicitEnd && currentDistM >= targetM) break
-            if (hasExplicitEnd && currentDistM >= targetM * 0.95 && bestScore <= 0.0) break
-            if (normalizedMode == "point_to_point" && hasExplicitEnd && currentKey == targetKey && bestScore <= 0.0) break
+            if (isCompleteNMode) {
+                if (bestEdge.uncoveredLengthM > 0.0 && bestEdge.streetName.isNotBlank() && bestEdge.coveredRatio >= 0.5) {
+                    completedStreetSet.add(bestEdge.streetName)
+                }
+                if (completedStreetSet.size >= requestedStreets) break
+            } else {
+                if (!hasExplicitEnd && currentDistM >= targetM) break
+                if (hasExplicitEnd && currentDistM >= targetM * 0.95 && bestScore <= 0.0) break
+                if (normalizedMode == "point_to_point" && hasExplicitEnd && currentKey == targetKey && bestScore <= 0.0) break
+            }
 
             if (bestScore <= 0.0 || (bestEdge.segmentId in visitedSegmentIds && bestEdge.segmentId == lastSegmentId)) {
                 val bridge = shortestPathToNearestUncovered(

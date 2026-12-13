@@ -169,6 +169,10 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added favorite/recent addresses persistence (`route_favorite_addresses`) in `RoutePlannerPage`: found addresses are saved automatically, suggested first in the dropdown, and include a remove button.
 - Removed redundant raw coordinate input fields (`Start Lat`, `Start Lon`, `End Lat`, `End Lon`) and their toggle from `RoutePlannerPage`.
 - Updated `RouteOptimizerService` when an explicit `End` is set: if the minimum required route exceeds the distance limit, the limit is ignored (`minRequiredM * 1.02`); otherwise the remaining budget is utilized to plan a route close to the limit.
+- Added drag-and-drop file upload support (`registerWebFileDrop`) to `BatchUploadPage`.
+- Fixed `RouteOptimizerService` segment loading radius and ordering when `End` is set so long point-to-point routes always cover both Start and End on the road graph instead of falling back to a straight line.
+- Added `Complete N streets` (`complete_n`) mode in `RouteController`, `RouteOptimizerService`, and `RoutePlannerPage`: closes `N` streets from Start while treating km limit and `End` point as non-binding suggestions.
+- Started multi-user preparation: added Flyway migration `V8__activities_user_id.sql` (`user_id BIGINT NOT NULL DEFAULT 1` on `activities`) and `userId` field to `ActivityDto` (no login or foreign keys yet).
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
 - Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.
@@ -176,4 +180,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added favorite/recent addresses persistence (`route_favorite_addresses`) in `RoutePlannerPage`: found addresses are saved automatically, suggested first in the dropdown, and include a remove button.
 - Removed redundant raw coordinate input fields (`Start Lat`, `Start Lon`, `End Lat`, `End Lon`) and their toggle from `RoutePlannerPage`.
 - Updated `RouteOptimizerService` when an explicit `End` is set: if the minimum required route exceeds the distance limit, the limit is ignored (`minRequiredM * 1.02`); otherwise the remaining budget is utilized to plan a route close to the limit.
+- Added drag-and-drop file upload support (`registerWebFileDrop`) to `BatchUploadPage`.
+- Fixed `RouteOptimizerService` segment loading radius and ordering when `End` is set so long point-to-point routes always cover both Start and End on the road graph instead of falling back to a straight line.
+- Added `Complete N streets` (`complete_n`) mode in `RouteController`, `RouteOptimizerService`, and `RoutePlannerPage`: closes `N` streets from Start while treating km limit and `End` point as non-binding suggestions.
+- Started multi-user preparation: added Flyway migration `V8__activities_user_id.sql` (`user_id BIGINT NOT NULL DEFAULT 1` on `activities`) and `userId` field to `ActivityDto` (no login or foreign keys yet).
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.

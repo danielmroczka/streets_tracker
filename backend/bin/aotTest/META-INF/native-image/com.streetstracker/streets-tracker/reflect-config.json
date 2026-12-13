@@ -846,7 +846,8 @@
           "java.lang.Double",
           "int",
           "java.lang.String",
-          "java.lang.String"
+          "java.lang.String",
+          "java.lang.Integer"
         ]
       },
       {
@@ -1727,6 +1728,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component8",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "long",
@@ -1735,7 +1740,8 @@
           "java.time.Instant",
           "java.lang.Double",
           "java.time.Instant",
-          "java.lang.String"
+          "java.lang.String",
+          "long"
         ]
       },
       {
@@ -1749,6 +1755,7 @@
           "java.lang.Double",
           "java.time.Instant",
           "java.lang.String",
+          "long",
           "int",
           "java.lang.Object"
         ]
@@ -1779,6 +1786,10 @@
       },
       {
         "name": "getStartedAt",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getUserId",
         "parameterTypes": [ ]
       }
     ]

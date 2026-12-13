@@ -58,7 +58,6 @@ class BatchUploadWatcherService(
         val msg = "$fileName: $reason"
         lastError = msg
         synchronized(recentErrors) {
-            if (recentErrors.size >= 25) recentErrors.removeAt(0)
             recentErrors.add(msg)
         }
     }
