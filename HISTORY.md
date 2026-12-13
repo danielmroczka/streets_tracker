@@ -134,3 +134,12 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added `.editorconfig` (LF endings and consistent Kotlin/Dart indentation), `RUNBOOK.md` (Linux/Docker/PWA/APK operations), ADR `0001`, and browser drag-and-drop `.gpx`/`.tcx` upload on `ActivitiesPage`.
 - **UX Requirements Update (`SPEC.md`):**
   - Added explicit UX layout principles: maximize map area on screen, minimize unnecessary empty whitespace, and size edit/input fields only as wide as needed.
+- **Responsive Desktop & Mobile Visual Redesign (`main.dart`, `route_planner_page.dart`, `activity_map_page.dart`, `city_map_page.dart`, `lifemap_page.dart`, `strava_sync_page.dart`, `admin_page.dart`):**
+  - Replaced the bottom bar + overlapping corner theme FAB with a responsive `HomeShell`: a left `NavigationRail` (with integrated brand icon & Dark/Light Mode toggle) on desktop (`>= 840px`) and a clean 5-tab `NavigationBar` + `More` bottom sheet on mobile (`< 840px`).
+  - Refined light/dark Material 3 color schemes, surface layering, hairlines, and card styling across all screens.
+  - Added `maxWidth: 1120` centered containers, responsive 2-column desktop card grids, wrapped mobile-safe filter/KPI bars, and overflow fixes in `ActivitiesPage` and `CitiesPage`.
+  - Converted `ActivityMapPage` and `CityMapPage` from fixed horizontal rows into responsive side-by-side (`>= 720px`) / stacked (`< 720px`) map-and-panel views with collapsible sidebar toggles and floating map summary pills.
+  - Moved Nominatim autocomplete suggestions in `RoutePlannerPage` and `StreetCheckPage` into floating map overlays so maps do not shift while typing, added responsive stacked Start/End inputs on narrow phones, and added arbitrary numeric distance inputs (`m` in `Street Check`, `0.5–50.0 km` in `Routes`).
+- **Expanded Backend & Mobile Test Coverage:**
+  - Added unit and MockMvc tests for `GpxImportServiceTest`, `ActivityControllerTest`, `StreetCoverageServiceTest`, `OsmImportServiceTest`, `CitySegmentImportServiceTest`, `AdminControllerTest`, and expanded `ActivityServiceTest` (deduplication, cycling rejection, `.gpx.gz` decompression, tolerance clamping).
+  - Added Flutter unit & widget tests in `api_and_repositories_test.dart`, `pages_widget_test.dart`, and `widget_test.dart` covering `ApiClient`, `MapColorsConfig`, `appReleaseNotes`, `EmptyStateView`, `StreetCheckPage`, `RoutePlannerPage`, `AdminPage`, and responsive `NavigationBar` vs. desktop `NavigationRail` layouts.

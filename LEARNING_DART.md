@@ -17,6 +17,7 @@ This file serves as a living study guide for learning **Dart** and **Flutter** w
 | `sealed class` / `enum` | Modeling street status (`covered`, `partial`, `uncovered`) and loading states. |
 | `freezed` / `json_serializable` | Immutable data classes for API DTOs (Street, Segment, RoutePlan). |
 | `Isolate` | Offloading heavy polyline decoding or map-tile processing off the UI thread. |
+| `LayoutBuilder` & adaptive nav | Switching between `NavigationRail` (desktop `>= 840px`) and `NavigationBar` + bottom sheet (mobile) and 2-column vs 1-column card layouts. |
 
 ## 3. Learning Rules for AI Agents
 

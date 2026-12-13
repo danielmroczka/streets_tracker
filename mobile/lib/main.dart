@@ -264,7 +264,7 @@ class _HomeShellState extends State<HomeShell> {
     ),
     _NavDestination(
       slug: 'streets',
-      label: 'Streets',
+      label: 'Street Check',
       icon: Icons.my_location_outlined,
       selectedIcon: Icons.my_location,
     ),
@@ -463,7 +463,7 @@ class _HomeShellState extends State<HomeShell> {
                   selectedIndex: _selectedIndex,
                   onDestinationSelected: _selectTab,
                   labelType: NavigationRailLabelType.all,
-                  minWidth: 76,
+                  minWidth: 84,
                   leading: Padding(
                     padding: const EdgeInsets.only(top: 10, bottom: 14),
                     child: Tooltip(
@@ -559,7 +559,7 @@ class _HomeShellState extends State<HomeShell> {
               NavigationDestination(
                 icon: Icon(Icons.my_location_outlined),
                 selectedIcon: Icon(Icons.my_location),
-                label: 'Streets',
+                label: 'Street Check',
               ),
               NavigationDestination(
                 icon: Icon(Icons.route_outlined),
@@ -848,6 +848,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Street Check'),
@@ -859,333 +860,414 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            color: colorScheme.surfaceContainerLow,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 380),
-                  child: TextField(
-                    controller: _addressController,
-                    style: const TextStyle(fontSize: 13),
-                    decoration: InputDecoration(
-                      labelText: 'Address or tap map',
-                      hintText: 'Type address (e.g. Marszałkowska 1)...',
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      prefixIcon: IconButton(
-                        icon: const Icon(Icons.my_location, size: 18),
-                        tooltip: 'Use current GPS',
-                        onPressed: _loading ? null : _useLiveGps,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: TextField(
+                          controller: _addressController,
+                          style: const TextStyle(fontSize: 13),
+                          decoration: InputDecoration(
+                            labelText: 'Address or tap map',
+                            hintText: 'Type address (e.g. Marszałkowska 1)...',
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            prefixIcon: IconButton(
+                              icon: const Icon(Icons.my_location, size: 18),
+                              tooltip: 'Use current GPS',
+                              onPressed: _loading ? null : _useLiveGps,
+                            ),
+                            suffixIcon: _addressController.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.close, size: 16),
+                                    tooltip: 'Clear address',
+                                    onPressed: () => setState(() {
+                                      _addressController.clear();
+                                      _addressSuggestions = [];
+                                    }),
+                                  )
+                                : null,
+                          ),
+                          textInputAction: TextInputAction.search,
+                          onChanged: _onAddressChanged,
+                          onSubmitted: (_) => _loading ? null : _searchAddress(),
+                        ),
                       ),
-                      suffixIcon: _addressController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.close, size: 16),
-                              tooltip: 'Clear address',
-                              onPressed: () => setState(() {
-                                _addressController.clear();
-                                _addressSuggestions = [];
-                              }),
-                            )
-                          : null,
-                    ),
-                    textInputAction: TextInputAction.search,
-                    onChanged: _onAddressChanged,
-                    onSubmitted: (_) => _loading ? null : _searchAddress(),
+                      SizedBox(
+                        width: 88,
+                        child: Focus(
+                          onFocusChange: (hasFocus) {
+                            if (!hasFocus) _applyRadiusText(triggerCheck: true);
+                          },
+                          child: TextField(
+                            controller: _radiusController,
+                            keyboardType: TextInputType.number,
+                            style: const TextStyle(fontSize: 13),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                              suffixText: 'm',
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (v) {
+                              final parsed = int.tryParse(v.trim());
+                              if (parsed != null && parsed >= 50 && parsed <= 20000) {
+                                setState(() => _radiusM = parsed);
+                              }
+                            },
+                            onSubmitted: (_) => _applyRadiusText(triggerCheck: true),
+                          ),
+                        ),
+                      ),
+                      FilterChip(
+                        label: const Text('Live Hunt'),
+                        visualDensity: VisualDensity.compact,
+                        selected: _liveHunt,
+                        onSelected: (enabled) {
+                          _liveHuntSub?.cancel();
+                          setState(() => _liveHunt = enabled);
+                          if (enabled) {
+                            _useLiveGps();
+                            _liveHuntSub = Geolocator.getPositionStream(
+                              locationSettings: const LocationSettings(distanceFilter: 15),
+                            ).listen((pos) {
+                              if (!mounted) return;
+                              _latController.text = pos.latitude.toStringAsFixed(6);
+                              _lonController.text = pos.longitude.toStringAsFixed(6);
+                              _addressController.text =
+                                  'GPS (${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)})';
+                              _streetMapController.move(LatLng(pos.latitude, pos.longitude), 15);
+                              _checkStreets();
+                            });
+                          }
+                        },
+                      ),
+                      FilledButton.icon(
+                        onPressed: _loading ? null : _checkStreets,
+                        icon: const Icon(Icons.search, size: 17),
+                        label: const Text('Check'),
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(
-                  width: 88,
-                  child: Focus(
-                    onFocusChange: (hasFocus) {
-                      if (!hasFocus) _applyRadiusText(triggerCheck: true);
-                    },
-                    child: TextField(
-                      controller: _radiusController,
-                      keyboardType: TextInputType.number,
-                      style: const TextStyle(fontSize: 13),
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                        suffixText: 'm',
-                        border: OutlineInputBorder(),
+                if (_loading) const LinearProgressIndicator(minHeight: 2),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                    child: Text(_error!, style: TextStyle(color: colorScheme.error, fontSize: 12)),
+                  ),
+                if (_currentStreet != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Theme.of(context).dividerColor),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Current: ${_currentStreet!.streetName} (${_currentStreet!.coveredPercent}%)',
+                                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    LinearProgressIndicator(
+                                      value: _currentStreet!.coveredRatio,
+                                      minHeight: 5,
+                                      borderRadius: BorderRadius.circular(4),
+                                      color: coverageColor(_currentStreet!.coveredRatio),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                '${_currentStreet!.coveredLengthM.round()}m / ${_currentStreet!.totalLengthM.round()}m\n${_currentStreet!.remainingLengthM.round()}m left',
+                                textAlign: TextAlign.right,
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      onChanged: (v) {
-                        final parsed = int.tryParse(v.trim());
-                        if (parsed != null && parsed >= 50 && parsed <= 20000) {
-                          setState(() => _radiusM = parsed);
-                        }
-                      },
-                      onSubmitted: (_) => _applyRadiusText(triggerCheck: true),
                     ),
                   ),
-                ),
-                FilterChip(
-                  label: const Text('Live Hunt'),
-                  visualDensity: VisualDensity.compact,
-                  selected: _liveHunt,
-                  onSelected: (enabled) {
-                    _liveHuntSub?.cancel();
-                    setState(() => _liveHunt = enabled);
-                    if (enabled) {
-                      _useLiveGps();
-                      _liveHuntSub = Geolocator.getPositionStream(
-                        locationSettings: const LocationSettings(distanceFilter: 15),
-                      ).listen((pos) {
-                        if (!mounted) return;
-                        _latController.text = pos.latitude.toStringAsFixed(6);
-                        _lonController.text = pos.longitude.toStringAsFixed(6);
-                        _addressController.text =
-                            'GPS (${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)})';
-                        _streetMapController.move(LatLng(pos.latitude, pos.longitude), 15);
-                        _checkStreets();
-                      });
-                    }
-                  },
-                ),
-                FilledButton.icon(
-                  onPressed: _loading ? null : _checkStreets,
-                  icon: const Icon(Icons.search, size: 17),
-                  label: const Text('Check'),
-                ),
+                const Divider(height: 1),
               ],
             ),
-            if (_addressSuggestions.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 380, maxHeight: 150),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      border: Border.all(color: Theme.of(context).dividerColor),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: _addressSuggestions.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final item = _addressSuggestions[index];
-                        return ListTile(
-                          dense: true,
-                          visualDensity: VisualDensity.compact,
-                          leading: const Icon(Icons.place, size: 16),
-                          title: Text(
-                            item.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onTap: () {
-                            _addressController.text = item.label.split(',').first;
-                            _latController.text = item.lat.toStringAsFixed(6);
-                            _lonController.text = item.lon.toStringAsFixed(6);
-                            setState(() => _addressSuggestions = []);
-                            _streetMapController.move(LatLng(item.lat, item.lon), 15);
-                            _checkStreets();
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 6),
-            if (_loading) const LinearProgressIndicator(),
-            if (_error != null)
-              Text(_error!, style: const TextStyle(color: Colors.red)),
-            if (_currentStreet != null) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Card(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Current: ${_currentStreet!.streetName} (${_currentStreet!.coveredPercent}%)',
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                                const SizedBox(height: 4),
-                                LinearProgressIndicator(value: _currentStreet!.coveredRatio),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 720;
+                final mapWidget = Stack(
+                  children: [
+                    FlutterMap(
+                      mapController: _streetMapController,
+                      options: MapOptions(
+                        initialCenter: LatLng(
+                          double.tryParse(_latController.text) ?? 52.2297,
+                          double.tryParse(_lonController.text) ?? 21.0122,
+                        ),
+                        initialZoom: 15,
+                        onTap: (_, point) {
+                          setState(() {
+                            _latController.text = point.latitude.toStringAsFixed(5);
+                            _lonController.text = point.longitude.toStringAsFixed(5);
+                            _addressController.text =
+                                '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
+                            _addressSuggestions = [];
+                          });
+                          _checkStreets();
+                        },
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'com.streetstracker.mobile',
+                        ),
+                        PolylineLayer(
+                          polylines: [
+                            for (final id in _selectedStreetIds)
+                              if (_streetGeoms[id] != null) ...[
+                                for (final seg in _streetGeoms[id]!.segments)
+                                  Polyline(points: seg, strokeWidth: 5.0, color: Colors.redAccent),
+                                for (final cov in _streetGeoms[id]!.covered)
+                                  Polyline(points: cov, strokeWidth: 5.5, color: Colors.green),
                               ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            '${_currentStreet!.coveredLengthM.round()}m / ${_currentStreet!.totalLengthM.round()}m (${_currentStreet!.remainingLengthM.round()}m left)',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final mapWidget = FlutterMap(
-                    mapController: _streetMapController,
-                    options: MapOptions(
-                      initialCenter: LatLng(
-                        double.tryParse(_latController.text) ?? 52.2297,
-                        double.tryParse(_lonController.text) ?? 21.0122,
-                      ),
-                      initialZoom: 15,
-                      onTap: (_, point) {
-                        setState(() {
-                          _latController.text = point.latitude.toStringAsFixed(5);
-                          _lonController.text = point.longitude.toStringAsFixed(5);
-                          _addressController.text =
-                              '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
-                          _addressSuggestions = [];
-                        });
-                        _checkStreets();
-                      },
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.streetstracker.mobile',
-                      ),
-                      PolylineLayer(
-                        polylines: [
-                          for (final id in _selectedStreetIds)
-                            if (_streetGeoms[id] != null) ...[
-                              for (final seg in _streetGeoms[id]!.segments)
-                                Polyline(points: seg, strokeWidth: 5.0, color: Colors.redAccent),
-                              for (final cov in _streetGeoms[id]!.covered)
-                                Polyline(points: cov, strokeWidth: 5.5, color: Colors.green),
-                            ],
-                        ],
-                      ),
-                      if (double.tryParse(_latController.text) != null &&
-                          double.tryParse(_lonController.text) != null)
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: LatLng(
-                                double.parse(_latController.text),
-                                double.parse(_lonController.text),
-                              ),
-                              width: 32,
-                              height: 32,
-                              child: const Icon(Icons.my_location, color: Colors.blueAccent, size: 28),
-                            ),
                           ],
                         ),
-                    ],
-                  );
-                  if (!_showSidebar) return mapWidget;
-                  final sidebar = Card(
-                    margin: EdgeInsets.only(
-                      left: constraints.maxWidth >= 720 ? 8 : 0,
-                      top: constraints.maxWidth >= 720 ? 0 : 8,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Nearby Streets (${_nearbyStreets.length})',
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                              if (_selectedStreetIds.isNotEmpty)
-                                TextButton(
-                                  onPressed: () => setState(() => _selectedStreetIds.clear()),
-                                  child: const Text('Clear'),
-                                )
-                              else if (_nearbyStreets.isNotEmpty)
-                                TextButton(
-                                  onPressed: () {
-                                    final allIds = <int>[
-                                      if (_currentStreet != null) _currentStreet!.streetId,
-                                      ..._nearbyStreets.map((s) => s.streetId),
-                                    ];
-                                    setState(() => _selectedStreetIds.addAll(allIds));
-                                    _loadAllNearbyGeometries(allIds);
-                                  },
-                                  child: const Text('Select all'),
+                        if (double.tryParse(_latController.text) != null &&
+                            double.tryParse(_lonController.text) != null)
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: LatLng(
+                                  double.parse(_latController.text),
+                                  double.parse(_lonController.text),
                                 ),
+                                width: 32,
+                                height: 32,
+                                child: const Icon(Icons.my_location, color: Colors.blueAccent, size: 28),
+                              ),
                             ],
                           ),
-                        ),
-                        const Divider(height: 1),
-                        Expanded(
-                          child: ListView.builder(
-                            itemCount: _nearbyStreets.length,
-                            itemBuilder: (context, index) {
-                              final s = _nearbyStreets[index];
-                              final isSelected = _selectedStreetIds.contains(s.streetId);
-                              return ListTile(
-                                dense: true,
-                                selected: isSelected,
-                                selectedTileColor: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer
-                                    .withValues(alpha: 0.45),
-                                onTap: () => _toggleStreetSelection(s.streetId),
-                                leading: Icon(
-                                  isSelected ? Icons.visibility : Icons.visibility_off_outlined,
-                                  size: 18,
-                                  color: isSelected
-                                      ? Theme.of(context).colorScheme.primary
-                                      : null,
-                                ),
-                                title: Text(s.streetName, style: const TextStyle(fontSize: 13)),
-                                subtitle: Text(
-                                  '${s.coveredPercent}% covered • ${s.remainingLengthM.round()}m left',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                trailing: Text('${s.distanceToUserM?.round() ?? 0}m'),
-                              );
-                            },
-                          ),
-                        ),
                       ],
                     ),
-                  );
-                  if (constraints.maxWidth >= 720) {
-                    return Row(
-                      children: [
-                        Expanded(child: mapWidget),
-                        SizedBox(width: 300, child: sidebar),
-                      ],
-                    );
-                  }
-                  return Column(
+                    if (_addressSuggestions.isNotEmpty)
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        right: 10,
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: Material(
+                            elevation: 6,
+                            borderRadius: BorderRadius.circular(10),
+                            color: colorScheme.surface,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 380, maxHeight: 170),
+                              child: ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: _addressSuggestions.length,
+                                separatorBuilder: (_, _) => const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final item = _addressSuggestions[index];
+                                  return ListTile(
+                                    dense: true,
+                                    visualDensity: VisualDensity.compact,
+                                    leading: const Icon(Icons.place, size: 16),
+                                    title: Text(
+                                      item.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    onTap: () {
+                                      _addressController.text = item.label.split(',').first;
+                                      _latController.text = item.lat.toStringAsFixed(6);
+                                      _lonController.text = item.lon.toStringAsFixed(6);
+                                      setState(() => _addressSuggestions = []);
+                                      _streetMapController.move(LatLng(item.lat, item.lon), 15);
+                                      _checkStreets();
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      left: 10,
+                      bottom: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(width: 14, height: 4, child: ColoredBox(color: Colors.green)),
+                            SizedBox(width: 6),
+                            Text('Covered', style: TextStyle(color: Colors.white, fontSize: 11)),
+                            SizedBox(width: 10),
+                            SizedBox(width: 14, height: 4, child: ColoredBox(color: Colors.redAccent)),
+                            SizedBox(width: 6),
+                            Text('Remaining', style: TextStyle(color: Colors.white, fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+                if (!_showSidebar) return mapWidget;
+                final sidebar = Card(
+                  margin: EdgeInsets.only(
+                    left: isWide ? 8 : 10,
+                    right: 10,
+                    top: isWide ? 8 : 6,
+                    bottom: 10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(flex: 6, child: mapWidget),
-                      Expanded(flex: 4, child: sidebar),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Nearby Streets (${_nearbyStreets.length})',
+                              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            if (_selectedStreetIds.isNotEmpty)
+                              TextButton(
+                                onPressed: () => setState(() => _selectedStreetIds.clear()),
+                                child: const Text('Clear'),
+                              )
+                            else if (_nearbyStreets.isNotEmpty)
+                              TextButton(
+                                onPressed: () {
+                                  final allIds = <int>[
+                                    if (_currentStreet != null) _currentStreet!.streetId,
+                                    ..._nearbyStreets.map((s) => s.streetId),
+                                  ];
+                                  setState(() => _selectedStreetIds.addAll(allIds));
+                                  _loadAllNearbyGeometries(allIds);
+                                },
+                                child: const Text('Select all'),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      Expanded(
+                        child: _nearbyStreets.isEmpty
+                            ? const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(16),
+                                  child: Text(
+                                    'Tap map or search an address to inspect nearby streets.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              )
+                            : ListView.builder(
+                                itemCount: _nearbyStreets.length,
+                                itemBuilder: (context, index) {
+                                  final s = _nearbyStreets[index];
+                                  final isSelected = _selectedStreetIds.contains(s.streetId);
+                                  return ListTile(
+                                    dense: true,
+                                    selected: isSelected,
+                                    selectedTileColor: colorScheme.primaryContainer.withValues(alpha: 0.4),
+                                    onTap: () => _toggleStreetSelection(s.streetId),
+                                    leading: Icon(
+                                      isSelected ? Icons.visibility : Icons.visibility_off_outlined,
+                                      size: 18,
+                                      color: isSelected ? colorScheme.primary : null,
+                                    ),
+                                    title: Text(
+                                      s.streetName,
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    subtitle: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${s.coveredPercent}% • ${s.remainingLengthM.round()}m left',
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        LinearProgressIndicator(
+                                          value: s.coveredRatio,
+                                          minHeight: 3,
+                                          borderRadius: BorderRadius.circular(3),
+                                          color: coverageColor(s.coveredRatio),
+                                        ),
+                                      ],
+                                    ),
+                                    trailing: Text(
+                                      '${s.distanceToUserM?.round() ?? 0}m',
+                                      style: Theme.of(context).textTheme.labelSmall,
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
+                );
+                if (isWide) {
+                  return Row(
+                    children: [
+                      Expanded(child: mapWidget),
+                      SizedBox(width: 310, child: sidebar),
                     ],
                   );
-                },
-              ),
+                }
+                return Column(
+                  children: [
+                    Expanded(flex: 6, child: mapWidget),
+                    Expanded(flex: 4, child: sidebar),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1463,217 +1545,320 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     }
   }
 
+  Widget _buildActivityCard(BuildContext context, ActivitySummary act) {
+    final checked = _selectedIds.contains(act.id);
+    final km = ((act.distanceM ?? 0) / 1000).toStringAsFixed(2);
+    if (_showMiniMaps) {
+      _ensureTrackLoaded(act.id);
+    }
+    final trackPts = _trackCache[act.id];
+    final colorScheme = Theme.of(context).colorScheme;
+    final dateStr = act.startedAt?.toLocal().toString().split('.').first ?? '';
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ActivityMapPage(
+                activity: act,
+                apiBaseUrl: apiBaseUrl,
+              ),
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Row(
+            children: [
+              Checkbox(
+                value: checked,
+                visualDensity: VisualDensity.compact,
+                onChanged: (val) {
+                  setState(() {
+                    if (val == true) {
+                      _selectedIds.add(act.id);
+                    } else {
+                      _selectedIds.remove(act.id);
+                    }
+                  });
+                },
+              ),
+              if (_showMiniMaps) ...[
+                Container(
+                  width: 68,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: trackPts != null && trackPts.length >= 2
+                      ? CustomPaint(painter: _MiniTrackPainter(trackPts))
+                      : const Center(
+                          child: Icon(Icons.route, size: 18, color: Colors.grey),
+                        ),
+                ),
+                const SizedBox(width: 10),
+              ] else ...[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(_activityIcon(act.activityType), size: 20, color: colorScheme.primary),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      act.name ?? 'Activity #${act.id}',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${(act.activityType ?? 'walk').toUpperCase()}${dateStr.isNotEmpty ? ' • $dateStr' : ''}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (act.cityName != null ||
+                        act.newCoverageKm != null ||
+                        act.completedStreets != null) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (act.cityName != null)
+                            _statPill(
+                              context,
+                              act.cityName!,
+                              colorScheme.secondaryContainer,
+                              colorScheme.onSecondaryContainer,
+                            ),
+                          if (act.newCoverageKm != null)
+                            _statPill(
+                              context,
+                              '+${act.newCoverageKm!.toStringAsFixed(2)} km new',
+                              Colors.teal.withValues(alpha: 0.16),
+                              Theme.of(context).brightness == Brightness.dark ? Colors.tealAccent : Colors.teal.shade800,
+                            ),
+                          if (act.completedStreets != null)
+                            _statPill(
+                              context,
+                              '+${act.completedStreets} streets',
+                              Colors.green.withValues(alpha: 0.16),
+                              Theme.of(context).brightness == Brightness.dark ? Colors.greenAccent : Colors.green.shade800,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    km,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                  Text('km', style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10)),
+                ],
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _statPill(BuildContext context, String text, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: fg),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: Text('Activities (${_totalCount ?? _activities.length})'),
         actions: [
           if (_selectedIds.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.delete),
-              tooltip: 'Delete selected',
-              onPressed: _loading ? null : _deleteSelected,
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: Text('Delete (${_selectedIds.length})'),
+                onPressed: _loading ? null : _deleteSelected,
+              ),
             ),
           IconButton(
             icon: const Icon(Icons.upload_file),
-            tooltip: 'Upload GPX files',
+            tooltip: 'Upload GPX/TCX files',
             onPressed: _loading ? null : _uploadGpxFiles,
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
             onPressed: _loading ? null : _loadActivities,
           ),
         ],
       ),
       body: Stack(
         children: [
-          Column(
-            children: [
-          if (_loading) const LinearProgressIndicator(),
-          if (_statusMessage != null)
-            Container(
-              width: double.infinity,
-              color: _isError ? Colors.red.shade50 : Colors.teal.shade50,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Text(
-                _statusMessage!,
-                style: TextStyle(
-                  color: _isError ? Colors.red.shade800 : Colors.teal.shade900,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ActionChip(
-                  avatar: const Icon(Icons.today, size: 16),
-                  label: const Text('Day'),
-                  onPressed: _loading ? null : _pickDay,
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.date_range, size: 16),
-                  label: const Text('Range'),
-                  onPressed: _loading ? null : _pickRange,
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.calendar_month, size: 16),
-                  label: const Text('Month'),
-                  onPressed: _loading ? null : _pickMonth,
-                ),
-                if (_filterLabel != null)
-                  Chip(
-                    label: Text(_filterLabel!),
-                    onDeleted: _loading ? null : _clearDateFilter,
-                  ),
-                FilterChip(
-                  avatar: const Icon(Icons.map_outlined, size: 16),
-                  label: const Text('Mini-maps'),
-                  selected: _showMiniMaps,
-                  onSelected: (v) {
-                    setState(() => _showMiniMaps = v);
-                    savePref('show_mini_maps', v.toString());
-                  },
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: _activities.length,
-              itemBuilder: (context, index) {
-                final act = _activities[index];
-                final checked = _selectedIds.contains(act.id);
-                final km = ((act.distanceM ?? 0) / 1000).toStringAsFixed(2);
-                if (_showMiniMaps) {
-                  _ensureTrackLoaded(act.id);
-                }
-                final trackPts = _trackCache[act.id];
-                return Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ActivityMapPage(
-                            activity: act,
-                            apiBaseUrl: apiBaseUrl,
-                          ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Column(
+                children: [
+                  if (_loading) const LinearProgressIndicator(minHeight: 2),
+                  if (_statusMessage != null)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      decoration: BoxDecoration(
+                        color: _isError
+                            ? colorScheme.errorContainer
+                            : colorScheme.primaryContainer.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: Text(
+                        _statusMessage!,
+                        style: TextStyle(
+                          color: _isError ? colorScheme.onErrorContainer : colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 13,
                         ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Checkbox(
-                            value: checked,
-                            onChanged: (val) {
-                              setState(() {
-                                if (val == true) {
-                                  _selectedIds.add(act.id);
-                                } else {
-                                  _selectedIds.remove(act.id);
-                                }
-                              });
+                          ActionChip(
+                            avatar: const Icon(Icons.today, size: 16),
+                            label: const Text('Day'),
+                            onPressed: _loading ? null : _pickDay,
+                          ),
+                          ActionChip(
+                            avatar: const Icon(Icons.date_range, size: 16),
+                            label: const Text('Range'),
+                            onPressed: _loading ? null : _pickRange,
+                          ),
+                          ActionChip(
+                            avatar: const Icon(Icons.calendar_month, size: 16),
+                            label: const Text('Month'),
+                            onPressed: _loading ? null : _pickMonth,
+                          ),
+                          if (_filterLabel != null)
+                            Chip(
+                              label: Text(_filterLabel!),
+                              onDeleted: _loading ? null : _clearDateFilter,
+                            ),
+                          FilterChip(
+                            avatar: const Icon(Icons.map_outlined, size: 16),
+                            label: const Text('Mini-maps'),
+                            selected: _showMiniMaps,
+                            onSelected: (v) {
+                              setState(() => _showMiniMaps = v);
+                              savePref('show_mini_maps', v.toString());
                             },
                           ),
-                          if (_showMiniMaps) ...[
-                            Container(
-                              width: 64,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: trackPts != null && trackPts.length >= 2
-                                  ? CustomPaint(painter: _MiniTrackPainter(trackPts))
-                                  : const Center(
-                                      child: Icon(Icons.route, size: 18, color: Colors.grey),
-                                    ),
+                          if (kIsWeb)
+                            Text(
+                              'Tip: drop .gpx / .tcx anywhere to upload',
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
-                            const SizedBox(width: 12),
-                          ] else ...[
-                            CircleAvatar(
-                              radius: 18,
-                              child: Icon(_activityIcon(act.activityType), size: 18),
-                            ),
-                            const SizedBox(width: 12),
-                          ],
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  act.name ?? 'Activity #${act.id}',
-                                  style: const TextStyle(fontWeight: FontWeight.w600),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${act.activityType ?? 'unknown'} • $km km • ${act.startedAt?.toLocal().toString().split('.').first ?? ''}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                                if (act.cityName != null ||
-                                    act.newCoverageKm != null ||
-                                    act.completedStreets != null) ...[
-                                  const SizedBox(height: 6),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    children: [
-                                      if (act.cityName != null)
-                                        Chip(
-                                          label: Text(act.cityName!, style: const TextStyle(fontSize: 11)),
-                                          visualDensity: VisualDensity.compact,
-                                          padding: EdgeInsets.zero,
-                                        ),
-                                      if (act.newCoverageKm != null)
-                                        Chip(
-                                          label: Text(
-                                            '+${act.newCoverageKm!.toStringAsFixed(2)} km new',
-                                            style: const TextStyle(fontSize: 11),
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                          padding: EdgeInsets.zero,
-                                        ),
-                                      if (act.completedStreets != null)
-                                        Chip(
-                                          label: Text(
-                                            '+${act.completedStreets} streets',
-                                            style: const TextStyle(fontSize: 11),
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                          padding: EdgeInsets.zero,
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right),
                         ],
                       ),
                     ),
                   ),
-                );
-              },
+                  Expanded(
+                    child: _activities.isEmpty && !_loading
+                        ? EmptyStateView(
+                            icon: Icons.directions_walk_outlined,
+                            title: 'No activities yet',
+                            subtitle: 'Upload .gpx or .tcx files, drop them here, or connect Strava Sync.',
+                            actionLabel: 'Upload GPX / TCX',
+                            onAction: _uploadGpxFiles,
+                          )
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              final twoCol = constraints.maxWidth >= 860;
+                              if (!twoCol) {
+                                return ListView.builder(
+                                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 16),
+                                  itemCount: _activities.length,
+                                  itemBuilder: (context, index) => _buildActivityCard(context, _activities[index]),
+                                );
+                              }
+                              final rowCount = (_activities.length / 2).ceil();
+                              return ListView.builder(
+                                padding: const EdgeInsets.fromLTRB(6, 0, 6, 16),
+                                itemCount: rowCount,
+                                itemBuilder: (context, rowIdx) {
+                                  final first = rowIdx * 2;
+                                  final second = first + 1;
+                                  return IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(child: _buildActivityCard(context, _activities[first])),
+                                        Expanded(
+                                          child: second < _activities.length
+                                              ? _buildActivityCard(context, _activities[second])
+                                              : const SizedBox.shrink(),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
           ),
           if (_isDraggingFiles)
             Positioned.fill(
               child: Container(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+                color: colorScheme.primary.withValues(alpha: 0.18),
                 child: Center(
                   child: Card(
                     elevation: 6,
@@ -1682,7 +1867,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.cloud_upload_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
+                          Icon(Icons.cloud_upload_outlined, size: 48, color: colorScheme.primary),
                           const SizedBox(height: 10),
                           const Text(
                             'Drop .gpx or .tcx files to upload',
@@ -2001,8 +2186,165 @@ class _CitiesPageState extends State<CitiesPage> {
     }
   }
 
+  Widget _buildCityCard(BuildContext context, CityCoverage c) {
+    final totalKm = (c.totalLengthM / 1000).toStringAsFixed(1);
+    final coveredKm = (c.coveredLengthM / 1000).toStringAsFixed(1);
+    final streetColor = coverageColor(c.streetCoverageRatio);
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => CityMapPage(
+                city: c,
+                apiBaseUrl: apiBaseUrl,
+              ),
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_countryFlag(c.country)}${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+                    tooltip: 'Import OSM segments for this city',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () async {
+                      await http.post(
+                        Uri.parse('$apiBaseUrl/admin/jobs/segments/start?mode=force&cityId=${c.cityId}'),
+                      );
+                      if (mounted) {
+                        setState(() => _statusMessage = 'Segment import started for ${c.cityName}');
+                      }
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.route, size: 20),
+                    tooltip: 'Plan route here',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      final query = c.country != null ? '${c.cityName}, ${c.country}' : c.cityName;
+                      routeTargetCityNotifier.value = query;
+                      tabIndexNotifier.value = 3;
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.calculate_outlined, size: 20),
+                    tooltip: 'Recalculate this city',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _loading ? null : () => _recalculate(cityId: c.cityId),
+                  ),
+                  const Icon(Icons.chevron_right, size: 18),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 52,
+                    child: Text(
+                      'Streets',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: c.streetCoverageRatio.clamp(0.0, 1.0),
+                      minHeight: 7,
+                      borderRadius: BorderRadius.circular(4),
+                      color: streetColor,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 40,
+                    child: Text(
+                      '${(c.streetCoverageRatio * 100).round()}%',
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: streetColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 52,
+                    child: Text(
+                      'Dist',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: c.lengthCoverageRatio.clamp(0.0, 1.0),
+                      minHeight: 7,
+                      borderRadius: BorderRadius.circular(4),
+                      color: Colors.teal,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 40,
+                    child: Text(
+                      '${(c.lengthCoverageRatio * 100).round()}%',
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${c.coveredStreets} / ${c.totalStreets} streets • $coveredKm / $totalKm km',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _kpiChip(BuildContext context, IconData icon, String label, String value) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 17, color: colorScheme.primary),
+        const SizedBox(width: 6),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cities Coverage'),
@@ -2025,344 +2367,282 @@ class _CitiesPageState extends State<CitiesPage> {
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
             onPressed: _loading ? null : _loadCities,
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (_loading) LinearProgressIndicator(value: _recalcProgress),
-          if (_statusMessage != null)
-            Container(
-              width: double.infinity,
-              color: _isError ? Colors.red.shade50 : Colors.teal.shade50,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Text(
-                _statusMessage!,
-                style: TextStyle(
-                  color: _isError ? Colors.red.shade800 : Colors.teal.shade900,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          if (_cities.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 220,
-                    child: TextField(
-                      controller: _citySearchCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'Filter cities...',
-                        prefixIcon: const Icon(Icons.search, size: 18),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 16),
-                                onPressed: () => setState(() {
-                                  _citySearchCtrl.clear();
-                                  _searchQuery = '';
-                                  _currentPage = 0;
-                                }),
-                              )
-                            : null,
-                      ),
-                      onChanged: (v) => setState(() {
-                        _searchQuery = v;
-                        _currentPage = 0;
-                      }),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Column(
+            children: [
+              if (_loading) LinearProgressIndicator(value: _recalcProgress, minHeight: 2),
+              if (_statusMessage != null)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  decoration: BoxDecoration(
+                    color: _isError
+                        ? colorScheme.errorContainer
+                        : colorScheme.primaryContainer.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Text(
+                    _statusMessage!,
+                    style: TextStyle(
+                      color: _isError ? colorScheme.onErrorContainer : colorScheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 13,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  DropdownButton<String?>(
-                    value: _availableCountries.contains(_selectedCountry) ? _selectedCountry : null,
-                    hint: const Text('All countries'),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('All countries'),
-                      ),
-                      for (final country in _availableCountries)
-                        DropdownMenuItem<String?>(
-                          value: country,
-                          child: Text('${_countryFlag(country)}$country'),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() {
-                      _selectedCountry = v;
-                      _currentPage = 0;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text('Name ${_sortBy == 'name' ? (_sortAsc ? '↑' : '↓') : ''}'),
-                    selected: _sortBy == 'name',
-                    onSelected: (_) => setState(() {
-                      if (_sortBy == 'name') {
-                        _sortAsc = !_sortAsc;
-                      } else {
-                        _sortBy = 'name';
-                        _sortAsc = true;
-                      }
-                      _currentPage = 0;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text('Coverage (streets) ${_sortBy == 'streets' ? (_sortAsc ? '↑' : '↓') : ''}'),
-                    selected: _sortBy == 'streets',
-                    onSelected: (_) => setState(() {
-                      if (_sortBy == 'streets') {
-                        _sortAsc = !_sortAsc;
-                      } else {
-                        _sortBy = 'streets';
-                        _sortAsc = false;
-                      }
-                      savePref('cities_sort_by', _sortBy);
-                      _currentPage = 0;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text('Coverage (km) ${_sortBy == 'km' ? (_sortAsc ? '↑' : '↓') : ''}'),
-                    selected: _sortBy == 'km',
-                    onSelected: (_) => setState(() {
-                      if (_sortBy == 'km') {
-                        _sortAsc = !_sortAsc;
-                      } else {
-                        _sortBy = 'km';
-                        _sortAsc = false;
-                      }
-                      savePref('cities_sort_by', _sortBy);
-                      _currentPage = 0;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  FilterChip(
-                    label: const Text('In progress'),
-                    selected: _onlyInProgress,
-                    onSelected: (v) {
-                      setState(() {
-                        _onlyInProgress = v;
-                        _currentPage = 0;
-                      });
-                      savePref('cities_in_progress', v.toString());
-                    },
-                  ),
-                  const Spacer(),
-                  const Text('Per page: '),
-                  DropdownButton<int>(
-                    value: _pageSize,
-                    items: const [25, 50, 100]
-                        .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        setState(() {
-                          _pageSize = v;
-                          _currentPage = 0;
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: _cities.isEmpty
-                ? const Center(child: Text('No cities imported yet.'))
-                : Builder(
-                    builder: (context) {
-                      final sorted = _sortedCities;
-                      final totalPages = (sorted.length / _pageSize).ceil().clamp(1, 9999);
-                      final page = _currentPage.clamp(0, totalPages - 1);
-                      final start = page * _pageSize;
-                      final end = (start + _pageSize).clamp(0, sorted.length);
-                      final pageItems = sorted.sublist(start, end);
-                      final sumCoveredStreets = sorted.fold<int>(0, (acc, c) => acc + c.coveredStreets);
-                      final sumTotalStreets = sorted.fold<int>(0, (acc, c) => acc + c.totalStreets);
-                      final sumCoveredKm = sorted.fold<double>(0, (acc, c) => acc + c.coveredLengthM / 1000.0);
-                      final sumTotalKm = sorted.fold<double>(0, (acc, c) => acc + c.totalLengthM / 1000.0);
-                      return Column(
-                        children: [
-                          Card(
-                            margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Cities: ${sorted.length}',
-                                    style: const TextStyle(fontWeight: FontWeight.w600),
-                                  ),
-                                  Text(
-                                    'Streets: $sumCoveredStreets / $sumTotalStreets',
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                  Text(
-                                    'Distance: ${sumCoveredKm.toStringAsFixed(1)} / ${sumTotalKm.toStringAsFixed(1)} km',
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                ],
-                              ),
+                ),
+              if (_cities.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 210,
+                          child: TextField(
+                            controller: _citySearchCtrl,
+                            decoration: InputDecoration(
+                              hintText: 'Filter cities...',
+                              prefixIcon: const Icon(Icons.search, size: 18),
+                              suffixIcon: _searchQuery.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.clear, size: 16),
+                                      onPressed: () => setState(() {
+                                        _citySearchCtrl.clear();
+                                        _searchQuery = '';
+                                        _currentPage = 0;
+                                      }),
+                                    )
+                                  : null,
                             ),
+                            onChanged: (v) => setState(() {
+                              _searchQuery = v;
+                              _currentPage = 0;
+                            }),
                           ),
-                          Expanded(
-                            child: ListView.builder(
-                              itemCount: pageItems.length,
-                              itemBuilder: (context, index) {
-                                final c = pageItems[index];
-                      final totalKm = (c.totalLengthM / 1000).toStringAsFixed(1);
-                      final coveredKm = (c.coveredLengthM / 1000).toStringAsFixed(1);
-                      return Card(
-                        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        child: InkWell(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => CityMapPage(
-                                  city: c,
-                                  apiBaseUrl: apiBaseUrl,
-                                ),
+                        ),
+                        DropdownButton<String?>(
+                          value: _availableCountries.contains(_selectedCountry) ? _selectedCountry : null,
+                          hint: const Text('All countries'),
+                          isDense: true,
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('All countries'),
+                            ),
+                            for (final country in _availableCountries)
+                              DropdownMenuItem<String?>(
+                                value: country,
+                                child: Text('${_countryFlag(country)}$country'),
                               ),
-                            );
+                          ],
+                          onChanged: (v) => setState(() {
+                            _selectedCountry = v;
+                            _currentPage = 0;
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: Text('Streets ${_sortBy == 'streets' ? (_sortAsc ? '↑' : '↓') : ''}'),
+                          selected: _sortBy == 'streets',
+                          onSelected: (_) => setState(() {
+                            if (_sortBy == 'streets') {
+                              _sortAsc = !_sortAsc;
+                            } else {
+                              _sortBy = 'streets';
+                              _sortAsc = false;
+                            }
+                            savePref('cities_sort_by', _sortBy);
+                            _currentPage = 0;
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: Text('Distance ${_sortBy == 'km' ? (_sortAsc ? '↑' : '↓') : ''}'),
+                          selected: _sortBy == 'km',
+                          onSelected: (_) => setState(() {
+                            if (_sortBy == 'km') {
+                              _sortAsc = !_sortAsc;
+                            } else {
+                              _sortBy = 'km';
+                              _sortAsc = false;
+                            }
+                            savePref('cities_sort_by', _sortBy);
+                            _currentPage = 0;
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: Text('Name ${_sortBy == 'name' ? (_sortAsc ? '↑' : '↓') : ''}'),
+                          selected: _sortBy == 'name',
+                          onSelected: (_) => setState(() {
+                            if (_sortBy == 'name') {
+                              _sortAsc = !_sortAsc;
+                            } else {
+                              _sortBy = 'name';
+                              _sortAsc = true;
+                            }
+                            _currentPage = 0;
+                          }),
+                        ),
+                        FilterChip(
+                          label: const Text('In progress'),
+                          selected: _onlyInProgress,
+                          onSelected: (v) {
+                            setState(() {
+                              _onlyInProgress = v;
+                              _currentPage = 0;
+                            });
+                            savePref('cities_in_progress', v.toString());
                           },
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      '${_countryFlag(c.country)}${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
-                                      style: Theme.of(context).textTheme.titleMedium,
-                                    ),
-                                    Row(
-                                      children: [
-                                        IconButton(
-                                          icon: const Icon(Icons.download_for_offline_outlined),
-                                          tooltip: 'Import OSM segments for this city',
-                                          onPressed: () async {
-                                            await http.post(
-                                              Uri.parse('$apiBaseUrl/admin/jobs/segments/start?mode=force&cityId=${c.cityId}'),
-                                            );
-                                            if (mounted) {
-                                              setState(() => _statusMessage = 'Segment import started for ${c.cityName}');
-                                            }
-                                          },
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(Icons.route),
-                                          tooltip: 'Plan route here',
-                                          onPressed: () {
-                                            final query = c.country != null ? '${c.cityName}, ${c.country}' : c.cityName;
-                                            routeTargetCityNotifier.value = query;
-                                            tabIndexNotifier.value = 3;
-                                          },
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(Icons.calculate_outlined),
-                                          tooltip: 'Recalculate this city',
-                                          onPressed: _loading ? null : () => _recalculate(cityId: c.cityId),
-                                        ),
-                                        const Icon(Icons.map_outlined),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 52,
-                                      child: Text(
-                                        'Streets',
-                                        style: Theme.of(context).textTheme.labelSmall,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: LinearProgressIndicator(
-                                        value: c.streetCoverageRatio.clamp(0.0, 1.0),
-                                        minHeight: 6,
-                                        borderRadius: BorderRadius.circular(4),
-                                        color: coverageColor(c.streetCoverageRatio),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${(c.streetCoverageRatio * 100).round()}%',
-                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                            color: coverageColor(c.streetCoverageRatio),
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 52,
-                                      child: Text(
-                                        'Dist',
-                                        style: Theme.of(context).textTheme.labelSmall,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: LinearProgressIndicator(
-                                        value: c.lengthCoverageRatio.clamp(0.0, 1.0),
-                                        minHeight: 6,
-                                        borderRadius: BorderRadius.circular(4),
-                                        color: Colors.teal,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${(c.lengthCoverageRatio * 100).round()}%',
-                                      style: Theme.of(context).textTheme.labelSmall,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  '${c.coveredPercent}% • ${c.coveredStreets} / ${c.totalStreets} streets • $coveredKm / $totalKm km',
-                                ),
-                              ],
-                            ),
-                          ),
                         ),
-                      );
-                    },
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Per page: ', style: Theme.of(context).textTheme.bodySmall),
+                            DropdownButton<int>(
+                              value: _pageSize,
+                              isDense: true,
+                              items: const [25, 50, 100]
+                                  .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() {
+                                    _pageSize = v;
+                                    _currentPage = 0;
+                                  });
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                if (totalPages > 1)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.chevron_left),
-                                    onPressed: page > 0 ? () => setState(() => _currentPage = page - 1) : null,
+              Expanded(
+                child: _cities.isEmpty && !_loading
+                    ? EmptyStateView(
+                        icon: Icons.location_city_outlined,
+                        title: 'No cities imported yet',
+                        subtitle: 'Upload activities or tap Discover cities to auto-detect cities from your tracks.',
+                        actionLabel: 'Discover cities',
+                        onAction: _discoverCities,
+                      )
+                    : Builder(
+                        builder: (context) {
+                          final sorted = _sortedCities;
+                          final totalPages = (sorted.length / _pageSize).ceil().clamp(1, 9999);
+                          final page = _currentPage.clamp(0, totalPages - 1);
+                          final start = page * _pageSize;
+                          final end = (start + _pageSize).clamp(0, sorted.length);
+                          final pageItems = sorted.sublist(start, end);
+                          final sumCoveredStreets = sorted.fold<int>(0, (acc, c) => acc + c.coveredStreets);
+                          final sumTotalStreets = sorted.fold<int>(0, (acc, c) => acc + c.totalStreets);
+                          final sumCoveredKm = sorted.fold<double>(0, (acc, c) => acc + c.coveredLengthM / 1000.0);
+                          final sumTotalKm = sorted.fold<double>(0, (acc, c) => acc + c.totalLengthM / 1000.0);
+                          return Column(
+                            children: [
+                              Card(
+                                margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: Wrap(
+                                      spacing: 24,
+                                      runSpacing: 10,
+                                      alignment: WrapAlignment.spaceBetween,
+                                      children: [
+                                        _kpiChip(context, Icons.location_city, 'Cities', '${sorted.length}'),
+                                        _kpiChip(
+                                          context,
+                                          Icons.signpost_outlined,
+                                          'Streets Covered',
+                                          '$sumCoveredStreets / $sumTotalStreets',
+                                        ),
+                                        _kpiChip(
+                                          context,
+                                          Icons.straighten,
+                                          'Distance Covered',
+                                          '${sumCoveredKm.toStringAsFixed(1)} / ${sumTotalKm.toStringAsFixed(1)} km',
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  Text('Page ${page + 1} / $totalPages (${sorted.length} cities)'),
-                                  IconButton(
-                                    icon: const Icon(Icons.chevron_right),
-                                    onPressed: page < totalPages - 1 ? () => setState(() => _currentPage = page + 1) : null,
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final twoCol = constraints.maxWidth >= 900;
+                                    if (!twoCol) {
+                                      return ListView.builder(
+                                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+                                        itemCount: pageItems.length,
+                                        itemBuilder: (context, index) => _buildCityCard(context, pageItems[index]),
+                                      );
+                                    }
+                                    final rowCount = (pageItems.length / 2).ceil();
+                                    return ListView.builder(
+                                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+                                      itemCount: rowCount,
+                                      itemBuilder: (context, rowIdx) {
+                                        final first = rowIdx * 2;
+                                        final second = first + 1;
+                                        return IntrinsicHeight(
+                                          child: Row(
+                                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                                            children: [
+                                              Expanded(child: _buildCityCard(context, pageItems[first])),
+                                              Expanded(
+                                                child: second < pageItems.length
+                                                    ? _buildCityCard(context, pageItems[second])
+                                                    : const SizedBox.shrink(),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                              if (totalPages > 1)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.chevron_left),
+                                        onPressed: page > 0 ? () => setState(() => _currentPage = page - 1) : null,
+                                      ),
+                                      Text('Page ${page + 1} / $totalPages (${sorted.length} cities)'),
+                                      IconButton(
+                                        icon: const Icon(Icons.chevron_right),
+                                        onPressed: page < totalPages - 1 ? () => setState(() => _currentPage = page + 1) : null,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
