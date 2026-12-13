@@ -229,12 +229,13 @@ class BatchUploadWatcherService(
             runCatching {
                 val hash = sha256Hex(candidate.bytes)
                 val exists = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM activities WHERE file_hash = ?",
+                    "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND started_at IS NOT NULL",
                     Int::class.java,
                     hash
                 ) ?: 0
 
                 if (exists == 0 && ActivityTypeFilter.isAllowed(parsed.activityType)) {
+                    jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
                     val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
                         "${it.lon} ${it.lat}"
                     }
