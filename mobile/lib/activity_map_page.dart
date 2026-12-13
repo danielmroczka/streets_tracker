@@ -22,6 +22,7 @@ class ActivityMapPage extends StatefulWidget {
 
 class _ActivityMapPageState extends State<ActivityMapPage> {
   bool _loading = true;
+  bool _showSidebar = true;
   String? _error;
   List<LatLng> _points = const [];
   List<StreetCoverage> _streets = const [];
@@ -96,110 +97,156 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
     final closedCount = _streets.where((s) => s.coveredRatio >= 0.99).length;
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            icon: Icon(_showSidebar ? Icons.view_sidebar : Icons.view_sidebar_outlined),
+            tooltip: _showSidebar ? 'Hide street breakdown' : 'Show street breakdown',
+            onPressed: () => setState(() => _showSidebar = !_showSidebar),
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-              : Row(
-                  children: [
-                    Expanded(
-                      child: _points.isEmpty
-                          ? const Center(child: Text('No track points found.'))
-                          : FlutterMap(
-                              options: MapOptions(
-                                initialCenter: _points.first,
-                                initialZoom: 14,
-                              ),
-                              children: [
-                                TileLayer(
-                                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                  userAgentPackageName: 'com.streetstracker.app',
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isWide = constraints.maxWidth >= 720;
+                    final mapWidget = _points.isEmpty
+                        ? const Center(child: Text('No track points found.'))
+                        : Stack(
+                            children: [
+                              FlutterMap(
+                                options: MapOptions(
+                                  initialCenter: _points.first,
+                                  initialZoom: 14,
                                 ),
-                                PolylineLayer(
-                                  polylines: [
-                                    Polyline(
-                                      points: _points,
-                                      strokeWidth: 4.5,
-                                      color: Colors.blueAccent,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                    ),
-                    SizedBox(
-                      width: 300,
-                      child: Card(
-                        margin: const EdgeInsets.all(8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    widget.activity.name ?? 'Activity #${widget.activity.id}',
-                                    style: Theme.of(context).textTheme.titleSmall,
+                                  TileLayer(
+                                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                    userAgentPackageName: 'com.streetstracker.app',
                                   ),
-                                  const SizedBox(height: 4),
-                                  if (widget.activity.startedAt != null)
-                                    Text(
-                                      'Date: ${widget.activity.startedAt!.toLocal().toString().substring(0, 16)}',
-                                      style: Theme.of(context).textTheme.bodySmall,
-                                    ),
-                                  Text(
-                                    'Distance: ${((widget.activity.distanceM ?? 0) / 1000).toStringAsFixed(2)} km'
-                                    '${widget.activity.activityType != null ? ' • ${widget.activity.activityType}' : ''}',
-                                    style: Theme.of(context).textTheme.bodySmall,
+                                  PolylineLayer(
+                                    polylines: [
+                                      Polyline(
+                                        points: _points,
+                                        strokeWidth: 4.5,
+                                        color: Theme.of(context).colorScheme.primary,
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ),
-                            const Divider(height: 1),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              child: Text(
-                                'Streets: ${_streets.length} ($closedCount closed)',
-                                style: Theme.of(context).textTheme.titleSmall,
+                              Positioned(
+                                left: 12,
+                                bottom: 12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.72),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Text(
+                                    '${((widget.activity.distanceM ?? 0) / 1000).toStringAsFixed(2)} km • ${_streets.length} streets ($closedCount closed)',
+                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+                                  ),
+                                ),
                               ),
-                            ),
-                            Expanded(
-                              child: _streets.isEmpty
-                                  ? const Center(child: Text('No matched streets.'))
-                                  : ListView.builder(
-                                      itemCount: _streets.length,
-                                      itemBuilder: (context, index) {
-                                        final s = _streets[index];
-                                        final isClosed = s.coveredRatio >= 0.99;
-                                        return ListTile(
-                                          dense: true,
-                                          leading: Icon(
-                                            isClosed ? Icons.check_circle : Icons.timelapse,
-                                    color: isClosed ? Colors.green : Colors.orange,
-                                  ),
-                                  title: Text(s.streetName),
-                                  subtitle: Text(
-                                    '${s.coveredLengthM.round()}m / ${s.totalLengthM.round()}m',
-                                  ),
-                                  trailing: Text(
-                                    '${s.coveredPercent}%',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: isClosed ? Colors.green : null,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                          ],
-                        ),
+                            ],
+                          );
+                    if (!_showSidebar) return mapWidget;
+                    final sidebar = Card(
+                      margin: EdgeInsets.only(
+                        left: isWide ? 8 : 10,
+                        right: 10,
+                        top: isWide ? 8 : 6,
+                        bottom: 10,
                       ),
-                    ),
-                  ],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.activity.name ?? 'Activity #${widget.activity.id}',
+                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 4),
+                                if (widget.activity.startedAt != null)
+                                  Text(
+                                    'Date: ${widget.activity.startedAt!.toLocal().toString().substring(0, 16)}',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                Text(
+                                  'Distance: ${((widget.activity.distanceM ?? 0) / 1000).toStringAsFixed(2)} km'
+                                  '${widget.activity.activityType != null ? ' • ${widget.activity.activityType}' : ''}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            child: Text(
+                              'Streets: ${_streets.length} ($closedCount closed)',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          Expanded(
+                            child: _streets.isEmpty
+                                ? const Center(child: Text('No matched streets.'))
+                                : ListView.builder(
+                                    itemCount: _streets.length,
+                                    itemBuilder: (context, index) {
+                                      final s = _streets[index];
+                                      final isClosed = s.coveredRatio >= 0.99;
+                                      return ListTile(
+                                        dense: true,
+                                        leading: Icon(
+                                          isClosed ? Icons.check_circle : Icons.timelapse,
+                                          color: isClosed ? Colors.green : Colors.orange,
+                                          size: 20,
+                                        ),
+                                        title: Text(s.streetName, style: const TextStyle(fontSize: 13)),
+                                        subtitle: Text(
+                                          '${s.coveredLengthM.round()}m / ${s.totalLengthM.round()}m',
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                        trailing: Text(
+                                          '${s.coveredPercent}%',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: isClosed ? Colors.green : null,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (isWide) {
+                      return Row(
+                        children: [
+                          Expanded(child: mapWidget),
+                          SizedBox(width: 320, child: sidebar),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [
+                        Expanded(flex: 6, child: mapWidget),
+                        Expanded(flex: 4, child: sidebar),
+                      ],
+                    );
+                  },
                 ),
     );
   }

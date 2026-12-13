@@ -10,6 +10,7 @@ import 'data/release_notes.dart';
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'main.dart' show appBuildTime, appVersion, themeModeNotifier;
 import 'models/map_colors.dart';
+import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.apiBaseUrl});
@@ -256,8 +257,9 @@ class _AdminPageState extends State<AdminPage> {
               icon: Icon(themeModeNotifier.value == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
               tooltip: 'Toggle Dark Mode',
               onPressed: () {
-                themeModeNotifier.value =
-                    themeModeNotifier.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+                final next = themeModeNotifier.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+                themeModeNotifier.value = next;
+                saveThemeMode(next);
                 setState(() {});
               },
             ),

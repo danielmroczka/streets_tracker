@@ -496,10 +496,15 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       body: Column(
         children: [
           if (_showControls)
-            Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Column(
-              children: [
+            Material(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Column(
+                      children: [
                 if (_showCoords) ...[
                   Row(
                     children: [
@@ -558,139 +563,116 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   ),
                   const SizedBox(height: 6),
                 ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _startDisplayController,
-                        onTap: () => setState(() => _pickMode = 'start'),
-                        onChanged: (v) {
-                          _pickMode = 'start';
-                          _onAddressChanged(v);
-                        },
-                        onSubmitted: (v) {
-                          _pickMode = 'start';
-                          _geocodeAndSetPoint(v);
-                        },
-                        textInputAction: TextInputAction.search,
-                        style: const TextStyle(fontSize: 13),
-                        decoration: InputDecoration(
-                          labelText: 'Start',
-                          hintText: 'Tap map or type address...',
-                          border: const OutlineInputBorder(),
-                          enabledBorder: _pickMode == 'start'
-                              ? OutlineInputBorder(
-                                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
-                                )
-                              : null,
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          prefixIcon: IconButton(
-                            icon: const Icon(Icons.my_location, size: 17),
-                            tooltip: 'Use current GPS as Start',
-                            onPressed: () => _useCurrentGps(forEnd: false),
-                          ),
-                          suffixIcon: _startDisplayController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.close, size: 15),
-                                  tooltip: 'Clear Start',
-                                  onPressed: () => setState(() {
-                                    _startLatController.clear();
-                                    _startLonController.clear();
-                                    _startDisplayController.clear();
-                                    _addressSuggestions = [];
-                                    _resetRouteHistory();
-                                  }),
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _endDisplayController,
-                        onTap: () => setState(() => _pickMode = 'end'),
-                        onChanged: (v) {
-                          _pickMode = 'end';
-                          _onAddressChanged(v);
-                        },
-                        onSubmitted: (v) {
-                          _pickMode = 'end';
-                          _geocodeAndSetPoint(v);
-                        },
-                        textInputAction: TextInputAction.search,
-                        style: const TextStyle(fontSize: 13),
-                        decoration: InputDecoration(
-                          labelText: 'End (optional)',
-                          hintText: 'Finish anywhere or tap/type...',
-                          border: const OutlineInputBorder(),
-                          enabledBorder: _pickMode == 'end'
-                              ? OutlineInputBorder(
-                                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
-                                )
-                              : null,
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          prefixIcon: IconButton(
-                            icon: const Icon(Icons.my_location, size: 17),
-                            tooltip: 'Use current GPS as End',
-                            onPressed: () => _useCurrentGps(forEnd: true),
-                          ),
-                          suffixIcon: _endLatController.text.trim().isNotEmpty ||
-                                  _endDisplayController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.close, size: 15),
-                                  tooltip: 'Clear End (finish anywhere)',
-                                  onPressed: () => setState(() {
-                                    _endLatController.clear();
-                                    _endLonController.clear();
-                                    _endDisplayController.clear();
-                                    _addressSuggestions = [];
-                                    if (_pickMode == 'end') _pickMode = 'start';
-                                    _resetRouteHistory();
-                                  }),
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_addressSuggestions.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 140),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      border: Border.all(color: Theme.of(context).dividerColor),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: _addressSuggestions.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final item = _addressSuggestions[index];
-                        return ListTile(
-                          dense: true,
-                          visualDensity: VisualDensity.compact,
-                          leading: const Icon(Icons.place, size: 16),
-                          title: Text(
-                            item.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          onTap: () {
-                            final shortLabel = item.label.split(',').first;
-                            _applyPoint(item.lat, item.lon, label: shortLabel);
-                          },
-                        );
+                LayoutBuilder(
+                  builder: (context, fieldConstraints) {
+                    final startField = TextField(
+                      controller: _startDisplayController,
+                      onTap: () => setState(() => _pickMode = 'start'),
+                      onChanged: (v) {
+                        _pickMode = 'start';
+                        _onAddressChanged(v);
                       },
-                    ),
-                  ),
-                ],
+                      onSubmitted: (v) {
+                        _pickMode = 'start';
+                        _geocodeAndSetPoint(v);
+                      },
+                      textInputAction: TextInputAction.search,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: 'Start',
+                        hintText: 'Tap map or type address...',
+                        border: const OutlineInputBorder(),
+                        enabledBorder: _pickMode == 'start'
+                            ? OutlineInputBorder(
+                                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
+                              )
+                            : null,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        prefixIcon: IconButton(
+                          icon: const Icon(Icons.my_location, size: 17),
+                          tooltip: 'Use current GPS as Start',
+                          onPressed: () => _useCurrentGps(forEnd: false),
+                        ),
+                        suffixIcon: _startDisplayController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close, size: 15),
+                                tooltip: 'Clear Start',
+                                onPressed: () => setState(() {
+                                  _startLatController.clear();
+                                  _startLonController.clear();
+                                  _startDisplayController.clear();
+                                  _addressSuggestions = [];
+                                  _resetRouteHistory();
+                                }),
+                              )
+                            : null,
+                      ),
+                    );
+                    final endField = TextField(
+                      controller: _endDisplayController,
+                      onTap: () => setState(() => _pickMode = 'end'),
+                      onChanged: (v) {
+                        _pickMode = 'end';
+                        _onAddressChanged(v);
+                      },
+                      onSubmitted: (v) {
+                        _pickMode = 'end';
+                        _geocodeAndSetPoint(v);
+                      },
+                      textInputAction: TextInputAction.search,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: 'End (optional)',
+                        hintText: 'Finish anywhere or tap/type...',
+                        border: const OutlineInputBorder(),
+                        enabledBorder: _pickMode == 'end'
+                            ? OutlineInputBorder(
+                                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
+                              )
+                            : null,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        prefixIcon: IconButton(
+                          icon: const Icon(Icons.my_location, size: 17),
+                          tooltip: 'Use current GPS as End',
+                          onPressed: () => _useCurrentGps(forEnd: true),
+                        ),
+                        suffixIcon: _endLatController.text.trim().isNotEmpty ||
+                                _endDisplayController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close, size: 15),
+                                tooltip: 'Clear End (finish anywhere)',
+                                onPressed: () => setState(() {
+                                  _endLatController.clear();
+                                  _endLonController.clear();
+                                  _endDisplayController.clear();
+                                  _addressSuggestions = [];
+                                  if (_pickMode == 'end') _pickMode = 'start';
+                                  _resetRouteHistory();
+                                }),
+                              )
+                            : null,
+                      ),
+                    );
+                    if (fieldConstraints.maxWidth >= 540) {
+                      return Row(
+                        children: [
+                          Expanded(child: startField),
+                          const SizedBox(width: 8),
+                          Expanded(child: endField),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [
+                        startField,
+                        const SizedBox(height: 6),
+                        endField,
+                      ],
+                    );
+                  },
+                ),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 6,
@@ -932,7 +914,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                   ),
               ],
             ),
-          ),
+                  ),
+                  const Divider(height: 1),
+                ],
+              ),
+            ),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -1154,6 +1140,45 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                 ),
               ],
             ),
+                      if (_addressSuggestions.isNotEmpty)
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          child: Material(
+                            elevation: 6,
+                            borderRadius: BorderRadius.circular(10),
+                            color: Theme.of(context).colorScheme.surface,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: math.min(380.0, constraints.maxWidth - 20),
+                                maxHeight: 170,
+                              ),
+                              child: ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: _addressSuggestions.length,
+                                separatorBuilder: (_, _) => const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final item = _addressSuggestions[index];
+                                  return ListTile(
+                                    dense: true,
+                                    visualDensity: VisualDensity.compact,
+                                    leading: const Icon(Icons.place, size: 16),
+                                    title: Text(
+                                      item.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    onTap: () {
+                                      final shortLabel = item.label.split(',').first;
+                                      _applyPoint(item.lat, item.lon, label: shortLabel);
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
                       Positioned(
                         top: 10,
                         right: 10,

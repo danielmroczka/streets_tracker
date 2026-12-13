@@ -179,60 +179,78 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _clientIdController,
-                          decoration: const InputDecoration(
-                            labelText: 'Strava Client ID',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          keyboardType: TextInputType.number,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 560;
+                      final clientIdField = TextField(
+                        controller: _clientIdController,
+                        decoration: const InputDecoration(
+                          labelText: 'Strava Client ID',
+                          border: OutlineInputBorder(),
+                          isDense: true,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _clientSecretController,
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            labelText: _hasClientCredentials ? 'Client Secret (saved)' : 'Strava Client Secret',
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
+                        keyboardType: TextInputType.number,
+                      );
+                      final clientSecretField = TextField(
+                        controller: _clientSecretController,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          labelText: _hasClientCredentials ? 'Client Secret (saved)' : 'Strava Client Secret',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _refreshTokenController,
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            labelText: _hasRefreshToken ? 'Refresh Token (saved)' : 'Refresh Token (optional if using Connect)',
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
+                      );
+                      final refreshField = TextField(
+                        controller: _refreshTokenController,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          labelText: _hasRefreshToken ? 'Refresh Token (saved)' : 'Refresh Token (optional if using Connect)',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _tokenController,
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            labelText: _hasToken ? 'Access Token (auto-managed)' : 'Manual Access Token (optional)',
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
+                      );
+                      final accessField = TextField(
+                        controller: _tokenController,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          labelText: _hasToken ? 'Access Token (auto-managed)' : 'Manual Access Token (optional)',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
                         ),
-                      ),
-                    ],
+                      );
+                      if (wide) {
+                        return Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: clientIdField),
+                                const SizedBox(width: 10),
+                                Expanded(child: clientSecretField),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(child: refreshField),
+                                const SizedBox(width: 10),
+                                Expanded(child: accessField),
+                              ],
+                            ),
+                          ],
+                        );
+                      }
+                      return Column(
+                        children: [
+                          clientIdField,
+                          const SizedBox(height: 10),
+                          clientSecretField,
+                          const SizedBox(height: 10),
+                          refreshField,
+                          const SizedBox(height: 10),
+                          accessField,
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
                   SwitchListTile(

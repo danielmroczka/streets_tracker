@@ -80,20 +80,35 @@ class StreetsTrackerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final darkScheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF38BDF8),
+      brightness: Brightness.dark,
+      surface: const Color(0xFF0F172A),
+    );
+    final lightScheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF0284C7),
+      brightness: Brightness.light,
+      surface: const Color(0xFFF8FAFC),
+    );
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) => MaterialApp(
         title: 'Streets Tracker',
+        debugShowCheckedModeBanner: false,
         themeMode: mode,
         darkTheme: ThemeData(
-          colorSchemeSeed: const Color(0xFF0EA5E9),
+          colorScheme: darkScheme,
           brightness: Brightness.dark,
           useMaterial3: true,
-          scaffoldBackgroundColor: const Color(0xFF0F172A),
+          scaffoldBackgroundColor: const Color(0xFF0B1120),
+          dividerTheme: DividerThemeData(
+            color: Colors.white.withValues(alpha: 0.08),
+            thickness: 1,
+          ),
           cardTheme: CardThemeData(
             elevation: 0,
-            color: const Color(0xFF1E293B),
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            color: const Color(0xFF151F32),
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
               side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
@@ -101,46 +116,124 @@ class StreetsTrackerApp extends StatelessWidget {
           ),
           inputDecorationTheme: InputDecorationTheme(
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+            ),
             isDense: true,
             filled: true,
             fillColor: const Color(0xFF1E293B),
           ),
+          appBarTheme: AppBarTheme(
+            centerTitle: false,
+            elevation: 0,
+            backgroundColor: const Color(0xFF0F172A),
+            scrolledUnderElevation: 1,
+            shape: Border(
+              bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+            ),
+          ),
+          navigationBarTheme: NavigationBarThemeData(
+            height: 64,
+            backgroundColor: const Color(0xFF0F172A),
+            indicatorColor: darkScheme.primary.withValues(alpha: 0.22),
+            labelTextStyle: WidgetStateProperty.all(
+              const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+          ),
+          navigationRailTheme: NavigationRailThemeData(
+            backgroundColor: const Color(0xFF0F172A),
+            indicatorColor: darkScheme.primary.withValues(alpha: 0.22),
+            selectedIconTheme: IconThemeData(color: darkScheme.primary),
+            selectedLabelTextStyle: TextStyle(
+              color: darkScheme.primary,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+            unselectedLabelTextStyle: TextStyle(
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 11,
+            ),
+          ),
+        ),
+        theme: ThemeData(
+          colorScheme: lightScheme,
+          useMaterial3: true,
+          scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+          dividerTheme: const DividerThemeData(
+            color: Color(0xFFE2E8F0),
+            thickness: 1,
+          ),
+          cardTheme: CardThemeData(
+            elevation: 0,
+            color: Colors.white,
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+            ),
+            isDense: true,
+            filled: true,
+            fillColor: Colors.white,
+          ),
           appBarTheme: const AppBarTheme(
             centerTitle: false,
             elevation: 0,
-            backgroundColor: Color(0xFF0F172A),
+            backgroundColor: Colors.white,
+            foregroundColor: Color(0xFF0F172A),
             scrolledUnderElevation: 1,
+            shape: Border(
+              bottom: BorderSide(color: Color(0xFFE2E8F0)),
+            ),
           ),
-          navigationBarTheme: const NavigationBarThemeData(
-            backgroundColor: Color(0xFF0F172A),
-            indicatorColor: Color(0xFF0369A1),
+          navigationBarTheme: NavigationBarThemeData(
+            height: 64,
+            backgroundColor: Colors.white,
+            indicatorColor: lightScheme.primary.withValues(alpha: 0.14),
+            labelTextStyle: WidgetStateProperty.all(
+              const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+          ),
+          navigationRailTheme: NavigationRailThemeData(
+            backgroundColor: Colors.white,
+            indicatorColor: lightScheme.primary.withValues(alpha: 0.14),
+            selectedIconTheme: IconThemeData(color: lightScheme.primary),
+            selectedLabelTextStyle: TextStyle(
+              color: lightScheme.primary,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+            unselectedLabelTextStyle: const TextStyle(
+              color: Color(0xFF64748B),
+              fontSize: 11,
+            ),
           ),
         ),
-      theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF0284C7),
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        cardTheme: CardThemeData(
-          elevation: 1,
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          isDense: true,
-          filled: true,
-          fillColor: Colors.white,
-        ),
-        appBarTheme: const AppBarTheme(
-          centerTitle: false,
-          elevation: 0,
-          scrolledUnderElevation: 1,
-        ),
+        home: const SelectionArea(child: HomeShell()),
       ),
-      home: const SelectionArea(child: HomeShell()),
-    ),
     );
   }
+}
+
+class _NavDestination {
+  final String slug;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+
+  const _NavDestination({
+    required this.slug,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
 }
 
 class HomeShell extends StatefulWidget {
@@ -155,6 +248,52 @@ class _HomeShellState extends State<HomeShell> {
   ({String version, String notes, bool apkAvailable, String apkUrl})? _availableUpdate;
 
   static const _tabSlugs = _appTabSlugs;
+
+  static const List<_NavDestination> _navItems = [
+    _NavDestination(
+      slug: 'activities',
+      label: 'Activities',
+      icon: Icons.directions_walk_outlined,
+      selectedIcon: Icons.directions_walk,
+    ),
+    _NavDestination(
+      slug: 'cities',
+      label: 'Cities',
+      icon: Icons.location_city_outlined,
+      selectedIcon: Icons.location_city,
+    ),
+    _NavDestination(
+      slug: 'streets',
+      label: 'Streets',
+      icon: Icons.my_location_outlined,
+      selectedIcon: Icons.my_location,
+    ),
+    _NavDestination(
+      slug: 'routes',
+      label: 'Routes',
+      icon: Icons.route_outlined,
+      selectedIcon: Icons.route,
+    ),
+    _NavDestination(
+      slug: 'lifemap',
+      label: 'LifeMap',
+      icon: Icons.public_outlined,
+      selectedIcon: Icons.public,
+    ),
+    if (kIsWeb)
+      _NavDestination(
+        slug: 'strava',
+        label: 'Strava',
+        icon: Icons.sync_outlined,
+        selectedIcon: Icons.sync,
+      ),
+    _NavDestination(
+      slug: 'admin',
+      label: 'Admin',
+      icon: Icons.admin_panel_settings_outlined,
+      selectedIcon: Icons.admin_panel_settings,
+    ),
+  ];
 
   @override
   void initState() {
@@ -188,14 +327,19 @@ class _HomeShellState extends State<HomeShell> {
     } catch (_) {}
   }
 
+  void _selectTab(int index) {
+    if (index < 0 || index >= _pages.length) return;
+    setState(() => _selectedIndex = index);
+    savePref('active_tab', _tabSlugs[index]);
+    SystemNavigator.routeInformationUpdated(
+      uri: Uri(path: '/${_tabSlugs[index]}'),
+    );
+  }
+
   void _onTabIndexRequested() {
     final idx = tabIndexNotifier.value;
     if (idx != null && idx >= 0 && idx < _pages.length) {
-      setState(() => _selectedIndex = idx);
-      savePref('active_tab', _tabSlugs[idx]);
-      SystemNavigator.routeInformationUpdated(
-        uri: Uri(path: '/${_tabSlugs[idx]}'),
-      );
+      _selectTab(idx);
       tabIndexNotifier.value = null;
     }
   }
@@ -219,105 +363,218 @@ class _HomeShellState extends State<HomeShell> {
     const AdminPage(apiBaseUrl: apiBaseUrl),
   ];
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              if (_availableUpdate != null)
-                MaterialBanner(
-                  content: Text(
-                    'Update available (${_availableUpdate!.version}): ${_availableUpdate!.notes}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  leading: const Icon(Icons.system_update),
-                  actions: [
-                    TextButton(
-                      onPressed: () => setState(() => _availableUpdate = null),
-                      child: const Text('Later'),
-                    ),
-                    FilledButton(
-                      onPressed: () {
-                        if (kIsWeb) {
-                          reloadWebApp();
-                        } else if (_availableUpdate!.apkAvailable) {
-                          downloadGpxUrl(_availableUpdate!.apkUrl);
-                        }
-                      },
-                      child: Text(kIsWeb ? 'Reload' : 'Download APK'),
-                    ),
-                  ],
+  void _showMobileMoreSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (int i = 4; i < _navItems.length; i++)
+              ListTile(
+                leading: Icon(
+                  _selectedIndex == i ? _navItems[i].selectedIcon : _navItems[i].icon,
+                  color: _selectedIndex == i ? Theme.of(context).colorScheme.primary : null,
                 ),
-              Expanded(child: _pages[_selectedIndex]),
-            ],
-          ),
-          Positioned(
-            right: 12,
-            bottom: 12,
-            child: ValueListenableBuilder<ThemeMode>(
+                title: Text(
+                  _navItems[i].label,
+                  style: TextStyle(
+                    fontWeight: _selectedIndex == i ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+                selected: _selectedIndex == i,
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _selectTab(i);
+                },
+              ),
+            const Divider(height: 1),
+            ValueListenableBuilder<ThemeMode>(
               valueListenable: themeModeNotifier,
-              builder: (context, mode, _) {
+              builder: (_, mode, _) {
                 final isDark = mode == ThemeMode.dark;
-                return FloatingActionButton.small(
-                  heroTag: 'theme_toggle',
-                  tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-                  onPressed: () {
-                    final next = isDark ? ThemeMode.light : ThemeMode.dark;
+                return SwitchListTile(
+                  secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode),
+                  title: const Text('Dark Mode'),
+                  value: isDark,
+                  onChanged: (val) {
+                    final next = val ? ThemeMode.dark : ThemeMode.light;
                     themeModeNotifier.value = next;
                     saveThemeMode(next);
                   },
-                  child: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
                 );
               },
             ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: (index) {
-          setState(() => _selectedIndex = index);
-          savePref('active_tab', _tabSlugs[index]);
-          SystemNavigator.routeInformationUpdated(
-            uri: Uri(path: '/${_tabSlugs[index]}'),
-          );
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.directions_walk),
-            label: 'Activities',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.location_city),
-            label: 'Cities',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.my_location),
-            label: 'Street Check',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.route),
-            label: 'Routes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.public),
-            label: 'LifeMap',
-          ),
-          if (kIsWeb)
-            NavigationDestination(
-              icon: Icon(Icons.sync),
-              label: 'Strava Sync',
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Streets Tracker v$appVersion',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-          NavigationDestination(
-            icon: Icon(Icons.admin_panel_settings),
-            label: 'Admin',
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Column(
+      children: [
+        if (_availableUpdate != null)
+          MaterialBanner(
+            content: Text(
+              'Update available (${_availableUpdate!.version}): ${_availableUpdate!.notes}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            leading: const Icon(Icons.system_update),
+            actions: [
+              TextButton(
+                onPressed: () => setState(() => _availableUpdate = null),
+                child: const Text('Later'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (kIsWeb) {
+                    reloadWebApp();
+                  } else if (_availableUpdate!.apkAvailable) {
+                    downloadGpxUrl(_availableUpdate!.apkUrl);
+                  }
+                },
+                child: Text(kIsWeb ? 'Reload' : 'Download APK'),
+              ),
+            ],
+          ),
+        Expanded(child: _pages[_selectedIndex]),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= 840;
+        if (isDesktop) {
+          return Scaffold(
+            body: Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: _selectTab,
+                  labelType: NavigationRailLabelType.all,
+                  minWidth: 76,
+                  leading: Padding(
+                    padding: const EdgeInsets.only(top: 10, bottom: 14),
+                    child: Tooltip(
+                      message: 'Streets Tracker v$appVersion',
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.explore,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                  ),
+                  destinations: [
+                    for (final item in _navItems)
+                      NavigationRailDestination(
+                        icon: Icon(item.icon),
+                        selectedIcon: Icon(item.selectedIcon),
+                        label: Text(item.label),
+                      ),
+                  ],
+                  trailing: Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: ValueListenableBuilder<ThemeMode>(
+                          valueListenable: themeModeNotifier,
+                          builder: (_, mode, _) {
+                            final isDark = mode == ThemeMode.dark;
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+                                  tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                                  onPressed: () {
+                                    final next = isDark ? ThemeMode.light : ThemeMode.dark;
+                                    themeModeNotifier.value = next;
+                                    saveThemeMode(next);
+                                  },
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'v$appVersion',
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const VerticalDivider(width: 1, thickness: 1),
+                Expanded(child: content),
+              ],
+            ),
+          );
+        }
+
+        final mobileSelected = _selectedIndex < 4 ? _selectedIndex : 4;
+        return Scaffold(
+          body: content,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: mobileSelected,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            onDestinationSelected: (index) {
+              if (index < 4) {
+                _selectTab(index);
+              } else {
+                _showMobileMoreSheet(context);
+              }
+            },
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.directions_walk_outlined),
+                selectedIcon: Icon(Icons.directions_walk),
+                label: 'Activities',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.location_city_outlined),
+                selectedIcon: Icon(Icons.location_city),
+                label: 'Cities',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.my_location_outlined),
+                selectedIcon: Icon(Icons.my_location),
+                label: 'Streets',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.route_outlined),
+                selectedIcon: Icon(Icons.route),
+                label: 'Routes',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.apps_outlined),
+                selectedIcon: Icon(Icons.apps),
+                label: 'More',
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -88,27 +88,52 @@ class _LifeMapPageState extends State<LifeMapPage> {
               ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final map = FlutterMap(
-                      options: MapOptions(initialCenter: center, initialZoom: 6),
+                    final map = Stack(
                       children: [
-                        TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.streetstracker.mobile',
+                        FlutterMap(
+                          options: MapOptions(initialCenter: center, initialZoom: 6),
+                          children: [
+                            TileLayer(
+                              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                              userAgentPackageName: 'com.streetstracker.mobile',
+                            ),
+                            PolylineLayer(
+                              polylines: _tracks
+                                  .map((t) => Polyline(
+                                        points: t,
+                                        strokeWidth: 2.5,
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.72),
+                                      ))
+                                  .toList(),
+                            ),
+                          ],
                         ),
-                        PolylineLayer(
-                          polylines: _tracks
-                              .map((t) => Polyline(
-                                    points: t,
-                                    strokeWidth: 2.5,
-                                    color: Colors.blueAccent.withValues(alpha: 0.7),
-                                  ))
-                              .toList(),
+                        Positioned(
+                          left: 12,
+                          bottom: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              '${_tracks.length} tracks • ${_almostFinished.length} almost finished',
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+                            ),
+                          ),
                         ),
                       ],
                     );
                     if (!_showSidebar) return map;
+                    final isWide = constraints.maxWidth >= 720;
                     final panel = Card(
-                      margin: const EdgeInsets.all(8),
+                      margin: EdgeInsets.only(
+                        left: isWide ? 8 : 10,
+                        right: 10,
+                        top: isWide ? 8 : 6,
+                        bottom: 10,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -130,6 +155,15 @@ class _LifeMapPageState extends State<LifeMapPage> {
                                       return ListTile(
                                         dense: true,
                                         title: Text(s.name, style: const TextStyle(fontSize: 13)),
+                                        subtitle: Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: LinearProgressIndicator(
+                                            value: (s.pct / 100.0).clamp(0.0, 1.0),
+                                            minHeight: 4,
+                                            borderRadius: BorderRadius.circular(4),
+                                            color: Colors.orange,
+                                          ),
+                                        ),
                                         trailing: Text(
                                           '${s.pct}%',
                                           style: const TextStyle(
@@ -144,11 +178,11 @@ class _LifeMapPageState extends State<LifeMapPage> {
                         ],
                       ),
                     );
-                    if (constraints.maxWidth >= 720) {
+                    if (isWide) {
                       return Row(
                         children: [
                           Expanded(child: map),
-                          SizedBox(width: 280, child: panel),
+                          SizedBox(width: 300, child: panel),
                         ],
                       );
                     }
