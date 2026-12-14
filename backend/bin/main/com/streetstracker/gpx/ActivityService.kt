@@ -160,7 +160,7 @@ class ActivityService(
                 .joinToString("") { "%02x".format(it) }
 
             val exists = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activities WHERE file_hash = ?",
+                "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND started_at IS NOT NULL",
                 Int::class.java,
                 hash
             ) ?: 0
@@ -171,6 +171,7 @@ class ActivityService(
                 recordIgnored(fileName, "Duplicate file hash", bytes)
                 continue
             }
+            jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
 
             val lower = fileName.lowercase()
             val parsed = runCatching {
@@ -206,6 +207,20 @@ class ActivityService(
                 invalid++
                 recordIgnored(fileName, "Non-walking activity type: ${parsed.activityType ?: "unknown"}", bytes)
                 continue
+            }
+            if (parsed.startedAt != null) {
+                val duplicateByTime = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM activities WHERE started_at IS NOT NULL AND ABS(EXTRACT(EPOCH FROM (started_at - ?))) < 2",
+                    Int::class.java,
+                    Timestamp.from(parsed.startedAt)
+                ) ?: 0
+                if (duplicateByTime > 0) {
+                    org.slf4j.LoggerFactory.getLogger(ActivityService::class.java)
+                        .info("Upload skipped (duplicate timestamp {}): {}", parsed.startedAt, fileName)
+                    duplicates++
+                    recordIgnored(fileName, "Duplicate activity timestamp (${parsed.startedAt})", bytes)
+                    continue
+                }
             }
 
             val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
