@@ -353,9 +353,9 @@ class RouteOptimizerService(
                     }
                 } else 0.0
                 val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.5..0.99) {
-                    if (normalizedMode == "complete") 1000.0 else 500.0
+                    if (normalizedMode == "complete" || isLocalMode) 1200.0 else 500.0
                 } else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) {
-                    if (normalizedMode == "complete") 400.0 else 200.0
+                    if (normalizedMode == "complete" || isLocalMode) 500.0 else 200.0
                 } else 0.0
                 val localRingScore = if (isLocalMode && midPt != null) {
                     if (dStart <= localRingM) {
@@ -376,8 +376,8 @@ class RouteOptimizerService(
                 val distToStartPenalty = if (isCompleteNMode && midPt != null) {
                     haversineMeters(startLat, startLon, midPt.lat, midPt.lon) * 0.05
                 } else 0.0
-                val shortStreetBonus = if (isCompleteNMode && !alreadyInRoute && edge.uncoveredLengthM > 0.0) {
-                    (300.0 - edge.lengthM).coerceAtLeast(0.0) * 2.0
+                val shortStreetBonus = if ((isCompleteNMode || isLocalMode) && !alreadyInRoute && edge.uncoveredLengthM > 0.0) {
+                    (300.0 - edge.lengthM).coerceAtLeast(0.0) * 2.5
                 } else 0.0
                 val longStreetPenalty = if (isCompleteNMode && !alreadyInRoute && edge.streetName.isNotBlank()) {
                     ((streetTotalUncovered[edge.streetName] ?: 0.0) - longStreetThreshold).coerceAtLeast(0.0) * 0.8
