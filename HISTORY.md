@@ -204,6 +204,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Fixed `RouteOptimizerService.optimizeRoute` to pass `requestedStreets` (instead of `null`) to `optimizeFromSegments` when `mode == "complete_city"`.
 - Strengthened `localRingScore` in `RouteOptimizerService` (`Fill local area` mode) so the route stays strictly in concentric rings around Start before expanding outward.
 - Extracted `RouteModeStrategy` pattern into `RouteModeStrategy.kt` (`CompleteStreetsStrategy`, `MinRepeatStrategy`, `FillLocalAreaStrategy`, `PointToPointStrategy`, `CompleteNStreetsStrategy`, `CompleteCityStrategy`) and wired `RouteOptimizerService` to use `RouteModeStrategies.resolve(mode)`.
+- Increased `startBias` in `RouteOptimizerService.findBridgeToUncovered` (`0.5` -> `3.0`) and prioritized `minStartDist * 100.0 + d` over up to 80 candidates when `preferCloseToStart` is enabled so `Fill local area` bridges to the closest uncovered streets to Start first.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -247,5 +248,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Fixed `RouteOptimizerService.optimizeRoute` to pass `requestedStreets` (instead of `null`) to `optimizeFromSegments` when `mode == "complete_city"`.
 - Strengthened `localRingScore` in `RouteOptimizerService` (`Fill local area` mode) so the route stays strictly in concentric rings around Start before expanding outward.
 - Extracted `RouteModeStrategy` pattern into `RouteModeStrategy.kt` (`CompleteStreetsStrategy`, `MinRepeatStrategy`, `FillLocalAreaStrategy`, `PointToPointStrategy`, `CompleteNStreetsStrategy`, `CompleteCityStrategy`) and wired `RouteOptimizerService` to use `RouteModeStrategies.resolve(mode)`.
+- Increased `startBias` in `RouteOptimizerService.findBridgeToUncovered` (`0.5` -> `3.0`) and prioritized `minStartDist * 100.0 + d` over up to 80 candidates when `preferCloseToStart` is enabled so `Fill local area` bridges to the closest uncovered streets to Start first.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.

@@ -859,13 +859,13 @@ class RouteOptimizerService(
                         val pt = if (e.points.isNotEmpty()) e.points[e.points.size / 2] else TrackPoint(startLat, startLon)
                         haversineMeters(startLat, startLon, pt.lat, pt.lon)
                     }
-                    val combinedScore = minStartDist * 12.0 + d
+                    val combinedScore = minStartDist * 100.0 + d
                     if (combinedScore < bestLocalScore) {
                         bestLocalScore = combinedScore
                         bestLocalPath = path
                     }
                     candidatesEvaluated++
-                    if (candidatesEvaluated >= 24) {
+                    if (candidatesEvaluated >= 80) {
                         return bestLocalPath!!
                     }
                 }
@@ -876,7 +876,7 @@ class RouteOptimizerService(
                 if (nd > remainingBudgetM) continue
                 val startBias = if (preferCloseToStart && edge.points.isNotEmpty()) {
                     val pt = edge.points.last()
-                    haversineMeters(startLat, startLon, pt.lat, pt.lon) * 0.5
+                    haversineMeters(startLat, startLon, pt.lat, pt.lon) * 3.0
                 } else 0.0
                 val weight = (when {
                     edge.segmentId in visitedSegmentIds -> edge.lengthM * 25.0
