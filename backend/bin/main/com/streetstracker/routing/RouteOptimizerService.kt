@@ -340,7 +340,7 @@ class RouteOptimizerService(
                 }
                 val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * (if (normalizedMode == "no_repeat") 20.0 else 5.0) else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
-                val deadEndPenalty = if (isDeadEnd) edge.lengthM * (if (normalizedMode == "no_repeat") 12.0 else 3.0) else 0.0
+                val deadEndPenalty = if (isDeadEnd && (alreadyInRoute || edge.uncoveredLengthM <= 0.0)) edge.lengthM * (if (normalizedMode == "no_repeat") 12.0 else 3.0) else 0.0
                 val midPt = if (edge.points.isNotEmpty()) edge.points[edge.points.size / 2] else null
                 val dStart = if (isLocalMode && midPt != null) {
                     haversineMeters(startLat, startLon, midPt.lat, midPt.lon)
@@ -859,7 +859,7 @@ class RouteOptimizerService(
                         val pt = if (e.points.isNotEmpty()) e.points[e.points.size / 2] else TrackPoint(startLat, startLon)
                         haversineMeters(startLat, startLon, pt.lat, pt.lon)
                     }
-                    val combinedScore = minStartDist * 100.0 + d
+                    val combinedScore = minStartDist * 1.5 + d * 2.0
                     if (combinedScore < bestLocalScore) {
                         bestLocalScore = combinedScore
                         bestLocalPath = path
