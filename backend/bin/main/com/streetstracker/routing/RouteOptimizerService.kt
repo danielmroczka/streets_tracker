@@ -121,9 +121,9 @@ class RouteOptimizerService(
             }.getOrDefault(50)
         } else null
         val requestedStreets = if (isCompleteCity) {
-            (cityIncompleteCount ?: 50).coerceIn(1, 500)
+            (cityIncompleteCount ?: 50).coerceIn(1, 5000)
         } else {
-            (targetStreets ?: 5).coerceIn(1, 100)
+            (targetStreets ?: 5).coerceIn(1, 5000)
         }
         val searchRadiusM = if (hasExplicitEnd) {
             max(max(1500.0, clampedTargetKm * 650.0), directDistM * 0.65 + 1500.0)
@@ -256,7 +256,7 @@ class RouteOptimizerService(
 
         val normalizedMode = mode.lowercase()
         val isCompleteNMode = normalizedMode == "complete_n" || normalizedMode == "complete_city"
-        val requestedStreets = (targetStreets ?: 5).coerceIn(1, 100)
+        val requestedStreets = (targetStreets ?: 5).coerceIn(1, 5000)
         val isLocalMode = normalizedMode == "local"
         var localRingM = 350.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
