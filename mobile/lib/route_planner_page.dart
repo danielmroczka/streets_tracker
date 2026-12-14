@@ -353,8 +353,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         if (raw.length < limit) break;
       }
 
-      // Stage 2: refine walked roads with high precision
-      if (mounted && _showWalkedRoads && gen == _walkedLoadGen && _walkedSegments.isNotEmpty) {
+      // Stage 2: refine walked roads with higher precision (skip when too many segments to avoid UI freeze)
+      if (mounted && _showWalkedRoads && gen == _walkedLoadGen && _walkedSegments.isNotEmpty && _walkedSegments.length <= 800) {
         final fineSegments = <List<LatLng>>[];
         int fineOffset = 0;
         while (mounted && _showWalkedRoads && gen == _walkedLoadGen && fineOffset < maxSegments) {
@@ -365,7 +365,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
               'radiusM': radiusM.round().toString(),
               'limit': nextBatch.toString(),
               'offset': fineOffset.toString(),
-              'tolerance': '0.00001',
+              'tolerance': '0.00005',
             },
           );
           final fineRes = await http.get(fineUri);
