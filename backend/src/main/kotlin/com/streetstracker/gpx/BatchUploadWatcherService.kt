@@ -239,7 +239,17 @@ class BatchUploadWatcherService(
                     log.warn("Batch upload skipped ({}): {}", reason, file.fileName)
                     recordError(file.fileName.toString(), reason)
                 } else if (exists == 0) {
-                    jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
+                    val duplicateByTime = if (parsed.startedAt != null) {
+                        jdbcTemplate.queryForObject(
+                            "SELECT COUNT(*) FROM activities WHERE started_at IS NOT NULL AND ABS(EXTRACT(EPOCH FROM (started_at - ?))) < 2",
+                            Int::class.java,
+                            Timestamp.from(parsed.startedAt)
+                        ) ?: 0
+                    } else 0
+                    if (duplicateByTime > 0) {
+                        log.info("Batch upload skipped (duplicate timestamp {}): {}", parsed.startedAt, file.fileName)
+                    } else {
+                        jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
                     val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
                         "${it.lon} ${it.lat}"
                     }
@@ -262,6 +272,7 @@ class BatchUploadWatcherService(
                         wkt
                     )
                     if (insertedId != null) importedIds.add(insertedId)
+                    }
                 }
 
                 Files.move(file, completedDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)

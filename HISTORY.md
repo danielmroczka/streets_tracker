@@ -192,6 +192,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Fixed GPX timestamp parsing in `GpxParser` to support ISO-8601 timestamps without timezone offset (e.g. `2026-12-06T14:48:12` from `gpx.py`), falling back to `OffsetDateTime` and `LocalDateTime` (UTC).
 - Added the same timestamp parsing fallback to `TcxParser` and updated `ActivityService.uploadFiles` and `BatchUploadWatcherService` to automatically replace existing `started_at IS NULL` records when re-uploading the same file hash.
 - Updated `BatchUploadWatcherService` to log and record an error when an activity is skipped due to unsupported or missing `<type>` (keeping `ActivityTypeFilter` strict for `null`/unknown types).
+- Added cross-format duplicate detection by `started_at` (±2 seconds) in `ActivityService.uploadFiles` and `BatchUploadWatcherService` so uploading the same activity as `.fit` after `.gpx` (or vice versa) is skipped.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -223,5 +224,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Fixed GPX timestamp parsing in `GpxParser` to support ISO-8601 timestamps without timezone offset (e.g. `2026-12-06T14:48:12` from `gpx.py`), falling back to `OffsetDateTime` and `LocalDateTime` (UTC).
 - Added the same timestamp parsing fallback to `TcxParser` and updated `ActivityService.uploadFiles` and `BatchUploadWatcherService` to automatically replace existing `started_at IS NULL` records when re-uploading the same file hash.
 - Updated `BatchUploadWatcherService` to log and record an error when an activity is skipped due to unsupported or missing `<type>` (keeping `ActivityTypeFilter` strict for `null`/unknown types).
+- Added cross-format duplicate detection by `started_at` (±2 seconds) in `ActivityService.uploadFiles` and `BatchUploadWatcherService` so uploading the same activity as `.fit` after `.gpx` (or vice versa) is skipped.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
