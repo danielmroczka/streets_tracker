@@ -153,7 +153,7 @@ class RouteOptimizerService(
             variant = variant,
             waypoints = waypoints,
             mode = mode,
-            targetStreets = targetStreets
+            targetStreets = if (isCompleteCity) requestedStreets else targetStreets
         )
     }
 
