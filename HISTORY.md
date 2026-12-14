@@ -206,6 +206,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Extracted `RouteModeStrategy` pattern into `RouteModeStrategy.kt` (`CompleteStreetsStrategy`, `MinRepeatStrategy`, `FillLocalAreaStrategy`, `PointToPointStrategy`, `CompleteNStreetsStrategy`, `CompleteCityStrategy`) and wired `RouteOptimizerService` to use `RouteModeStrategies.resolve(mode)`.
 - Increased `startBias` in `RouteOptimizerService.findBridgeToUncovered` (`0.5` -> `3.0`) and prioritized `minStartDist * 100.0 + d` over up to 80 candidates when `preferCloseToStart` is enabled so `Fill local area` bridges to the closest uncovered streets to Start first.
 - Added low-hanging fruit bonuses (`nearCompletionBonus` up to `1200.0` and `shortStreetBonus` up to `750.0`) for `Fill local area` in `RouteOptimizerService` to prioritize finishing nearby short/almost-completed streets.
+- Added sequence numbers (`1, 2, 3...`) alongside direction arrows on calculated routes in `RoutePlannerPage`.
+- Fixed `RouteOptimizerService` to not penalize uncovered dead-end segments (so streets like `Zaszkolna` and `Wincentego` are completed) and balanced `findBridgeToUncovered` (`minStartDist * 1.5 + d * 2.0`) to prevent ping-ponging across the map.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -251,5 +253,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Extracted `RouteModeStrategy` pattern into `RouteModeStrategy.kt` (`CompleteStreetsStrategy`, `MinRepeatStrategy`, `FillLocalAreaStrategy`, `PointToPointStrategy`, `CompleteNStreetsStrategy`, `CompleteCityStrategy`) and wired `RouteOptimizerService` to use `RouteModeStrategies.resolve(mode)`.
 - Increased `startBias` in `RouteOptimizerService.findBridgeToUncovered` (`0.5` -> `3.0`) and prioritized `minStartDist * 100.0 + d` over up to 80 candidates when `preferCloseToStart` is enabled so `Fill local area` bridges to the closest uncovered streets to Start first.
 - Added low-hanging fruit bonuses (`nearCompletionBonus` up to `1200.0` and `shortStreetBonus` up to `750.0`) for `Fill local area` in `RouteOptimizerService` to prioritize finishing nearby short/almost-completed streets.
+- Added sequence numbers (`1, 2, 3...`) alongside direction arrows on calculated routes in `RoutePlannerPage`.
+- Fixed `RouteOptimizerService` to not penalize uncovered dead-end segments (so streets like `Zaszkolna` and `Wincentego` are completed) and balanced `findBridgeToUncovered` (`minStartDist * 1.5 + d * 2.0`) to prevent ping-ponging across the map.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.

@@ -1233,23 +1233,53 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         ),
                       ),
                     if (_routePoints.length >= 2)
-                      for (int i = 1; i < _routePoints.length; i += math.max(1, _routePoints.length ~/ 12))
+                      for (int i = 1, stepNum = 1;
+                          i < _routePoints.length;
+                          i += math.max(1, _routePoints.length ~/ 12), stepNum++)
                         Marker(
                           point: _routePoints[i],
-                          width: 20,
-                          height: 20,
-                          child: Transform.rotate(
-                            angle: math.atan2(
-                              _routePoints[i].longitude - _routePoints[i - 1].longitude,
-                              _routePoints[i].latitude - _routePoints[i - 1].latitude,
-                            ),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.55),
-                                shape: BoxShape.circle,
+                          width: 30,
+                          height: 30,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
+                            children: [
+                              Transform.rotate(
+                                angle: math.atan2(
+                                  _routePoints[i].longitude - _routePoints[i - 1].longitude,
+                                  _routePoints[i].latitude - _routePoints[i - 1].latitude,
+                                ),
+                                child: Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.55),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.navigation, color: Colors.white, size: 13),
+                                ),
                               ),
-                              child: const Icon(Icons.navigation, color: Colors.white, size: 13),
-                            ),
+                              Positioned(
+                                top: -2,
+                                right: -2,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: Colors.deepOrange,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.white, width: 1),
+                                  ),
+                                  child: Text(
+                                    '$stepNum',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                     if (double.tryParse(_startLatController.text) != null &&
