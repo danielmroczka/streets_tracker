@@ -254,8 +254,9 @@ class RouteOptimizerService(
         var lastSegmentId: Long? = null
         var lastStreetName: String? = null
 
-        val normalizedMode = mode.lowercase()
-        val isCompleteNMode = normalizedMode == "complete_n" || normalizedMode == "complete_city"
+        val strategy = RouteModeStrategies.resolve(mode)
+        val normalizedMode = strategy.modeKey
+        val isCompleteNMode = strategy.isCompleteNLike
         val requestedStreets = (targetStreets ?: 5).coerceIn(1, 5000)
         val isLocalMode = normalizedMode == "local"
         var localRingM = 350.0
@@ -358,9 +359,9 @@ class RouteOptimizerService(
                 } else 0.0
                 val localRingScore = if (isLocalMode && midPt != null) {
                     if (dStart <= localRingM) {
-                        (localRingM - dStart) * 6.0 + 800.0
+                        (localRingM - dStart) * 10.0 + 1200.0
                     } else {
-                        -((dStart - localRingM) * 45.0)
+                        -((dStart - localRingM) * 120.0)
                     }
                 } else 0.0
                 val detourPenalty = if (normalizedMode == "point_to_point" && hasExplicitEnd) {
@@ -391,13 +392,8 @@ class RouteOptimizerService(
             }
 
             if (bestEdge == null) break
-            // Stop exploring once we've reached target distance (or -5% when explicit end is set and no new streets remain)
-            if (isCompleteNMode) {
-                if (completedStreetSet.size >= requestedStreets) break
-            } else {
-                if (!hasExplicitEnd && currentDistM >= targetM) break
-                if (hasExplicitEnd && currentDistM >= targetM * 0.95 && bestScore <= 0.0) break
-                if (normalizedMode == "point_to_point" && hasExplicitEnd && currentKey == targetKey && bestScore <= 0.0) break
+            if (strategy.isGoalReached(currentDistM, targetM, hasExplicitEnd, currentKey, targetKey, bestScore, completedStreetSet.size, requestedStreets)) {
+                break
             }
 
             if (bestScore <= 0.0 || (bestEdge.segmentId in visitedSegmentIds && bestEdge.segmentId == lastSegmentId)) {
@@ -406,7 +402,7 @@ class RouteOptimizerService(
                     fromKey = currentKey,
                     startLat = startLat,
                     startLon = startLon,
-                    preferCloseToStart = isLocalMode || isCompleteNMode,
+                    preferCloseToStart = strategy.preferCloseToStart,
                     hasExplicitEnd = hasExplicitEnd,
                     distToTarget = distToTarget,
                     visitedSegmentIds = visitedSegmentIds,

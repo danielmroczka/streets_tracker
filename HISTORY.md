@@ -202,6 +202,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Raised `targetStreets` cap in `RouteOptimizerService` (`optimizeRoute` & `optimizeFromSegments`) from `100` to `5000` so `complete_n` and `complete_city` can target large street counts (e.g., 1000).
 - Renamed `Routes` action button from `Generate` to `Calculate` in `RoutePlannerPage` and updated `pages_widget_test.dart`.
 - Fixed `RouteOptimizerService.optimizeRoute` to pass `requestedStreets` (instead of `null`) to `optimizeFromSegments` when `mode == "complete_city"`.
+- Strengthened `localRingScore` in `RouteOptimizerService` (`Fill local area` mode) so the route stays strictly in concentric rings around Start before expanding outward.
+- Extracted `RouteModeStrategy` pattern into `RouteModeStrategy.kt` (`CompleteStreetsStrategy`, `MinRepeatStrategy`, `FillLocalAreaStrategy`, `PointToPointStrategy`, `CompleteNStreetsStrategy`, `CompleteCityStrategy`) and wired `RouteOptimizerService` to use `RouteModeStrategies.resolve(mode)`.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -243,5 +245,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Raised `targetStreets` cap in `RouteOptimizerService` (`optimizeRoute` & `optimizeFromSegments`) from `100` to `5000` so `complete_n` and `complete_city` can target large street counts (e.g., 1000).
 - Renamed `Routes` action button from `Generate` to `Calculate` in `RoutePlannerPage` and updated `pages_widget_test.dart`.
 - Fixed `RouteOptimizerService.optimizeRoute` to pass `requestedStreets` (instead of `null`) to `optimizeFromSegments` when `mode == "complete_city"`.
+- Strengthened `localRingScore` in `RouteOptimizerService` (`Fill local area` mode) so the route stays strictly in concentric rings around Start before expanding outward.
+- Extracted `RouteModeStrategy` pattern into `RouteModeStrategy.kt` (`CompleteStreetsStrategy`, `MinRepeatStrategy`, `FillLocalAreaStrategy`, `PointToPointStrategy`, `CompleteNStreetsStrategy`, `CompleteCityStrategy`) and wired `RouteOptimizerService` to use `RouteModeStrategies.resolve(mode)`.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
