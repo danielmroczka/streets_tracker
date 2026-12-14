@@ -1000,7 +1000,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.route, size: 17),
-                      label: const Text('Generate'),
+                      label: const Text('Calculate'),
                     ),
                     ];
                     if (isSingleRowWide) {
