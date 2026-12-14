@@ -248,7 +248,7 @@ class StreetCoverageService(
                                             ?
                                         ) AS union_geom
                                         FROM activities act
-                                        WHERE seg.geom && ST_Expand(act.geom, 0.0004)
+                                        WHERE act.geom && ST_Expand(seg.geom, 0.0004)
                                           AND ST_DWithin(seg.geom, act.geom, ?)
                                           AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
                                     ) buffered ON buffered.union_geom IS NOT NULL
@@ -270,7 +270,7 @@ class StreetCoverageService(
                                 }
                                 val runChunkWithTimeout = {
                                     jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
-                                        conn.createStatement().use { it.execute("SET statement_timeout = 30000") }
+                                        conn.createStatement().use { it.execute("SET statement_timeout = 10000") }
                                         try {
                                             conn.prepareStatement(sql).use { ps ->
                                                 params.forEachIndexed { idx, v -> ps.setObject(idx + 1, v) }
@@ -358,7 +358,7 @@ class StreetCoverageService(
                                                 ?
                                             ) AS union_geom
                                             FROM activities act
-                                            WHERE seg.geom && ST_Expand(act.geom, 0.0004)
+                                            WHERE act.geom && ST_Expand(seg.geom, 0.0004)
                                               AND ST_DWithin(seg.geom, act.geom, ?)
                                               AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
                                         ) buffered ON buffered.union_geom IS NOT NULL
