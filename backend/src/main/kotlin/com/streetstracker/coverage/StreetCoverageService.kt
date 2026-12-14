@@ -2,6 +2,7 @@ package com.streetstracker.coverage
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.admin.RuntimeConfigService
+import com.streetstracker.events.ActivitiesDeletedEvent
 import com.streetstracker.events.ActivitiesImportedEvent
 import com.streetstracker.events.CoverageUpdatedEvent
 import com.streetstracker.gpx.TrackPoint
@@ -539,6 +540,65 @@ class StreetCoverageService(
     fun onActivitiesImported(event: ActivitiesImportedEvent) {
         if (event.activityIds.isEmpty()) return
         recalculateForActivityIdsAsync(event.activityIds)
+    }
+
+    @EventListener
+    fun onActivitiesDeleted(event: ActivitiesDeletedEvent) {
+        if (event.affectedSegmentIds.isEmpty()) return
+        Thread.startVirtualThread {
+            if (!recalculating.compareAndSet(false, true)) return@startVirtualThread
+            try {
+                val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
+                val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
+                val quadSegs = runtimeConfigService.getRecalcQuadSegs()
+                for (chunk in event.affectedSegmentIds.chunked(200)) {
+                    val placeholders = chunk.joinToString(",") { "?" }
+                    jdbcTemplate.update(
+                        "DELETE FROM street_coverage WHERE segment_id IN ($placeholders)",
+                        *chunk.toTypedArray()
+                    )
+                    jdbcTemplate.update(
+                        """
+                        INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
+                        SELECT
+                            seg.id,
+                            LEAST(1.0, COALESCE(
+                                ST_Length(ST_Intersection(seg.geom, buffered.union_geom)::geography) / NULLIF(seg.length_m, 0),
+                                0.0
+                            )),
+                            ST_Intersection(seg.geom, buffered.union_geom),
+                            NOW()
+                        FROM street_segments seg
+                        JOIN LATERAL (
+                            SELECT ST_Buffer(
+                                ST_Collect(
+                                    ST_SimplifyPreserveTopology(
+                                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                        0.00003
+                                    )
+                                ),
+                                ?,
+                                ?
+                            ) AS union_geom
+                            FROM activities act
+                            WHERE act.geom && ST_Expand(seg.geom, 0.0004)
+                              AND ST_DWithin(seg.geom, act.geom, ?)
+                              AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+                        ) buffered ON buffered.union_geom IS NOT NULL
+                        WHERE seg.id IN ($placeholders)
+                        ON CONFLICT (segment_id) DO UPDATE SET
+                            covered_ratio = EXCLUDED.covered_ratio,
+                            covered_geom = EXCLUDED.covered_geom,
+                            updated_at = NOW()
+                        """.trimIndent(),
+                        bufferDeg, quadSegs, dWithinDeg, *chunk.toTypedArray()
+                    )
+                }
+                eventPublisher?.publishEvent(CoverageUpdatedEvent)
+            } finally {
+                recalculating.set(false)
+            }
+        }
     }
 
     fun recalculateForActivityIdsAsync(activityIds: List<Long>) {

@@ -1713,6 +1713,12 @@
     "queryAllDeclaredMethods": true,
     "methods": [
       {
+        "name": "onActivitiesDeleted",
+        "parameterTypes": [
+          "com.streetstracker.events.ActivitiesDeletedEvent"
+        ]
+      },
+      {
         "name": "onActivitiesImported",
         "parameterTypes": [
           "com.streetstracker.events.ActivitiesImportedEvent"

@@ -1,5 +1,6 @@
 package com.streetstracker.gpx
 
+import com.streetstracker.events.ActivitiesDeletedEvent
 import com.streetstracker.events.ActivitiesImportedEvent
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -146,6 +147,25 @@ class ActivityServiceTest {
 
         `when`(jdbc.update(eq("DELETE FROM activities WHERE id IN (?,?)"), eq(10L), eq(20L))).thenReturn(2)
         assertEquals(2, service.deleteActivities(listOf(10L, 20L)))
+    }
+
+    @Test
+    fun `deleteActivities publishes ActivitiesDeletedEvent when segments are affected`() {
+        val jdbc = mock(JdbcTemplate::class.java)
+        val publisher = mock(ApplicationEventPublisher::class.java)
+        val service = ActivityService(jdbc, GpxParser(), TcxParser(), publisher)
+
+        `when`(
+            jdbc.query(
+                anyString(),
+                any<RowMapper<Long>>(),
+                eq(10L)
+            )
+        ).thenReturn(listOf(100L, 200L))
+        `when`(jdbc.update(eq("DELETE FROM activities WHERE id IN (?)"), eq(10L))).thenReturn(1)
+
+        assertEquals(1, service.deleteActivities(listOf(10L)))
+        verify(publisher).publishEvent(ActivitiesDeletedEvent(listOf(100L, 200L)))
     }
 
     @Test

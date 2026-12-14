@@ -54,7 +54,7 @@ void main() {
     expect(find.text('Route Optimizer'), findsOneWidget);
     expect(find.text('Complete streets'), findsOneWidget);
     expect(find.text('5.0'), findsOneWidget);
-    expect(find.text('Optimize'), findsOneWidget);
+    expect(find.text('Generate'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Collapse controls (maximize map)'));
     await tester.pump();

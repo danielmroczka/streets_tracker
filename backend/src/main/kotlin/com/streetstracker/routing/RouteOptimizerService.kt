@@ -94,8 +94,37 @@ class RouteOptimizerService(
         val clampedTargetKm = targetKm.coerceIn(0.5, maxRouteKm)
         val hasExplicitEnd = endLat != null && endLon != null
         val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, endLat, endLon) else 0.0
-        val isCompleteN = mode.trim().lowercase() == "complete_n"
-        val requestedStreets = (targetStreets ?: 5).coerceIn(1, 100)
+        val normalizedInputMode = mode.trim().lowercase()
+        val isCompleteCity = normalizedInputMode == "complete_city"
+        val isCompleteN = normalizedInputMode == "complete_n" || isCompleteCity
+        val cityIncompleteCount = if (isCompleteCity) {
+            runCatching {
+                val cityId = jdbcTemplate.query(
+                    "SELECT s.city_id FROM street_segments seg JOIN streets s ON s.id = seg.street_id ORDER BY seg.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326) LIMIT 1",
+                    { rs, _ -> rs.getLong("city_id") },
+                    startLon, startLat
+                ).firstOrNull()
+                if (cityId != null) {
+                    jdbcTemplate.queryForObject(
+                        """
+                        SELECT COUNT(DISTINCT s.id)
+                        FROM streets s
+                        JOIN street_segments seg ON seg.street_id = s.id
+                        LEFT JOIN street_coverage sc ON sc.segment_id = seg.id
+                        WHERE s.city_id = ?
+                          AND COALESCE(sc.covered_ratio, 0.0) < 0.9
+                        """.trimIndent(),
+                        Int::class.java,
+                        cityId
+                    ) ?: 50
+                } else 50
+            }.getOrDefault(50)
+        } else null
+        val requestedStreets = if (isCompleteCity) {
+            (cityIncompleteCount ?: 50).coerceIn(1, 500)
+        } else {
+            (targetStreets ?: 5).coerceIn(1, 100)
+        }
         val searchRadiusM = if (hasExplicitEnd) {
             max(max(1500.0, clampedTargetKm * 650.0), directDistM * 0.65 + 1500.0)
         } else if (isCompleteN) {
@@ -226,7 +255,7 @@ class RouteOptimizerService(
         var lastStreetName: String? = null
 
         val normalizedMode = mode.lowercase()
-        val isCompleteNMode = normalizedMode == "complete_n"
+        val isCompleteNMode = normalizedMode == "complete_n" || normalizedMode == "complete_city"
         val requestedStreets = (targetStreets ?: 5).coerceIn(1, 100)
         val isLocalMode = normalizedMode == "local"
         var localRingM = 350.0

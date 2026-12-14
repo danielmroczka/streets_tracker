@@ -36,8 +36,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _startDisplayController = TextEditingController(text: '52.22970, 21.01220');
   final _endDisplayController = TextEditingController();
   final _targetKmController = TextEditingController(text: '5.0');
-  final _targetStreetsController = TextEditingController(text: '5');
-  int _targetStreets = 5;
+  final _targetStreetsController = TextEditingController(text: '10');
+  int _targetStreets = 10;
   final _mapController = MapController();
 
   double _targetKm = 5.0;
@@ -480,6 +480,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         ? null
         : double.tryParse(_endLonController.text.trim());
 
+    if (_optimizeMode == 'point_to_point' && (endLat == null || endLon == null)) {
+      setState(() => _error = 'End point is required for Point-to-point mode.');
+      return;
+    }
+
     setState(() {
       _loading = true;
       _error = null;
@@ -783,7 +788,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                       ? 'Shortest point-to-point route maximizing covered streets'
                                       : _optimizeMode == 'complete_n'
                                           ? 'Closes N streets from Start (km limit & End are suggestions)'
-                                          : 'Strongly avoids already-walked segments and backtracking',
+                                          : _optimizeMode == 'complete_city'
+                                              ? 'Beta: Closes all remaining streets in the current city, minimizing distance'
+                                              : 'Strongly avoids already-walked segments and backtracking',
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
                               value: _optimizeMode,
@@ -815,6 +822,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   child: Tooltip(
                                     message: 'Shortest point-to-point route maximizing covered streets',
                                     child: Text('Point-to-point (max streets)', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'complete_city',
+                                  child: Tooltip(
+                                    message: 'Beta: Closes all remaining streets in the current city, minimizing distance',
+                                    child: Text('Complete city (Beta)', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
@@ -895,6 +909,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         },
                         child: TextField(
                           controller: _targetKmController,
+                          enabled: _optimizeMode != 'complete_n' && _optimizeMode != 'complete_city',
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                           decoration: const InputDecoration(
@@ -924,11 +939,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         max: 50.0,
                         divisions: 99,
                         label: '${_targetKm.toStringAsFixed(1)} km',
-                        onChanged: (v) => setState(() {
-                          _targetKm = v;
-                          _targetKmController.text = v.toStringAsFixed(1);
-                          _resetRouteHistory();
-                        }),
+                        onChanged: (_optimizeMode == 'complete_n' || _optimizeMode == 'complete_city')
+                            ? null
+                            : (v) => setState(() {
+                                  _targetKm = v;
+                                  _targetKmController.text = v.toStringAsFixed(1);
+                                  _resetRouteHistory();
+                                }),
                       ),
                     ),
                     if (_routeHistory.length > 1) ...[
@@ -983,7 +1000,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.route, size: 17),
-                      label: const Text('Optimize'),
+                      label: const Text('Generate'),
                     ),
                     ];
                     if (isSingleRowWide) {

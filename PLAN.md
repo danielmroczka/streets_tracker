@@ -48,3 +48,5 @@
 - [x] Strava OAuth2 free-key workflow: Flyway `V7` (`client_id`, `client_secret`, `refresh_token`, `expires_at`), automatic token refresh, `/api/v1/strava/oauth/callback` code exchange, `ActivitiesImportedEvent` trigger on synced activities, and `StravaSyncPage` UI with `Connect with Strava`.
 - [x] Route Planner & Admin UX refinements: progressive KNN-sorted `Walked roads` loading, concentric `local` mode, mode hover tooltips, distinct user-End vs. auto-finish markers, customizable `Map Layer Colors` in Admin, centered Admin tabs, and browser refresh tab persistence.
 - [x] Route Optimizer `point_to_point` & `complete_n` modes, Admin `Batch Import` tab with drag & drop, multi-user `activities.user_id` preparation, and multi-user-safe caches.
+- [x] Route Optimizer `Generate` button, `complete_city` (Beta) mode, disabled km limit for `complete_n`/`complete_city`, `End` required for `point_to_point`, automatic coverage recalculation on activity deletion, and cross-format duplicate detection by `started_at`.
+- [ ] Refactor `RouteOptimizerService` routing modes into Strategy pattern (`RouteModeStrategy` per mode).

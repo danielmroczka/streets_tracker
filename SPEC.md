@@ -73,5 +73,7 @@ Track which streets a user has walked across multiple cities, visualize exact se
   - Lists countries present in `cities` (with native/local name aliases), file sizes, and download/import status.
   - Supports manual **Download**, **Pause**, **Resume** (HTTP `Range`), **Import** (`osmium export`), and **Delete** per country.
   - Downloads are queued sequentially (max 1 active download at a time) with 1 MB buffered I/O, atomic `.tmp` -> `.osm.pbf` rename, live MB/s speed, and ETA.
-- Route Optimizer modes: `complete`, `local`, `no_repeat`, `point_to_point` (shortest A-to-B maximizing covered streets, ignoring km limit if physical distance exceeds it), and `complete_n` (completes `N` streets from Start with dynamic long-street threshold, treating km limit and `End` as suggestions).
+- Route Optimizer (`Generate` action): `complete` (min repeat / finish started), `local` (fill local area ring-by-ring), `no_repeat` (min repeat), `point_to_point` (shortest A-to-B with `End` required, maximizing covered streets), `complete_n` (completes `N` streets from Start, default `10`, km limit disabled), and `complete_city` (Beta: closes all remaining streets in the current city, km limit disabled).
+- Automatic street coverage recalculation on activity deletion (`ActivitiesDeletedEvent`) and cross-format duplicate detection by `started_at` (±2s).
+- `Cities` even pagination (`20, 30, 50, 100`, default `20`) aligned with the 2-column grid.
 - Multi-user preparation: `activities.user_id` (default `1`) and per-user `LifeMap` cache.

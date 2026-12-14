@@ -2057,7 +2057,7 @@ class _CitiesPageState extends State<CitiesPage> {
   String? _selectedCountry;
   bool _onlyInProgress = loadPref('cities_in_progress') == 'true';
   final _citySearchCtrl = TextEditingController();
-  int _pageSize = 25;
+  int _pageSize = 20;
   int _currentPage = 0;
 
   List<String> get _availableCountries {
@@ -2616,7 +2616,7 @@ class _CitiesPageState extends State<CitiesPage> {
                             DropdownButton<int>(
                               value: _pageSize,
                               isDense: true,
-                              items: const [25, 50, 100]
+                              items: const [20, 30, 50, 100]
                                   .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
                                   .toList(),
                               onChanged: (v) {

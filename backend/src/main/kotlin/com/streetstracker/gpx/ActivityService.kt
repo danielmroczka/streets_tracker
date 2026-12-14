@@ -1,6 +1,7 @@
 package com.streetstracker.gpx
 
 import com.streetstracker.coverage.StreetCoverageDto
+import com.streetstracker.events.ActivitiesDeletedEvent
 import com.streetstracker.events.ActivitiesImportedEvent
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.event.EventListener
@@ -258,11 +259,29 @@ class ActivityService(
     fun deleteActivities(ids: List<Long>): Int {
         if (ids.isEmpty()) return 0
         val placeholders = ids.joinToString(",") { "?" }
+        val affectedSegmentIds = runCatching {
+            jdbcTemplate.query(
+                """
+                SELECT DISTINCT seg.id
+                FROM street_segments seg
+                JOIN activities act ON act.id IN ($placeholders)
+                WHERE act.geom && ST_Expand(seg.geom, 0.0004)
+                  AND ST_DWithin(seg.geom, act.geom, 0.0004)
+                """.trimIndent(),
+                { rs, _ -> rs.getLong("id") },
+                *ids.toTypedArray()
+            )
+        }.getOrDefault(emptyList())
         val deleted = jdbcTemplate.update(
             "DELETE FROM activities WHERE id IN ($placeholders)",
             *ids.toTypedArray()
         )
-        if (deleted > 0) lifeMapCache.clear()
+        if (deleted > 0) {
+            lifeMapCache.clear()
+            if (affectedSegmentIds.isNotEmpty()) {
+                eventPublisher?.publishEvent(ActivitiesDeletedEvent(affectedSegmentIds))
+            }
+        }
         return deleted
     }
 

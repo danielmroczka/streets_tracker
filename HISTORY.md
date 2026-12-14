@@ -194,6 +194,10 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Updated `BatchUploadWatcherService` to log and record an error when an activity is skipped due to unsupported or missing `<type>` (keeping `ActivityTypeFilter` strict for `null`/unknown types).
 - Added cross-format duplicate detection by `started_at` (±2 seconds) in `ActivityService.uploadFiles` and `BatchUploadWatcherService` so uploading the same activity as `.fit` after `.gpx` (or vice versa) is skipped.
 - Optimized `StreetCoverageService` recalculation query to use the `activities.geom` GiST index (`act.geom && ST_Expand(seg.geom, 0.0004)`) and lowered chunk `statement_timeout` to 10s so dense cities like Vienna don't stall.
+- Updated `Cities` pagination in `mobile/lib/main.dart` to use even page sizes (`20, 30, 50, 100`, default `20`) to align with the 2-column grid.
+- Added automatic street coverage recalculation on activity deletion via `ActivitiesDeletedEvent` (`ActivityService.deleteActivities` -> `StreetCoverageService.onActivitiesDeleted`).
+- Updated `Routes` UI in `mobile/lib/route_planner_page.dart`: renamed `Optimize` button to `Generate`, disabled km limit input/slider in `Complete N streets` mode, and enforced `End` point requirement in `Point to point` mode.
+- Added `Complete city (Beta)` (`complete_city`) route optimization mode in `RouteOptimizerService` and `RoutePlannerPage` (with km limit disabled), plus unit test in `RouteOptimizerServiceTest`, and set default `Complete N streets` target to `10`.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -227,5 +231,9 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Updated `BatchUploadWatcherService` to log and record an error when an activity is skipped due to unsupported or missing `<type>` (keeping `ActivityTypeFilter` strict for `null`/unknown types).
 - Added cross-format duplicate detection by `started_at` (±2 seconds) in `ActivityService.uploadFiles` and `BatchUploadWatcherService` so uploading the same activity as `.fit` after `.gpx` (or vice versa) is skipped.
 - Optimized `StreetCoverageService` recalculation query to use the `activities.geom` GiST index (`act.geom && ST_Expand(seg.geom, 0.0004)`) and lowered chunk `statement_timeout` to 10s so dense cities like Vienna don't stall.
+- Updated `Cities` pagination in `mobile/lib/main.dart` to use even page sizes (`20, 30, 50, 100`, default `20`) to align with the 2-column grid.
+- Added automatic street coverage recalculation on activity deletion via `ActivitiesDeletedEvent` (`ActivityService.deleteActivities` -> `StreetCoverageService.onActivitiesDeleted`).
+- Updated `Routes` UI in `mobile/lib/route_planner_page.dart`: renamed `Optimize` button to `Generate`, disabled km limit input/slider in `Complete N streets` mode, and enforced `End` point requirement in `Point to point` mode.
+- Added `Complete city (Beta)` (`complete_city`) route optimization mode in `RouteOptimizerService` and `RoutePlannerPage` (with km limit disabled), plus unit test in `RouteOptimizerServiceTest`, and set default `Complete N streets` target to `10`.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.

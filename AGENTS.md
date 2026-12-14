@@ -35,7 +35,8 @@ Before implementing a feature:
 1. Read `SPEC.md` and `ARCHITECTURE.md` to ensure alignment.
 2. Check `PLAN.md` for the current phase and acceptance criteria.
 3. Implement in small, verifiable increments with unit/integration tests.
-4. Update `HISTORY.md` if any requirement or design decision evolved.
+4. **Always add or update unit/integration tests after every new feature or behavior change**, and verify they pass.
+5. Update `HISTORY.md` if any requirement or design decision evolved.
 
 ## 4. Suggested Additional Files (As Project Grows)
 

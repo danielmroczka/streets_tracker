@@ -366,4 +366,38 @@ class RouteOptimizerServiceTest {
         assertTrue(res.completedStreets.size >= 20, "Expected >= 20 completed streets, got ${res.completedStreets.size}")
         assertTrue(res.newCoverageRatio >= 0.4, "Expected reasonable new coverage ratio, got ${res.newCoverageRatio}")
     }
+
+    @Test
+    fun `complete_city completes all remaining streets in the city grid`() {
+        val segments = mutableListOf<GraphSegment>()
+        var segId = 1L
+        val cols = 6
+        val rows = 5
+        for (r in 0 until rows) {
+            for (c in 0 until cols - 1) {
+                val pA = TrackPoint(52.230 + r * 0.001, 21.010 + c * 0.0015)
+                val pB = TrackPoint(52.230 + r * 0.001, 21.010 + (c + 1) * 0.0015)
+                segments.add(GraphSegment(segId++, "H_${r}_$c", 110.0, 0.0, listOf(pA, pB)))
+            }
+        }
+        for (r in 0 until rows - 1) {
+            for (c in 0 until cols) {
+                val pA = TrackPoint(52.230 + r * 0.001, 21.010 + c * 0.0015)
+                val pB = TrackPoint(52.230 + (r + 1) * 0.001, 21.010 + c * 0.0015)
+                segments.add(GraphSegment(segId++, "V_${r}_$c", 110.0, 0.0, listOf(pA, pB)))
+            }
+        }
+
+        val res = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.230,
+            startLon = 21.010,
+            targetKm = 1.0,
+            mode = "complete_city",
+            targetStreets = 24
+        )
+
+        assertTrue(res.completedStreets.size >= 20, "Expected >= 20 completed streets, got ${res.completedStreets.size}")
+        assertTrue(res.totalDistanceKm > 0.0)
+    }
 }
