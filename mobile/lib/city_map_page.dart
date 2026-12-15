@@ -25,6 +25,7 @@ class _CityMapPageState extends State<CityMapPage> {
   List<List<LatLng>> _tracks = const [];
   List<LatLng> _boundary = const [];
   List<String> _completedStreets = const [];
+  List<({String name, double totalKm})> _completedStreetsInfo = const [];
   List<({String name, int pct, double coveredKm, double totalKm})> _inProgressStreets = const [];
   List<({int id, String name, String? date})> _activities = const [];
   int? _selectedActivityIndex;
@@ -174,9 +175,16 @@ class _CityMapPageState extends State<CityMapPage> {
           final unwalked = (data['unwalkedStreets'] as List<dynamic>? ?? [])
               .map((e) => e.toString())
               .toList();
+          final completedInfo = (data['completedStreetsInfo'] as List<dynamic>? ?? [])
+              .map((e) => (
+                    name: e['name'].toString(),
+                    totalKm: (e['totalKm'] as num?)?.toDouble() ?? 0.0,
+                  ))
+              .toList();
           setState(() {
             _boundary = boundary;
             _completedStreets = completed;
+            _completedStreetsInfo = completedInfo;
             _inProgressStreets = inProgress;
             _activities = activities;
             _unwalkedStreets = unwalked;
@@ -458,7 +466,22 @@ class _CityMapPageState extends State<CityMapPage> {
                                                        color: _selectedStreetName == name
                                                            ? Colors.lightGreenAccent.withValues(alpha: 0.18)
                                                            : null,
-                                                       child: Text('• $name', style: const TextStyle(fontSize: 12)),
+                                                       child: Row(
+                                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                         children: [
+                                                           Expanded(
+                                                             child: Text('• $name', style: const TextStyle(fontSize: 12)),
+                                                           ),
+                                                           if (_completedStreetsInfo.any((e) => e.name == name))
+                                                             Text(
+                                                               '${_completedStreetsInfo.firstWhere((e) => e.name == name).totalKm.toStringAsFixed(2)} km',
+                                                               style: TextStyle(
+                                                                 fontSize: 11,
+                                                                 color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                               ),
+                                                             ),
+                                                         ],
+                                                       ),
                                                      ),
                                                    ),
                                                  const SizedBox(height: 12),

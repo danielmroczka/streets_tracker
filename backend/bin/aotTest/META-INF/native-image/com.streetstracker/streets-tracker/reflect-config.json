@@ -1421,8 +1421,13 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component6",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
+          "java.util.List",
           "java.util.List",
           "java.util.List",
           "java.util.List",
@@ -1434,6 +1439,7 @@
         "name": "copy$default",
         "parameterTypes": [
           "com.streetstracker.coverage.CityDetailsDto",
+          "java.util.List",
           "java.util.List",
           "java.util.List",
           "java.util.List",
@@ -1453,6 +1459,10 @@
       },
       {
         "name": "getCompletedStreets",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCompletedStreetsInfo",
         "parameterTypes": [ ]
       },
       {

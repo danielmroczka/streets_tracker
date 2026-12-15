@@ -81,7 +81,8 @@ data class CityDetailsDto(
     val completedStreets: List<String>,
     val inProgressStreets: List<CityStreetProgressDto>,
     val activities: List<CityActivitySummaryDto> = emptyList(),
-    val unwalkedStreets: List<String> = emptyList()
+    val unwalkedStreets: List<String> = emptyList(),
+    val completedStreetsInfo: List<CityStreetProgressDto> = emptyList()
 )
 
 data class CityIncompleteSegmentsDto(
@@ -818,6 +819,7 @@ class StreetCoverageService(
         """.trimIndent()
 
         val completed = mutableListOf<String>()
+        val completedInfo = mutableListOf<CityStreetProgressDto>()
         val inProgress = mutableListOf<CityStreetProgressDto>()
         val unwalked = mutableListOf<String>()
         jdbcTemplate.query(streetsSql, { rs ->
@@ -825,7 +827,17 @@ class StreetCoverageService(
             val pct = rs.getInt("pct")
             if (name.isNotBlank()) {
                 when {
-                    pct >= 100 -> completed.add(name)
+                    pct >= 100 -> {
+                        completed.add(name)
+                        completedInfo.add(
+                            CityStreetProgressDto(
+                                name = name,
+                                coveredPercent = pct,
+                                coveredKm = rs.getDouble("covered_km"),
+                                totalKm = rs.getDouble("total_km")
+                            )
+                        )
+                    }
                     pct > 0 -> inProgress.add(
                         CityStreetProgressDto(
                             name = name,
@@ -865,7 +877,7 @@ class StreetCoverageService(
             )
         }, cityId, cityId)
 
-        return CityDetailsDto(boundary, completed, inProgress, activities, unwalked)
+        return CityDetailsDto(boundary, completed, inProgress, activities, unwalked, completedInfo)
     }
 
     private fun backfillCityBoundaryFromNominatim(cityId: Long) {
