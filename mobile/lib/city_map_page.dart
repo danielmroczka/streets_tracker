@@ -25,7 +25,7 @@ class _CityMapPageState extends State<CityMapPage> {
   List<List<LatLng>> _tracks = const [];
   List<LatLng> _boundary = const [];
   List<String> _completedStreets = const [];
-  List<({String name, int pct})> _inProgressStreets = const [];
+  List<({String name, int pct, double coveredKm, double totalKm})> _inProgressStreets = const [];
   List<({int id, String name, String? date})> _activities = const [];
   int? _selectedActivityIndex;
   bool _showActivitiesTab = false;
@@ -39,6 +39,8 @@ class _CityMapPageState extends State<CityMapPage> {
   List<List<LatLng>> _highlightedStreetSegments = const [];
   List<List<LatLng>> _highlightedCoveredSegments = const [];
   final MapController _mapController = MapController();
+  String _streetFilter = '';
+  String _streetCategory = 'all';
 
   @override
   void initState() {
@@ -100,6 +102,9 @@ class _CityMapPageState extends State<CityMapPage> {
               .toList();
           _loading = false;
         });
+        if (_tracks.isNotEmpty) {
+          _mapController.move(_tracks.first.first, 13.0);
+        }
 
         // Stage 2: refine city tracks in the background (skip for very large cities to keep UI responsive)
         if (_tracks.length <= 600) {
@@ -155,6 +160,8 @@ class _CityMapPageState extends State<CityMapPage> {
               .map((e) => (
                     name: e['name'].toString(),
                     pct: (e['coveredPercent'] as num?)?.toInt() ?? 0,
+                    coveredKm: (e['coveredKm'] as num?)?.toDouble() ?? 0.0,
+                    totalKm: (e['totalKm'] as num?)?.toDouble() ?? 0.0,
                   ))
               .toList();
           final activities = (data['activities'] as List<dynamic>? ?? [])
@@ -180,6 +187,9 @@ class _CityMapPageState extends State<CityMapPage> {
           _error = 'Failed to load city tracks (${res.statusCode})';
           _loading = false;
         });
+        if (_tracks.isNotEmpty) {
+          _mapController.move(_tracks.first.first, 13.0);
+        }
       }
     } catch (e) {
       setState(() {
@@ -382,78 +392,134 @@ class _CityMapPageState extends State<CityMapPage> {
                                           );
                                         },
                                       )
-                                    : ListView(
-                                        padding: const EdgeInsets.all(12),
-                                        children: [
-                                          Text(
-                                            'Completed (100%): ${_completedStreets.length}',
-                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          for (final name in _completedStreets)
-                                            InkWell(
-                                              onTap: () => _selectStreet(name),
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-                                                color: _selectedStreetName == name
-                                                    ? Colors.lightGreenAccent.withValues(alpha: 0.18)
-                                                    : null,
-                                                child: Text('• $name', style: const TextStyle(fontSize: 12)),
-                                              ),
-                                            ),
-                                          const SizedBox(height: 12),
-                                          Text(
-                                            'In progress: ${_inProgressStreets.length}',
-                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          for (final s in _inProgressStreets)
-                                            InkWell(
-                                              onTap: () => _selectStreet(s.name),
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-                                                color: _selectedStreetName == s.name
-                                                    ? Colors.redAccent.withValues(alpha: 0.18)
-                                                    : null,
-                                                child: Row(
-                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                  children: [
-                                                    Expanded(
-                                                      child: Text('• ${s.name}', style: const TextStyle(fontSize: 12)),
-                                                    ),
-                                                    Text(
-                                                      '${s.pct}%',
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: Colors.blueAccent,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          if (_unwalkedStreets.isNotEmpty) ...[
-                                            const SizedBox(height: 12),
-                                            Text(
-                                              'To do: ${_unwalkedStreets.length}',
-                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            for (final name in _unwalkedStreets)
-                                              InkWell(
-                                                onTap: () => _selectStreet(name),
-                                                child: Container(
-                                                  padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-                                                  color: _selectedStreetName == name
-                                                      ? Colors.red.withValues(alpha: 0.18)
-                                                      : null,
-                                                  child: Text('• $name', style: const TextStyle(fontSize: 12)),
-                                                ),
-                                              ),
-                                          ],
-                                        ],
-                                      ),
+                                     : Builder(
+                                         builder: (context) {
+                                           final q = _streetFilter.trim().toLowerCase();
+                                           final filteredCompleted = q.isEmpty
+                                               ? _completedStreets
+                                               : _completedStreets.where((n) => n.toLowerCase().contains(q)).toList();
+                                           final filteredInProgress = q.isEmpty
+                                               ? _inProgressStreets
+                                               : _inProgressStreets.where((s) => s.name.toLowerCase().contains(q)).toList();
+                                           final filteredUnwalked = q.isEmpty
+                                               ? _unwalkedStreets
+                                               : _unwalkedStreets.where((n) => n.toLowerCase().contains(q)).toList();
+                                           return ListView(
+                                             padding: const EdgeInsets.all(12),
+                                             children: [
+                                               TextField(
+                                                 decoration: InputDecoration(
+                                                   hintText: 'Filter streets...',
+                                                   isDense: true,
+                                                   prefixIcon: const Icon(Icons.search, size: 16),
+                                                   suffixIcon: _streetFilter.isNotEmpty
+                                                       ? IconButton(
+                                                           icon: const Icon(Icons.clear, size: 16),
+                                                           onPressed: () => setState(() => _streetFilter = ''),
+                                                         )
+                                                       : null,
+                                                   border: const OutlineInputBorder(),
+                                                   contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                                 ),
+                                                 style: const TextStyle(fontSize: 12),
+                                                 onChanged: (v) => setState(() => _streetFilter = v),
+                                               ),
+                                               const SizedBox(height: 8),
+                                               Wrap(
+                                                 spacing: 4,
+                                                 runSpacing: 4,
+                                                 children: [
+                                                   for (final entry in const [
+                                                     ('all', 'All'),
+                                                     ('completed', 'Completed'),
+                                                     ('in_progress', 'In progress'),
+                                                     ('not_started', 'Not started'),
+                                                   ])
+                                                     ChoiceChip(
+                                                       label: Text(entry.$2, style: const TextStyle(fontSize: 11)),
+                                                       selected: _streetCategory == entry.$1,
+                                                       visualDensity: VisualDensity.compact,
+                                                       onSelected: (_) => setState(() => _streetCategory = entry.$1),
+                                                     ),
+                                                 ],
+                                               ),
+                                               const SizedBox(height: 10),
+                                               if (_streetCategory == 'all' || _streetCategory == 'completed') ...[
+                                                 Text(
+                                                   'Completed (100%): ${filteredCompleted.length}',
+                                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                                 ),
+                                                 const SizedBox(height: 4),
+                                                 for (final name in filteredCompleted)
+                                                   InkWell(
+                                                     onTap: () => _selectStreet(name),
+                                                     child: Container(
+                                                       padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                                                       color: _selectedStreetName == name
+                                                           ? Colors.lightGreenAccent.withValues(alpha: 0.18)
+                                                           : null,
+                                                       child: Text('• $name', style: const TextStyle(fontSize: 12)),
+                                                     ),
+                                                   ),
+                                                 const SizedBox(height: 12),
+                                               ],
+                                               if (_streetCategory == 'all' || _streetCategory == 'in_progress') ...[
+                                                 Text(
+                                                   'In progress: ${filteredInProgress.length}',
+                                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                                 ),
+                                                 const SizedBox(height: 4),
+                                                 for (final s in filteredInProgress)
+                                                   InkWell(
+                                                     onTap: () => _selectStreet(s.name),
+                                                     child: Container(
+                                                       padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                                                       color: _selectedStreetName == s.name
+                                                           ? Colors.redAccent.withValues(alpha: 0.18)
+                                                           : null,
+                                                       child: Row(
+                                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                         children: [
+                                                           Expanded(
+                                                             child: Text('• ${s.name}', style: const TextStyle(fontSize: 12)),
+                                                           ),
+                                                           Text(
+                                                             '${s.coveredKm.toStringAsFixed(2)}/${s.totalKm.toStringAsFixed(2)} km • ${s.pct}%',
+                                                             style: const TextStyle(
+                                                               fontSize: 11,
+                                                               fontWeight: FontWeight.w600,
+                                                               color: Colors.blueAccent,
+                                                             ),
+                                                           ),
+                                                         ],
+                                                       ),
+                                                     ),
+                                                   ),
+                                                 const SizedBox(height: 12),
+                                               ],
+                                               if ((_streetCategory == 'all' || _streetCategory == 'not_started') &&
+                                                   filteredUnwalked.isNotEmpty) ...[
+                                                 Text(
+                                                   'Not started: ${filteredUnwalked.length}',
+                                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                                 ),
+                                                 const SizedBox(height: 4),
+                                                 for (final name in filteredUnwalked)
+                                                   InkWell(
+                                                     onTap: () => _selectStreet(name),
+                                                     child: Container(
+                                                       padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                                                       color: _selectedStreetName == name
+                                                           ? Colors.red.withValues(alpha: 0.18)
+                                                           : null,
+                                                       child: Text('• $name', style: const TextStyle(fontSize: 12)),
+                                                     ),
+                                                   ),
+                                               ],
+                                             ],
+                                           );
+                                         },
+                                       ),
                               ),
                             ],
                           ),

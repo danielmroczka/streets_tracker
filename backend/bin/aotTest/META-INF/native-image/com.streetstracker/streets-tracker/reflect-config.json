@@ -1521,10 +1521,20 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "java.lang.String",
-          "int"
+          "int",
+          "double",
+          "double"
         ]
       },
       {
@@ -1533,9 +1543,15 @@
           "com.streetstracker.coverage.CityStreetProgressDto",
           "java.lang.String",
           "int",
+          "double",
+          "double",
           "int",
           "java.lang.Object"
         ]
+      },
+      {
+        "name": "getCoveredKm",
+        "parameterTypes": [ ]
       },
       {
         "name": "getCoveredPercent",
@@ -1543,6 +1559,10 @@
       },
       {
         "name": "getName",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getTotalKm",
         "parameterTypes": [ ]
       }
     ]
@@ -3434,6 +3454,10 @@
       },
       {
         "name": "flywayMigrationStrategy",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "shallowEtagHeaderFilter",
         "parameterTypes": [ ]
       }
     ]
@@ -18495,6 +18519,11 @@
   },
   {
     "name": "org.springframework.web.filter.RequestContextFilter",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.web.filter.ShallowEtagHeaderFilter",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
   },

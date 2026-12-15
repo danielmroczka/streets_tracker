@@ -65,7 +65,9 @@ data class StreetGeometryDto(
 
 data class CityStreetProgressDto(
     val name: String,
-    val coveredPercent: Int
+    val coveredPercent: Int,
+    val coveredKm: Double = 0.0,
+    val totalKm: Double = 0.0
 )
 
 data class CityActivitySummaryDto(
@@ -804,7 +806,9 @@ class StreetCoverageService(
                 CASE WHEN SUM(seg.length_m) > 0
                     THEN LEAST(100, ROUND((SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) * 100)::int)
                     ELSE 0
-                END AS pct
+                END AS pct,
+                COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) / 1000.0 AS covered_km,
+                COALESCE(SUM(seg.length_m), 0.0) / 1000.0 AS total_km
             FROM streets s
             JOIN street_segments seg ON seg.street_id = s.id
             LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
@@ -821,8 +825,15 @@ class StreetCoverageService(
             val pct = rs.getInt("pct")
             if (name.isNotBlank()) {
                 when {
-                    pct >= 99 -> completed.add(name)
-                    pct > 0 -> inProgress.add(CityStreetProgressDto(name, pct))
+                    pct >= 100 -> completed.add(name)
+                    pct > 0 -> inProgress.add(
+                        CityStreetProgressDto(
+                            name = name,
+                            coveredPercent = pct,
+                            coveredKm = rs.getDouble("covered_km"),
+                            totalKm = rs.getDouble("total_km")
+                        )
+                    )
                     else -> unwalked.add(name)
                 }
             }
