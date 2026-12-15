@@ -78,7 +78,8 @@ data class CityDetailsDto(
     val boundary: List<TrackPoint>,
     val completedStreets: List<String>,
     val inProgressStreets: List<CityStreetProgressDto>,
-    val activities: List<CityActivitySummaryDto> = emptyList()
+    val activities: List<CityActivitySummaryDto> = emptyList(),
+    val unwalkedStreets: List<String> = emptyList()
 )
 
 data class CityIncompleteSegmentsDto(
@@ -809,17 +810,21 @@ class StreetCoverageService(
             LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
             WHERE s.city_id = ?
             GROUP BY s.id, s.name
-            HAVING SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) > 0
             ORDER BY pct DESC, s.name ASC
         """.trimIndent()
 
         val completed = mutableListOf<String>()
         val inProgress = mutableListOf<CityStreetProgressDto>()
+        val unwalked = mutableListOf<String>()
         jdbcTemplate.query(streetsSql, { rs ->
             val name = rs.getString("name") ?: ""
             val pct = rs.getInt("pct")
             if (name.isNotBlank()) {
-                if (pct >= 99) completed.add(name) else inProgress.add(CityStreetProgressDto(name, pct))
+                when {
+                    pct >= 99 -> completed.add(name)
+                    pct > 0 -> inProgress.add(CityStreetProgressDto(name, pct))
+                    else -> unwalked.add(name)
+                }
             }
         }, cityId)
 
@@ -849,7 +854,7 @@ class StreetCoverageService(
             )
         }, cityId, cityId)
 
-        return CityDetailsDto(boundary, completed, inProgress, activities)
+        return CityDetailsDto(boundary, completed, inProgress, activities, unwalked)
     }
 
     private fun backfillCityBoundaryFromNominatim(cityId: Long) {
@@ -985,6 +990,36 @@ class StreetCoverageService(
         )
 
         return CityIncompleteSegmentsDto(inProgress = inProgress, unwalked = unwalked)
+    }
+
+    fun getCityStreetGeometry(cityId: Long, streetName: String): StreetGeometryDto {
+        val sql = """
+            SELECT
+                COALESCE(sc.covered_ratio, 0.0) AS ratio,
+                ST_AsGeoJSON(seg.geom) AS geojson
+            FROM street_segments seg
+            JOIN streets s ON s.id = seg.street_id
+            LEFT JOIN street_coverage sc ON sc.segment_id = seg.id
+            WHERE s.city_id = ?
+              AND LOWER(s.name) = LOWER(?)
+        """.trimIndent()
+
+        val allSegments = mutableListOf<List<TrackPoint>>()
+        val coveredSegments = mutableListOf<List<TrackPoint>>()
+        jdbcTemplate.query(
+            sql,
+            { rs ->
+                val ratio = rs.getDouble("ratio")
+                val pts = parseGeoJsonLine(rs.getString("geojson"))
+                if (pts.size >= 2) {
+                    allSegments.add(pts)
+                    if (ratio >= 0.99) coveredSegments.add(pts)
+                }
+            },
+            cityId,
+            streetName
+        )
+        return StreetGeometryDto(segments = allSegments, coveredSegments = coveredSegments)
     }
 
     private fun parseGeoJsonLine(geojson: String?): List<TrackPoint> {

@@ -34,11 +34,50 @@ class _CityMapPageState extends State<CityMapPage> {
   List<List<LatLng>> _unwalkedLines = const [];
   bool _showInProgress = false;
   bool _showUnwalked = false;
+  List<String> _unwalkedStreets = const [];
+  String? _selectedStreetName;
+  List<List<LatLng>> _highlightedStreetSegments = const [];
+  List<List<LatLng>> _highlightedCoveredSegments = const [];
+  final MapController _mapController = MapController();
 
   @override
   void initState() {
     super.initState();
     _loadTracks();
+  }
+
+  Future<void> _selectStreet(String name) async {
+    if (_selectedStreetName == name) {
+      setState(() {
+        _selectedStreetName = null;
+        _highlightedStreetSegments = const [];
+        _highlightedCoveredSegments = const [];
+      });
+      return;
+    }
+    setState(() => _selectedStreetName = name);
+    try {
+      final uri = Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/street-geometry')
+          .replace(queryParameters: {'name': name});
+      final res = await http.get(uri);
+      if (!mounted || res.statusCode != 200 || _selectedStreetName != name) return;
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      List<List<LatLng>> parseLines(dynamic raw) => (raw as List<dynamic>? ?? [])
+          .map((line) => (line as List<dynamic>)
+              .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+              .toList())
+          .where((l) => l.length >= 2)
+          .toList();
+      final allSegs = parseLines(data['segments']);
+      final covSegs = parseLines(data['coveredSegments']);
+      setState(() {
+        _highlightedStreetSegments = allSegs;
+        _highlightedCoveredSegments = covSegs;
+      });
+      if (allSegs.isNotEmpty && allSegs.first.isNotEmpty) {
+        _mapController.move(allSegs.first.first, 15.5);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadTracks() async {
@@ -125,11 +164,15 @@ class _CityMapPageState extends State<CityMapPage> {
                     date: (a['startedAt'] as String?)?.substring(0, 10),
                   ))
               .toList();
+          final unwalked = (data['unwalkedStreets'] as List<dynamic>? ?? [])
+              .map((e) => e.toString())
+              .toList();
           setState(() {
             _boundary = boundary;
             _completedStreets = completed;
             _inProgressStreets = inProgress;
             _activities = activities;
+            _unwalkedStreets = unwalked;
           });
         }).catchError((_) {});
       } else {
@@ -172,6 +215,7 @@ class _CityMapPageState extends State<CityMapPage> {
                         final mapWidget = Stack(
                           children: [
                             FlutterMap(
+                              mapController: _mapController,
                               options: MapOptions(
                                 initialCenter: _tracks.isNotEmpty
                                     ? _tracks.first.first
@@ -224,6 +268,16 @@ class _CityMapPageState extends State<CityMapPage> {
                                                   color: Colors.teal,
                                                 ))
                                             .toList()),
+                                    ..._highlightedStreetSegments.map((pts) => Polyline(
+                                          points: pts,
+                                          strokeWidth: 5.5,
+                                          color: Colors.red,
+                                        )),
+                                    ..._highlightedCoveredSegments.map((pts) => Polyline(
+                                          points: pts,
+                                          strokeWidth: 5.5,
+                                          color: Colors.lightGreenAccent,
+                                        )),
                                   ],
                                 ),
                               ],
@@ -241,7 +295,7 @@ class _CityMapPageState extends State<CityMapPage> {
                                     onSelected: (v) => setState(() => _showInProgress = v),
                                   ),
                                   FilterChip(
-                                    label: const Text('0% progress', style: TextStyle(fontSize: 12)),
+                                    label: Text('To do (${_unwalkedStreets.length})', style: const TextStyle(fontSize: 12)),
                                     selected: _showUnwalked,
                                     selectedColor: Colors.red.shade700.withValues(alpha: 0.25),
                                     onSelected: (v) => setState(() => _showUnwalked = v),
@@ -337,9 +391,15 @@ class _CityMapPageState extends State<CityMapPage> {
                                           ),
                                           const SizedBox(height: 4),
                                           for (final name in _completedStreets)
-                                            Padding(
-                                              padding: const EdgeInsets.symmetric(vertical: 1.5),
-                                              child: Text('• $name', style: const TextStyle(fontSize: 12)),
+                                            InkWell(
+                                              onTap: () => _selectStreet(name),
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                                                color: _selectedStreetName == name
+                                                    ? Colors.lightGreenAccent.withValues(alpha: 0.18)
+                                                    : null,
+                                                child: Text('• $name', style: const TextStyle(fontSize: 12)),
+                                              ),
                                             ),
                                           const SizedBox(height: 12),
                                           Text(
@@ -348,25 +408,50 @@ class _CityMapPageState extends State<CityMapPage> {
                                           ),
                                           const SizedBox(height: 4),
                                           for (final s in _inProgressStreets)
-                                            Padding(
-                                              padding: const EdgeInsets.symmetric(vertical: 2),
-                                              child: Row(
-                                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                children: [
-                                                  Expanded(
-                                                    child: Text('• ${s.name}', style: const TextStyle(fontSize: 12)),
-                                                  ),
-                                                  Text(
-                                                    '${s.pct}%',
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.w600,
-                                                      color: Colors.blueAccent,
+                                            InkWell(
+                                              onTap: () => _selectStreet(s.name),
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                                                color: _selectedStreetName == s.name
+                                                    ? Colors.redAccent.withValues(alpha: 0.18)
+                                                    : null,
+                                                child: Row(
+                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text('• ${s.name}', style: const TextStyle(fontSize: 12)),
                                                     ),
-                                                  ),
-                                                ],
+                                                    Text(
+                                                      '${s.pct}%',
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w600,
+                                                        color: Colors.blueAccent,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
                                             ),
+                                          if (_unwalkedStreets.isNotEmpty) ...[
+                                            const SizedBox(height: 12),
+                                            Text(
+                                              'To do: ${_unwalkedStreets.length}',
+                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            for (final name in _unwalkedStreets)
+                                              InkWell(
+                                                onTap: () => _selectStreet(name),
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                                                  color: _selectedStreetName == name
+                                                      ? Colors.red.withValues(alpha: 0.18)
+                                                      : null,
+                                                  child: Text('• $name', style: const TextStyle(fontSize: 12)),
+                                                ),
+                                              ),
+                                          ],
                                         ],
                                       ),
                               ),

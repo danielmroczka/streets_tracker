@@ -1142,6 +1142,13 @@
         ]
       },
       {
+        "name": "cityStreetGeometry",
+        "parameterTypes": [
+          "long",
+          "java.lang.String"
+        ]
+      },
+      {
         "name": "cityTracks",
         "parameterTypes": [
           "long",
@@ -1410,8 +1417,13 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
+          "java.util.List",
           "java.util.List",
           "java.util.List",
           "java.util.List",
@@ -1422,6 +1434,7 @@
         "name": "copy$default",
         "parameterTypes": [
           "com.streetstracker.coverage.CityDetailsDto",
+          "java.util.List",
           "java.util.List",
           "java.util.List",
           "java.util.List",
@@ -1444,6 +1457,10 @@
       },
       {
         "name": "getInProgressStreets",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getUnwalkedStreets",
         "parameterTypes": [ ]
       }
     ]
