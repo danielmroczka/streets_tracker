@@ -1136,6 +1136,12 @@
         ]
       },
       {
+        "name": "cityIncompleteSegments",
+        "parameterTypes": [
+          "long"
+        ]
+      },
+      {
         "name": "cityTracks",
         "parameterTypes": [
           "long",
@@ -1438,6 +1444,47 @@
       },
       {
         "name": "getInProgressStreets",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.coverage.CityIncompleteSegmentsDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.util.List",
+          "java.util.List"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.coverage.CityIncompleteSegmentsDto",
+          "java.util.List",
+          "java.util.List",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getInProgress",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getUnwalked",
         "parameterTypes": [ ]
       }
     ]

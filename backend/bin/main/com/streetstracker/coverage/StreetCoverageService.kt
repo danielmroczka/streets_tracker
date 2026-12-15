@@ -81,6 +81,11 @@ data class CityDetailsDto(
     val activities: List<CityActivitySummaryDto> = emptyList()
 )
 
+data class CityIncompleteSegmentsDto(
+    val inProgress: List<List<TrackPoint>>,
+    val unwalked: List<List<TrackPoint>>
+)
+
 @Service
 class StreetCoverageService(
     private val jdbcTemplate: JdbcTemplate,
@@ -948,5 +953,50 @@ class StreetCoverageService(
             .filter { it.isNotEmpty() }
 
         return StreetGeometryDto(segments = segments, coveredSegments = coveredSegments)
+    }
+
+    fun getCityIncompleteSegments(cityId: Long): CityIncompleteSegmentsDto {
+        val sql = """
+            SELECT
+                COALESCE(sc.covered_ratio, 0.0) AS ratio,
+                ST_AsGeoJSON(ST_SimplifyPreserveTopology(seg.geom, 0.0001)) AS geojson
+            FROM street_segments seg
+            JOIN streets s ON s.id = seg.street_id
+            LEFT JOIN street_coverage sc ON sc.segment_id = seg.id
+            WHERE s.city_id = ?
+              AND COALESCE(sc.covered_ratio, 0.0) < 0.995
+            LIMIT 8000
+        """.trimIndent()
+
+        val inProgress = mutableListOf<List<TrackPoint>>()
+        val unwalked = mutableListOf<List<TrackPoint>>()
+
+        jdbcTemplate.query(
+            sql,
+            { rs ->
+                val ratio = rs.getDouble("ratio")
+                val geojson = rs.getString("geojson")
+                val pts = parseGeoJsonLine(geojson)
+                if (pts.size >= 2) {
+                    if (ratio > 0.0) inProgress.add(pts) else unwalked.add(pts)
+                }
+            },
+            cityId
+        )
+
+        return CityIncompleteSegmentsDto(inProgress = inProgress, unwalked = unwalked)
+    }
+
+    private fun parseGeoJsonLine(geojson: String?): List<TrackPoint> {
+        if (geojson.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val node = objectMapper.readTree(geojson)
+            val coords = node.get("coordinates") ?: return emptyList()
+            coords.mapNotNull { c ->
+                if (c.isArray && c.size() >= 2) {
+                    TrackPoint(c[1].asDouble(), c[0].asDouble())
+                } else null
+            }
+        }.getOrDefault(emptyList())
     }
 }
