@@ -30,6 +30,10 @@ class _CityMapPageState extends State<CityMapPage> {
   int? _selectedActivityIndex;
   bool _showActivitiesTab = false;
   bool _showSidebar = true;
+  List<List<LatLng>> _inProgressLines = const [];
+  List<List<LatLng>> _unwalkedLines = const [];
+  bool _showInProgress = false;
+  bool _showUnwalked = false;
 
   @override
   void initState() {
@@ -58,10 +62,11 @@ class _CityMapPageState extends State<CityMapPage> {
           _loading = false;
         });
 
-        // Stage 2: refine city tracks and load boundary + street breakdown in the background
-        http
-            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.00008'))
-            .then((fineRes) {
+        // Stage 2: refine city tracks in the background (skip for very large cities to keep UI responsive)
+        if (_tracks.length <= 600) {
+          http
+              .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.00008'))
+              .then((fineRes) {
           if (!mounted || fineRes.statusCode != 200) return;
           final rawFine = jsonDecode(fineRes.body) as List<dynamic>;
           final fineTracks = rawFine
@@ -73,9 +78,27 @@ class _CityMapPageState extends State<CityMapPage> {
                   .toList())
               .where((t) => t.isNotEmpty)
               .toList();
-          if (fineTracks.isNotEmpty) {
-            setState(() => _tracks = fineTracks);
-          }
+            if (fineTracks.isNotEmpty) {
+              setState(() => _tracks = fineTracks);
+            }
+          }).catchError((_) {});
+        }
+
+        http
+            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/incomplete-segments'))
+            .then((segRes) {
+          if (!mounted || segRes.statusCode != 200) return;
+          final data = jsonDecode(segRes.body) as Map<String, dynamic>;
+          List<List<LatLng>> parseLines(dynamic raw) => (raw as List<dynamic>? ?? [])
+              .map((line) => (line as List<dynamic>)
+                  .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                  .toList())
+              .where((l) => l.length >= 2)
+              .toList();
+          setState(() {
+            _inProgressLines = parseLines(data['inProgress']);
+            _unwalkedLines = parseLines(data['unwalked']);
+          });
         }).catchError((_) {});
 
         http
@@ -139,20 +162,20 @@ class _CityMapPageState extends State<CityMapPage> {
             ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-              : _tracks.isEmpty
-                  ? const Center(child: Text('No activities found in this city.'))
-                  : LayoutBuilder(
+      body: _error != null
+          ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
+          : (!_loading && _tracks.isEmpty)
+              ? const Center(child: Text('No activities found in this city.'))
+              : LayoutBuilder(
                       builder: (context, constraints) {
                         final isWide = constraints.maxWidth >= 720;
                         final mapWidget = Stack(
                           children: [
                             FlutterMap(
                               options: MapOptions(
-                                initialCenter: _tracks.first.first,
+                                initialCenter: _tracks.isNotEmpty
+                                    ? _tracks.first.first
+                                    : const LatLng(50.0647, 19.9450),
                                 initialZoom: 12,
                               ),
                               children: [
@@ -172,24 +195,59 @@ class _CityMapPageState extends State<CityMapPage> {
                                     ],
                                   ),
                                 PolylineLayer(
-                                  polylines: _selectedActivityIndex != null &&
-                                          _selectedActivityIndex! < _tracks.length
-                                      ? [
-                                          Polyline(
-                                            points: _tracks[_selectedActivityIndex!],
-                                            strokeWidth: 4.5,
-                                            color: Colors.deepOrange,
-                                          ),
-                                        ]
-                                      : _tracks
-                                          .map((pts) => Polyline(
-                                                points: pts,
-                                                strokeWidth: 3.5,
-                                                color: Colors.teal,
-                                              ))
-                                          .toList(),
+                                  polylines: [
+                                    if (_showUnwalked)
+                                      ..._unwalkedLines.map((pts) => Polyline(
+                                            points: pts,
+                                            strokeWidth: 2.4,
+                                            color: Colors.red.shade700,
+                                          )),
+                                    if (_showInProgress)
+                                      ..._inProgressLines.map((pts) => Polyline(
+                                            points: pts,
+                                            strokeWidth: 2.8,
+                                            color: Colors.redAccent,
+                                          )),
+                                    ...(_selectedActivityIndex != null &&
+                                            _selectedActivityIndex! < _tracks.length
+                                        ? [
+                                            Polyline(
+                                              points: _tracks[_selectedActivityIndex!],
+                                              strokeWidth: 4.5,
+                                              color: Colors.deepOrange,
+                                            ),
+                                          ]
+                                        : _tracks
+                                            .map((pts) => Polyline(
+                                                  points: pts,
+                                                  strokeWidth: 3.5,
+                                                  color: Colors.teal,
+                                                ))
+                                            .toList()),
+                                  ],
                                 ),
                               ],
+                            ),
+                            Positioned(
+                              left: 12,
+                              top: 12,
+                              child: Wrap(
+                                spacing: 6,
+                                children: [
+                                  FilterChip(
+                                    label: const Text('In progress', style: TextStyle(fontSize: 12)),
+                                    selected: _showInProgress,
+                                    selectedColor: Colors.redAccent.withValues(alpha: 0.25),
+                                    onSelected: (v) => setState(() => _showInProgress = v),
+                                  ),
+                                  FilterChip(
+                                    label: const Text('0% progress', style: TextStyle(fontSize: 12)),
+                                    selected: _showUnwalked,
+                                    selectedColor: Colors.red.shade700.withValues(alpha: 0.25),
+                                    onSelected: (v) => setState(() => _showUnwalked = v),
+                                  ),
+                                ],
+                              ),
                             ),
                             Positioned(
                               left: 12,
@@ -201,7 +259,7 @@ class _CityMapPageState extends State<CityMapPage> {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Text(
-                                  '${widget.city.coveredPercent}% • ${widget.city.coveredStreets}/${widget.city.totalStreets} streets',
+                                  '${widget.city.coveredPercent}% • ${(_completedStreets.isNotEmpty || _inProgressStreets.isNotEmpty) ? _completedStreets.length : widget.city.coveredStreets}/${widget.city.totalStreets} streets',
                                   style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
                                 ),
                               ),

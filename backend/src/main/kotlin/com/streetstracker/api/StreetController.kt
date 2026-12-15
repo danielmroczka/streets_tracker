@@ -84,6 +84,10 @@ class StreetController(
     fun cityDetails(@PathVariable cityId: Long): CityDetailsDto =
         streetCoverageService.getCityDetails(cityId)
 
+    @GetMapping("/cities/{cityId}/incomplete-segments")
+    fun cityIncompleteSegments(@PathVariable cityId: Long) =
+        streetCoverageService.getCityIncompleteSegments(cityId)
+
     @GetMapping("/streets/almost-finished")
     fun almostFinishedStreets() = streetCoverageService.getAlmostFinishedStreets()
 
