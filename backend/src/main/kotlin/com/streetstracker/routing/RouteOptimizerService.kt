@@ -408,7 +408,6 @@ class RouteOptimizerService(
                     visitedSegmentIds = visitedSegmentIds,
                     remainingBudgetM = effectiveMaxBudgetM - currentDistM
                 )
-                if (bridge == null) break
                 if (bridge.isEmpty()) break
                 for (edge in bridge) {
                     traversedEdges.add(edge)

@@ -220,6 +220,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added `All` / `Completed` / `In progress` / `Not started` category filter chips in `CityMapPage`'s `Streets` sidebar.
 - Added `completedStreetsInfo` (with `totalKm`) to `CityDetailsDto` and displayed street lengths for `Completed` streets in `CityMapPage`.
 - Bumped frontend version to `0.7.0+7` in `mobile/lib/main.dart` and `mobile/pubspec.yaml`.
+- Removed redundant null check (`if (bridge == null) break`) in `RouteOptimizerService` to eliminate Kotlin compiler warning.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -279,5 +280,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added `All` / `Completed` / `In progress` / `Not started` category filter chips in `CityMapPage`'s `Streets` sidebar.
 - Added `completedStreetsInfo` (with `totalKm`) to `CityDetailsDto` and displayed street lengths for `Completed` streets in `CityMapPage`.
 - Bumped frontend version to `0.7.0+7` in `mobile/lib/main.dart` and `mobile/pubspec.yaml`.
+- Removed redundant null check (`if (bridge == null) break`) in `RouteOptimizerService` to eliminate Kotlin compiler warning.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
