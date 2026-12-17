@@ -283,3 +283,12 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Removed redundant null check (`if (bridge == null) break`) in `RouteOptimizerService` to eliminate Kotlin compiler warning.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
+
+## 2026-12-17 — Dependency & Library Updates
+- **Backend (`backend/build.gradle`):**
+  - Updated `org.springframework.boot` from `3.5.8` to `3.5.16`.
+  - Updated `org.graalvm.buildtools.native` from `0.10.4` to `1.1.21`.
+  - Verified with `./gradlew test`.
+- **Mobile (`mobile/pubspec.lock`):**
+  - Ran `flutter pub upgrade`, updating 12 transitive dependencies within existing constraints.
+  - Verified with `flutter analyze` and `flutter test`.
