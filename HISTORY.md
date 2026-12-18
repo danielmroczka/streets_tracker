@@ -292,3 +292,20 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Mobile (`mobile/pubspec.lock`):**
   - Ran `flutter pub upgrade`, updating 12 transitive dependencies within existing constraints.
   - Verified with `flutter analyze` and `flutter test`.
+
+## 2026-12-18 — Codebase Modularization & Refactoring
+- **Mobile:**
+  - Extracted application configuration and shared `ValueNotifier`s from `mobile/lib/main.dart` into `mobile/lib/app_config.dart`.
+  - Extracted `StreetCheckPage`, `ActivitiesPage`, and `CitiesPage` into `mobile/lib/pages/` (`street_check_page.dart`, `activities_page.dart`, `cities_page.dart`), re-exporting them from `main.dart` for backwards compatibility.
+  - Added shared `buildOsmTileLayer()` helper in `mobile/lib/widgets/osm_tile_layer.dart`.
+  - Verified with `flutter analyze` and `flutter test` (all 17 tests passing).
+- **Backend:**
+  - Extracted coverage DTOs from `StreetCoverageService.kt` into `StreetCoverageDtos.kt`.
+  - Extracted routing DTOs and graph models from `RouteOptimizerService.kt` into `RouteOptimizerModels.kt`.
+  - Verified with `./gradlew test`.
+
+## 2026-12-18 — Performance, Memory & Stability Improvements
+- **Backend:**
+  - Replaced unbounded `ConcurrentHashMap` for `segmentGeometryCache` in `RouteOptimizerService.kt` with a bounded LRU cache (max 50,000 entries) to cap JVM heap usage.
+  - Added explicit HikariCP pool limits (`maximum-pool-size: 10`, `minimum-idle: 2`, `connection-timeout: 10000`, `idle-timeout: 300000`, `max-lifetime: 1800000`) in `application.yml` for connection stability.
+  - Verified with `./gradlew test`.
