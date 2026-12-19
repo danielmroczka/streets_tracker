@@ -190,19 +190,116 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   }
 
   Future<void> _pickRange() async {
-    final picked = await showDateRangePicker(
+    final now = DateTime.now();
+    DateTime start = _filterFrom ?? DateTime(now.year, now.month, 1);
+    DateTime end = _filterTo ?? now;
+    final confirmed = await showDialog<bool>(
       context: context,
-      firstDate: DateTime(2005),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
-      initialDateRange: (_filterFrom != null && _filterTo != null)
-          ? DateTimeRange(start: _filterFrom!, end: _filterTo!)
-          : null,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Select date range'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    label: const Text('Last 7 days', style: TextStyle(fontSize: 12)),
+                    onPressed: () => setDialogState(() {
+                      end = now;
+                      start = now.subtract(const Duration(days: 6));
+                    }),
+                  ),
+                  ActionChip(
+                    label: const Text('Last 30 days', style: TextStyle(fontSize: 12)),
+                    onPressed: () => setDialogState(() {
+                      end = now;
+                      start = now.subtract(const Duration(days: 29));
+                    }),
+                  ),
+                  ActionChip(
+                    label: const Text('This month', style: TextStyle(fontSize: 12)),
+                    onPressed: () => setDialogState(() {
+                      start = DateTime(now.year, now.month, 1);
+                      end = now;
+                    }),
+                  ),
+                  ActionChip(
+                    label: const Text('This year', style: TextStyle(fontSize: 12)),
+                    onPressed: () => setDialogState(() {
+                      start = DateTime(now.year, 1, 1);
+                      end = now;
+                    }),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.calendar_today, size: 15),
+                      label: Text(_fmtDate(start)),
+                      onPressed: () async {
+                        final d = await showDatePicker(
+                          context: ctx,
+                          initialDate: start,
+                          firstDate: DateTime(2005),
+                          lastDate: now.add(const Duration(days: 1)),
+                        );
+                        if (d != null) {
+                          setDialogState(() {
+                            start = d;
+                            if (end.isBefore(start)) end = start;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('→'),
+                  ),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.calendar_today, size: 15),
+                      label: Text(_fmtDate(end)),
+                      onPressed: () async {
+                        final d = await showDatePicker(
+                          context: ctx,
+                          initialDate: end.isBefore(start) ? start : end,
+                          firstDate: start,
+                          lastDate: now.add(const Duration(days: 1)),
+                        );
+                        if (d != null) setDialogState(() => end = d);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
     );
-    if (picked == null) return;
+    if (confirmed != true) return;
     setState(() {
-      _filterFrom = picked.start;
-      _filterTo = picked.end;
-      _filterLabel = '${_fmtDate(picked.start)} → ${_fmtDate(picked.end)}';
+      _filterFrom = start;
+      _filterTo = end;
+      _filterLabel = '${_fmtDate(start)} → ${_fmtDate(end)}';
     });
     await _loadActivities();
   }

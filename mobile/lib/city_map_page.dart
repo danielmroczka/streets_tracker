@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
+import 'shared_http_client.dart';
 import 'package:latlong2/latlong.dart';
 import 'models/city_coverage.dart';
 
@@ -62,7 +63,7 @@ class _CityMapPageState extends State<CityMapPage> {
     try {
       final uri = Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/street-geometry')
           .replace(queryParameters: {'name': name});
-      final res = await http.get(uri);
+      final res = await sharedHttpClient.get(uri);
       if (!mounted || res.statusCode != 200 || _selectedStreetName != name) return;
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       List<List<LatLng>> parseLines(dynamic raw) => (raw as List<dynamic>? ?? [])

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'shared_http_client.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
@@ -233,7 +234,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           'format': 'json',
           'limit': '5',
         });
-        final res = await http.get(
+        final res = await sharedHttpClient.get(
           uri,
           headers: {'User-Agent': 'com.streetstracker.mobile'},
         );
@@ -335,7 +336,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             'tolerance': '0.0002',
           },
         );
-        final res = await http.get(uri);
+        final res = await sharedHttpClient.get(uri);
         if (res.statusCode != 200 || !mounted || !_showWalkedRoads || gen != _walkedLoadGen) break;
         final raw = jsonDecode(res.body) as List<dynamic>;
         if (raw.isEmpty) break;
@@ -368,7 +369,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
               'tolerance': '0.00005',
             },
           );
-          final fineRes = await http.get(fineUri);
+          final fineRes = await sharedHttpClient.get(fineUri);
           if (fineRes.statusCode != 200 || !mounted || !_showWalkedRoads || gen != _walkedLoadGen) break;
           final raw = jsonDecode(fineRes.body) as List<dynamic>;
           if (raw.isEmpty) break;
@@ -411,7 +412,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         'format': 'json',
         'limit': '1',
       });
-      final res = await http.get(
+      final res = await sharedHttpClient.get(
         uri,
         headers: {'User-Agent': 'com.streetstracker.mobile'},
       );
@@ -510,7 +511,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
 
       final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize')
           .replace(queryParameters: queryParams);
-      final response = await http.get(uri);
+      final response = await sharedHttpClient.get(uri);
 
       if (response.statusCode != 200) {
         throw Exception('HTTP ${response.statusCode}: ${response.body}');

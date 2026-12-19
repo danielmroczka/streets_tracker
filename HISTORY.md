@@ -221,6 +221,10 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added `completedStreetsInfo` (with `totalKm`) to `CityDetailsDto` and displayed street lengths for `Completed` streets in `CityMapPage`.
 - Bumped frontend version to `0.7.0+7` in `mobile/lib/main.dart` and `mobile/pubspec.yaml`.
 - Removed redundant null check (`if (bridge == null) break`) in `RouteOptimizerService` to eliminate Kotlin compiler warning.
+- Added `backend/gradle.properties` with Gradle build cache, parallel execution, `2g` heap, and Kotlin incremental compilation to speed up backend builds.
+- Added `sharedHttpClient` (`mobile/lib/shared_http_client.dart`) and switched `CityMapPage` and `RoutePlannerPage` to reuse persistent HTTP Keep-Alive connections.
+- Replaced full-screen `showDateRangePicker` in `ActivitiesPage._pickRange` with a compact dialog featuring quick presets (`Last 7 days`, `Last 30 days`, `This month`, `This year`) and `showDatePicker` buttons with intuitive month/year selection.
+- Optimized `StreetCoverageService` `ST_Buffer` query to buffer clipped activity segments individually with `LEAST(quadSegs, 3)` before `ST_Union` instead of `ST_Buffer(ST_Collect(...))`.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -281,6 +285,10 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added `completedStreetsInfo` (with `totalKm`) to `CityDetailsDto` and displayed street lengths for `Completed` streets in `CityMapPage`.
 - Bumped frontend version to `0.7.0+7` in `mobile/lib/main.dart` and `mobile/pubspec.yaml`.
 - Removed redundant null check (`if (bridge == null) break`) in `RouteOptimizerService` to eliminate Kotlin compiler warning.
+- Added `backend/gradle.properties` with Gradle build cache, parallel execution, `2g` heap, and Kotlin incremental compilation to speed up backend builds.
+- Added `sharedHttpClient` (`mobile/lib/shared_http_client.dart`) and switched `CityMapPage` and `RoutePlannerPage` to reuse persistent HTTP Keep-Alive connections.
+- Replaced full-screen `showDateRangePicker` in `ActivitiesPage._pickRange` with a compact dialog featuring quick presets (`Last 7 days`, `Last 30 days`, `This month`, `This year`) and `showDatePicker` buttons with intuitive month/year selection.
+- Optimized `StreetCoverageService` `ST_Buffer` query to buffer clipped activity segments individually with `LEAST(quadSegs, 3)` before `ST_Union` instead of `ST_Buffer(ST_Collect(...))`.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 

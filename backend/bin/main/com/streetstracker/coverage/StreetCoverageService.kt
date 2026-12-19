@@ -176,15 +176,15 @@ class StreetCoverageService(
                                         NOW()
                                     FROM street_segments seg
                                     JOIN LATERAL (
-                                        SELECT ST_Buffer(
-                                            ST_Collect(
+                                        SELECT ST_Union(
+                                            ST_Buffer(
                                                 ST_SimplifyPreserveTopology(
                                                     ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
                                                     0.00003
-                                                )
-                                            ),
-                                            ?,
-                                            ?
+                                                ),
+                                                ?,
+                                                LEAST(?, 3)
+                                            )
                                         ) AS union_geom
                                         FROM activities act
                                         WHERE act.geom && ST_Expand(seg.geom, 0.0004)
