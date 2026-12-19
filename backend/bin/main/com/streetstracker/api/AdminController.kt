@@ -178,6 +178,35 @@ class AdminController(
         return mapOf("merged" to merged)
     }
 
+    @GetMapping("/segments/summary")
+    fun segmentsSummary(): List<Map<String, Any>> =
+        jdbcTemplate.query(
+            """
+            SELECT
+                c.id AS city_id,
+                c.name AS city_name,
+                COALESCE(c.country, '') AS country,
+                COUNT(DISTINCT s.id) AS street_count,
+                COUNT(seg.id) AS segment_count,
+                COUNT(cov.segment_id) FILTER (WHERE cov.covered_ratio > 0) AS covered_segment_count
+            FROM cities c
+            LEFT JOIN streets s ON s.city_id = c.id
+            LEFT JOIN street_segments seg ON seg.street_id = s.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            GROUP BY c.id, c.name, c.country
+            ORDER BY segment_count DESC, c.name ASC
+            """.trimIndent()
+        ) { rs, _ ->
+            mapOf(
+                "cityId" to rs.getLong("city_id"),
+                "cityName" to (rs.getString("city_name") ?: ""),
+                "country" to (rs.getString("country") ?: ""),
+                "streetCount" to rs.getLong("street_count"),
+                "segmentCount" to rs.getLong("segment_count"),
+                "coveredSegmentCount" to rs.getLong("covered_segment_count")
+            )
+        }
+
     @PostMapping("/tasks/recalculate/pause")
     fun pauseRecalculate(): RecalculateStatusDto =
         streetCoverageService.pauseRecalculate()
