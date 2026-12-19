@@ -1,21 +1,6 @@
 package com.streetstracker.routing
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.streetstracker.admin.RuntimeConfigService
-import com.streetstracker.events.CoverageUpdatedEvent
 import com.streetstracker.gpx.TrackPoint
-import org.springframework.context.event.EventListener
-import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.stereotype.Service
-import java.util.PriorityQueue
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.roundToLong
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 data class StreetProgressDto(
     val name: String,
@@ -68,4 +53,7 @@ data class GraphEdge(
 ) {
     val uncoveredLengthM: Double
         get() = lengthM * (1.0 - coveredRatio.coerceIn(0.0, 1.0))
+
+    val edgeKey: String
+        get() = if (from <= to) "$segmentId:$from:$to" else "$segmentId:$to:$from"
 }

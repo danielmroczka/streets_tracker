@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RestController
 @RequestMapping("/api/v1/routes")
@@ -79,6 +81,28 @@ class RouteController(
         @RequestParam(required = false) targetStreets: Int?
     ): SseEmitter {
         val emitter = SseEmitter(120_000L)
+        val cancelled = AtomicBoolean(false)
+        emitter.onCompletion { cancelled.set(true) }
+        emitter.onTimeout {
+            cancelled.set(true)
+            emitter.complete()
+        }
+        emitter.onError { cancelled.set(true) }
+
+        fun sendSafe(eventName: String, data: Any): Boolean {
+            if (cancelled.get()) return false
+            return try {
+                emitter.send(SseEmitter.event().name(eventName).data(data))
+                true
+            } catch (_: IOException) {
+                cancelled.set(true)
+                false
+            } catch (_: IllegalStateException) {
+                cancelled.set(true)
+                false
+            }
+        }
+
         Thread.startVirtualThread {
             try {
                 val result = routeOptimizerService.optimizeRoute(
@@ -90,15 +114,21 @@ class RouteController(
                     variant = variant,
                     waypoints = parseWaypoints(waypoints),
                     mode = mode,
-                    targetStreets = targetStreets
+                    targetStreets = targetStreets,
+                    onChunk = { chunk ->
+                        sendSafe("chunk", mapOf("routeSegments" to chunk))
+                    },
+                    isCancelled = { cancelled.get() }
                 )
-                for (chunk in result.segments.chunked(50)) {
-                    emitter.send(SseEmitter.event().name("chunk").data(mapOf("routeSegments" to chunk)))
+                if (!cancelled.get()) {
+                    if (sendSafe("done", result)) {
+                        emitter.complete()
+                    }
                 }
-                emitter.send(SseEmitter.event().name("done").data(result))
-                emitter.complete()
             } catch (ex: Exception) {
-                emitter.completeWithError(ex)
+                if (!cancelled.get()) {
+                    emitter.completeWithError(ex)
+                }
             }
         }
         return emitter
@@ -110,14 +140,22 @@ class RouteController(
         @RequestParam startLon: Double,
         @RequestParam(defaultValue = "5.0") targetKm: Double,
         @RequestParam(required = false) endLat: Double?,
-        @RequestParam(required = false) endLon: Double?
+        @RequestParam(required = false) endLon: Double?,
+        @RequestParam(defaultValue = "0") variant: Int,
+        @RequestParam(required = false) waypoints: String?,
+        @RequestParam(defaultValue = "complete") mode: String,
+        @RequestParam(required = false) targetStreets: Int?
     ): ResponseEntity<String> {
         val route = routeOptimizerService.optimizeRoute(
             startLat = startLat,
             startLon = startLon,
             targetKm = targetKm,
             endLat = endLat,
-            endLon = endLon
+            endLon = endLon,
+            variant = variant,
+            waypoints = parseWaypoints(waypoints),
+            mode = mode,
+            targetStreets = targetStreets
         )
         val gpx = routeOptimizerService.toGpx(route)
         val rawCity = routeOptimizerService.findNearestCityName(startLat, startLon) ?: "route"

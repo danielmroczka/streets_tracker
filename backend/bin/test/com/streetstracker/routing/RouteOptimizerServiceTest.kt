@@ -446,4 +446,170 @@ class RouteOptimizerServiceTest {
         val compCity = service.optimizeFromSegments(segments, startLat, startLon, 1.0, mode = "complete_city", targetStreets = 25)
         assertTrue(compCity.completedStreets.size >= 8)
     }
+
+    @Test
+    fun `local mode avoids bouncing on already-covered inner edges and explores uncovered streets`() {
+        val pStart = TrackPoint(52.23000, 21.01000)
+        val pCovered1 = TrackPoint(52.23080, 21.01000)
+        val pCovered2 = TrackPoint(52.23080, 21.01080)
+        val pFresh = TrackPoint(52.23160, 21.01080)
+        val segments = listOf(
+            GraphSegment(1L, "Covered A", 90.0, 1.0, listOf(pStart, pCovered1)),
+            GraphSegment(2L, "Covered B", 70.0, 1.0, listOf(pCovered1, pCovered2)),
+            GraphSegment(3L, "Fresh Target", 100.0, 0.0, listOf(pCovered2, pFresh))
+        )
+
+        val result = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.23000,
+            startLon = 21.01000,
+            targetKm = 2.0,
+            mode = "local"
+        )
+
+        assertTrue(result.streetNames.contains("Fresh Target"), "Expected local mode to reach Fresh Target instead of bouncing")
+        assertTrue(result.newCoverageKm > 0.0, "Expected non-zero new coverage")
+        assertTrue(result.totalDistanceKm <= 0.5, "Expected local mode to stop once no uncovered work remains instead of looping to 2 km, got ${result.totalDistanceKm}")
+    }
+
+    @Test
+    fun `no_repeat mode diverges from complete mode when partially-covered shortcut exists`() {
+        val pStart = TrackPoint(52.23000, 21.01000)
+        val pMidA = TrackPoint(52.23100, 21.01000)
+        val pMidB = TrackPoint(52.23000, 21.01150)
+        val segments = listOf(
+            // High coverage ratio triggers nearCompletionBonus in complete mode, penalized in no_repeat
+            GraphSegment(1L, "Almost Done St", 150.0, 0.85, listOf(pStart, pMidA)),
+            GraphSegment(2L, "Brand New St", 150.0, 0.0, listOf(pStart, pMidB))
+        )
+
+        val completeRes = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.2, mode = "complete")
+        val noRepeatRes = service.optimizeFromSegments(segments, 52.23000, 21.01000, 0.2, mode = "no_repeat")
+
+        assertEquals("Almost Done St", completeRes.streetNames.first())
+        assertEquals("Brand New St", noRepeatRes.streetNames.first())
+        assertEquals(0.0, noRepeatRes.repetitionKm)
+    }
+
+    @Test
+    fun `split OSM segments are tracked per sub-edge so remaining blocks count as new coverage`() {
+        val p0 = TrackPoint(52.23000, 21.01000)
+        val pMid = TrackPoint(52.23100, 21.01000)
+        val pEnd = TrackPoint(52.23200, 21.01000)
+        val pSide = TrackPoint(52.23100, 21.01100)
+        val segments = listOf(
+            // Single OSM segment split at pMid by Side St
+            GraphSegment(1L, "Long Ave", 220.0, 0.0, listOf(p0, pMid, pEnd)),
+            GraphSegment(2L, "Side St", 80.0, 0.0, listOf(pMid, pSide))
+        )
+
+        val res = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.23000,
+            startLon = 21.01000,
+            targetKm = 0.5,
+            endLat = 52.23200,
+            endLon = 21.01000,
+            mode = "point_to_point"
+        )
+
+        assertTrue(res.newCoverageKm >= 0.2, "Both sub-edges of split segment should count as new coverage, got ${res.newCoverageKm}")
+        assertEquals(0.0, res.repetitionKm, "No sub-edge was walked twice, repetition should be 0.0")
+        assertTrue(res.completedStreets.contains("Long Ave"))
+    }
+
+    @Test
+    fun `complete_n marks previously partially-covered street as completed and ignores unfinished partial street`() {
+        val p0 = TrackPoint(52.23000, 21.01000)
+        val p1 = TrackPoint(52.23100, 21.01000)
+        val p2 = TrackPoint(52.23200, 21.01000)
+        val p3 = TrackPoint(52.23300, 21.01000)
+        val p4 = TrackPoint(52.23400, 21.01000)
+        val segments = listOf(
+            // Street A: 80% pre-covered (segment 1) + 20% uncovered (segment 2)
+            GraphSegment(1L, "Nearly Done Ave", 400.0, 1.0, listOf(p0, p1)),
+            GraphSegment(2L, "Nearly Done Ave", 100.0, 0.0, listOf(p1, p2)),
+            // Street B: 2 long unwalked segments — walking only one leaves it at ~50%
+            GraphSegment(3L, "Long Unfinished St", 150.0, 0.0, listOf(p2, p3)),
+            GraphSegment(4L, "Long Unfinished St", 150.0, 0.0, listOf(p3, p4))
+        )
+
+        val res = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.23000,
+            startLon = 21.01000,
+            targetKm = 0.5,
+            endLat = 52.23200,
+            endLon = 21.01000,
+            mode = "point_to_point"
+        )
+
+        assertTrue(res.completedStreets.contains("Nearly Done Ave"), "Previously 80% street finished by route should be completed")
+        assertTrue(!res.completedStreets.contains("Long Unfinished St"))
+    }
+
+    @Test
+    fun `optimizeFromSegments streams chunks and honors cancellation`() {
+        val segments = mutableListOf<GraphSegment>()
+        var segId = 1L
+        val cols = 6
+        val rows = 6
+        for (r in 0 until rows) {
+            for (c in 0 until cols - 1) {
+                val pA = TrackPoint(52.230 + r * 0.001, 21.010 + c * 0.0015)
+                val pB = TrackPoint(52.230 + r * 0.001, 21.010 + (c + 1) * 0.0015)
+                segments.add(GraphSegment(segId++, "H_${r}_$c", 110.0, 0.0, listOf(pA, pB)))
+            }
+        }
+        for (r in 0 until rows - 1) {
+            for (c in 0 until cols) {
+                val pA = TrackPoint(52.230 + r * 0.001, 21.010 + c * 0.0015)
+                val pB = TrackPoint(52.230 + (r + 1) * 0.001, 21.010 + c * 0.0015)
+                segments.add(GraphSegment(segId++, "V_${r}_$c", 110.0, 0.0, listOf(pA, pB)))
+            }
+        }
+
+        val chunks = mutableListOf<List<RouteSegmentDto>>()
+        val full = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.230,
+            startLon = 21.010,
+            targetKm = 1.0,
+            mode = "complete_n",
+            targetStreets = 50,
+            onChunk = { chunks.add(it) }
+        )
+        assertTrue(chunks.isNotEmpty(), "Expected at least one streamed chunk")
+        assertEquals(full.segments.size, chunks.sumOf { it.size })
+
+        val cancelled = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 52.230,
+            startLon = 21.010,
+            targetKm = 1.0,
+            mode = "complete_n",
+            targetStreets = 50,
+            isCancelled = { true }
+        )
+        assertEquals(0.0, cancelled.totalDistanceKm)
+        assertTrue(cancelled.points.isEmpty())
+    }
+
+    @Test
+    fun `evaluateRoute uses parameterized SQL placeholders`() {
+        val jdbc = mock(JdbcTemplate::class.java)
+        val mockService = RouteOptimizerService(jdbc, ObjectMapper())
+
+        mockService.evaluateRoute(listOf(TrackPoint(52.23, 21.01), TrackPoint(52.24, 21.02)))
+
+        val sqlCaptor = ArgumentCaptor.forClass(String::class.java)
+        verify(jdbc).query(
+            sqlCaptor.capture(),
+            any<org.springframework.jdbc.core.RowCallbackHandler>(),
+            anyString(),
+            anyString()
+        )
+        assertTrue(sqlCaptor.value.contains("ST_GeomFromText(?, 4326)"))
+        assertTrue(!sqlCaptor.value.contains("52.23"))
+    }
 }

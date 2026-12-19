@@ -4,12 +4,19 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.gpx.TrackPoint
 import com.streetstracker.routing.OptimalRouteDto
 import com.streetstracker.routing.RouteOptimizerService
+import com.streetstracker.routing.RouteSegmentDto
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 
 class RouteControllerTest {
+
+    private var lastMode: String? = null
+    private var lastVariant: Int? = null
+    private var lastTargetStreets: Int? = null
+    private var lastWaypoints: List<TrackPoint> = emptyList()
 
     private val stubService = object : RouteOptimizerService(JdbcTemplate(), ObjectMapper()) {
         override fun optimizeRoute(
@@ -21,15 +28,25 @@ class RouteControllerTest {
             variant: Int,
             waypoints: List<TrackPoint>,
             mode: String,
-            targetStreets: Int?
-        ): OptimalRouteDto = OptimalRouteDto(
-            totalDistanceKm = 4.8,
-            newCoverageKm = 3.9,
-            repetitionKm = 0.9,
-            newCoverageRatio = 0.812,
-            streetNames = listOf("Marszałkowska", "Królewska"),
-            points = listOf(TrackPoint(52.23, 21.01), TrackPoint(52.235, 21.015))
-        )
+            targetStreets: Int?,
+            onChunk: ((List<RouteSegmentDto>) -> Unit)?,
+            isCancelled: (() -> Boolean)?
+        ): OptimalRouteDto {
+            lastMode = mode
+            lastVariant = variant
+            lastTargetStreets = targetStreets
+            lastWaypoints = waypoints
+            return OptimalRouteDto(
+                totalDistanceKm = 4.8,
+                newCoverageKm = 3.9,
+                repetitionKm = 0.9,
+                newCoverageRatio = 0.812,
+                streetNames = listOf("Marszałkowska", "Królewska"),
+                points = listOf(TrackPoint(52.23, 21.01), TrackPoint(52.235, 21.015))
+            )
+        }
+
+        override fun findNearestCityName(lat: Double, lon: Double): String? = "Warsaw"
     }
 
     private val mockMvc = MockMvcBuilders.standaloneSetup(RouteController(stubService)).build()
@@ -44,5 +61,17 @@ class RouteControllerTest {
                 jsonPath("$.streetNames[0]") { value("Marszałkowska") }
                 jsonPath("$.points.length()") { value(2) }
             }
+    }
+
+    @Test
+    fun `GET optimize gpx forwards mode variant targetStreets and waypoints`() {
+        mockMvc.get("/api/v1/routes/optimize/gpx?startLat=52.23&startLon=21.01&targetKm=5.0&mode=complete_n&variant=2&targetStreets=15&waypoints=52.24,21.02")
+            .andExpect {
+                status { isOk() }
+            }
+        assertEquals("complete_n", lastMode)
+        assertEquals(2, lastVariant)
+        assertEquals(15, lastTargetStreets)
+        assertEquals(listOf(TrackPoint(52.24, 21.02)), lastWaypoints)
     }
 }

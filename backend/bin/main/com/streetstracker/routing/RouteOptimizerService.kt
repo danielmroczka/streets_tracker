@@ -42,7 +42,9 @@ class RouteOptimizerService(
         variant: Int = 0,
         waypoints: List<TrackPoint> = emptyList(),
         mode: String = "complete",
-        targetStreets: Int? = null
+        targetStreets: Int? = null,
+        onChunk: ((List<RouteSegmentDto>) -> Unit)? = null,
+        isCancelled: (() -> Boolean)? = null
     ): OptimalRouteDto {
         val maxRouteKm = runtimeConfigService?.getRouteMaxKm() ?: 50.0
         val clampedTargetKm = targetKm.coerceIn(0.5, maxRouteKm)
@@ -107,7 +109,9 @@ class RouteOptimizerService(
             variant = variant,
             waypoints = waypoints,
             mode = mode,
-            targetStreets = if (isCompleteCity) requestedStreets else targetStreets
+            targetStreets = if (isCompleteCity) requestedStreets else targetStreets,
+            onChunk = onChunk,
+            isCancelled = isCancelled
         )
     }
 
@@ -123,7 +127,6 @@ class RouteOptimizerService(
         val safeLimit = limit.coerceIn(50, 1500)
         val safeOffset = offset.coerceAtLeast(0)
         val safeTolerance = tolerance.coerceIn(0.000005, 0.001)
-        val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
         val sql = """
             SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, $safeTolerance)) AS geojson
             FROM street_segments ss
@@ -160,7 +163,9 @@ class RouteOptimizerService(
         variant: Int = 0,
         waypoints: List<TrackPoint> = emptyList(),
         mode: String = "complete",
-        targetStreets: Int? = null
+        targetStreets: Int? = null,
+        onChunk: ((List<RouteSegmentDto>) -> Unit)? = null,
+        isCancelled: (() -> Boolean)? = null
     ): OptimalRouteDto {
         if (segments.isEmpty()) {
             return OptimalRouteDto(
@@ -202,10 +207,10 @@ class RouteOptimizerService(
         }
 
         val traversedEdges = mutableListOf<GraphEdge>()
-        val visitedSegmentIds = mutableSetOf<Long>()
+        val visitedEdgeKeys = mutableSetOf<String>()
         var currentKey = startKey
         var currentDistM = 0.0
-        var lastSegmentId: Long? = null
+        var lastEdgeKey: String? = null
         var lastStreetName: String? = null
 
         val strategy = RouteModeStrategies.resolve(mode)
@@ -216,18 +221,79 @@ class RouteOptimizerService(
         var localRingM = 200.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
 
+        val completedStreetSet = mutableSetOf<String>()
+        val streetTotalUncovered = mutableMapOf<String, Double>()
+        val streetWalkedUncovered = mutableMapOf<String, Double>()
+        val streetGraphTotalM = mutableMapOf<String, Double>()
+        val streetGraphPreCoveredM = mutableMapOf<String, Double>()
+        var longStreetThreshold = 800.0
+        for (edgeList in adjacency.values) {
+            for (edge in edgeList) {
+                // Adjacency stores both directions; count each undirected edge once
+                if (edge.from > edge.to || edge.streetName.isBlank()) continue
+                val unc = edge.uncoveredLengthM
+                val cov = edge.lengthM - unc
+                streetGraphTotalM[edge.streetName] = (streetGraphTotalM[edge.streetName] ?: 0.0) + edge.lengthM
+                streetGraphPreCoveredM[edge.streetName] = (streetGraphPreCoveredM[edge.streetName] ?: 0.0) + cov
+                if (unc > 0.0) {
+                    streetTotalUncovered[edge.streetName] = (streetTotalUncovered[edge.streetName] ?: 0.0) + unc
+                }
+            }
+        }
+        if (isCompleteNMode && streetTotalUncovered.isNotEmpty()) {
+            val sorted = streetTotalUncovered.values.sorted()
+            val median = sorted[sorted.size / 2]
+            longStreetThreshold = max(300.0, median * 1.5)
+        }
+
+        val streamBuffer = if (onChunk != null) mutableListOf<RouteSegmentDto>() else null
+        fun flushStreamBuffer(force: Boolean = false) {
+            if (onChunk == null || streamBuffer == null || streamBuffer.isEmpty()) return
+            if (force || streamBuffer.size >= 50) {
+                onChunk(streamBuffer.toList())
+                streamBuffer.clear()
+            }
+        }
+
+        fun recordEdge(edge: GraphEdge, updateLocalRing: Boolean = false) {
+            val key = edge.edgeKey
+            val isFirstVisit = visitedEdgeKeys.add(key)
+            val isRepetition = !isFirstVisit || edge.coveredRatio >= 0.9
+            traversedEdges.add(edge)
+            currentDistM += edge.lengthM
+            lastEdgeKey = key
+            lastStreetName = edge.streetName
+            currentKey = edge.to
+            if (isFirstVisit && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank()) {
+                val sName = edge.streetName
+                val acc = (streetWalkedUncovered[sName] ?: 0.0) + edge.uncoveredLengthM
+                streetWalkedUncovered[sName] = acc
+                val totalM = streetGraphTotalM[sName] ?: 0.0
+                val preCoveredM = streetGraphPreCoveredM[sName] ?: 0.0
+                if (totalM > 0.0 && preCoveredM / totalM < 0.99 && (preCoveredM + acc) >= totalM * 0.9) {
+                    completedStreetSet.add(sName)
+                }
+            }
+            if (updateLocalRing && isLocalMode && edge.points.isNotEmpty()) {
+                val pt = edge.points.last()
+                val d = haversineMeters(startLat, startLon, pt.lat, pt.lon)
+                if (d > localRingM) localRingM = d + 100.0
+            }
+            if (streamBuffer != null && edge.points.size >= 2) {
+                streamBuffer.add(RouteSegmentDto(edge.points, isRepetition))
+                flushStreamBuffer(force = false)
+            }
+        }
+
         // Phase 0: Visit requested intermediate waypoints in order
         for (wp in waypoints) {
+            if (isCancelled?.invoke() == true) break
             val wpKey = findNearestNode(nodes, adjacency, wp.lat, wp.lon) ?: continue
             if (wpKey == currentKey) continue
-            val leg = shortestPathEdges(adjacency, currentKey, wpKey, visitedSegmentIds)
+            val leg = shortestPathEdges(adjacency, currentKey, wpKey, visitedEdgeKeys)
             for (edge in leg) {
-                traversedEdges.add(edge)
-                visitedSegmentIds.add(edge.segmentId)
-                currentDistM += edge.lengthM
-                lastSegmentId = edge.segmentId
-                lastStreetName = edge.streetName
-                currentKey = edge.to
+                if (isCancelled?.invoke() == true) break
+                recordEdge(edge)
             }
         }
 
@@ -245,26 +311,10 @@ class RouteOptimizerService(
         } else {
             maxBudgetM
         }
-        val completedStreetSet = mutableSetOf<String>()
-        val dStartCache = HashMap<Long, Double>()
-        val streetTotalUncovered = mutableMapOf<String, Double>()
-        val streetWalkedUncovered = mutableMapOf<String, Double>()
-        var longStreetThreshold = 800.0
-        if (isCompleteNMode) {
-            for (seg in segments) {
-                val unc = seg.lengthM * (1.0 - seg.coveredRatio.coerceIn(0.0, 1.0))
-                if (seg.streetName.isNotBlank() && unc > 0.0) {
-                    streetTotalUncovered[seg.streetName] = (streetTotalUncovered[seg.streetName] ?: 0.0) + unc
-                }
-            }
-            if (streetTotalUncovered.isNotEmpty()) {
-                val sorted = streetTotalUncovered.values.sorted()
-                val median = sorted[sorted.size / 2]
-                longStreetThreshold = max(300.0, median * 1.5)
-            }
-        }
+        val dStartCache = HashMap<String, Double>()
         val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
         for (step in 0 until maxSteps) {
+            if (isCancelled?.invoke() == true) break
             val candidates = adjacency[currentKey].orEmpty()
             if (candidates.isEmpty()) break
 
@@ -282,12 +332,13 @@ class RouteOptimizerService(
                 }
                 if (returnDist.isInfinite() || nextDist + returnDist > effectiveMaxBudgetM) continue
 
-                // Prefer unvisited segments with high uncovered length; adapt weights to requested mode
-                val alreadyInRoute = edge.segmentId in visitedSegmentIds
-                val isImmediateUTurn = edge.segmentId == lastSegmentId
+                val edgeKey = edge.edgeKey
+                // Prefer unvisited edges with high uncovered length; adapt weights to requested mode
+                val alreadyInRoute = edgeKey in visitedEdgeKeys
+                val isImmediateUTurn = edgeKey == lastEdgeKey
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
                 val dStart = if (isLocalMode || isCompleteNMode) {
-                    dStartCache.getOrPut(edge.segmentId) {
+                    dStartCache.getOrPut(edgeKey) {
                         val midPt = if (edge.points.isNotEmpty()) edge.points[edge.points.size / 2] else null
                         if (midPt != null) haversineMeters(startLat, startLon, midPt.lat, midPt.lon) else 0.0
                     }
@@ -325,7 +376,7 @@ class RouteOptimizerService(
                 break
             }
 
-            if (bestScore <= 0.0 || (bestEdge.segmentId in visitedSegmentIds && bestEdge.segmentId == lastSegmentId)) {
+            if (bestScore <= 0.0 || (bestEdge.edgeKey in visitedEdgeKeys && bestEdge.edgeKey == lastEdgeKey)) {
                 val bridge = shortestPathToNearestUncovered(
                     adjacency = adjacency,
                     fromKey = currentKey,
@@ -334,65 +385,55 @@ class RouteOptimizerService(
                     preferCloseToStart = strategy.preferCloseToStart,
                     hasExplicitEnd = hasExplicitEnd,
                     distToTarget = distToTarget,
-                    visitedSegmentIds = visitedSegmentIds,
-                    remainingBudgetM = effectiveMaxBudgetM - currentDistM
+                    visitedEdgeKeys = visitedEdgeKeys,
+                    remainingBudgetM = effectiveMaxBudgetM - currentDistM,
+                    repetitionMultiplier = strategy.bridgeRepetitionMultiplier,
+                    partialCoveredMultiplier = strategy.bridgePartialCoveredMultiplier,
+                    startBiasMultiplier = strategy.bridgeStartBiasMultiplier
                 )
                 if (bridge.isEmpty()) break
                 for (edge in bridge) {
-                    traversedEdges.add(edge)
-                    visitedSegmentIds.add(edge.segmentId)
-                    currentDistM += edge.lengthM
-                    lastSegmentId = edge.segmentId
-                    lastStreetName = edge.streetName
-                    currentKey = edge.to
-                    if (isLocalMode && edge.points.isNotEmpty()) {
-                        val pt = edge.points.last()
-                        val d = haversineMeters(startLat, startLon, pt.lat, pt.lon)
-                        if (d > localRingM) localRingM = d + 100.0
-                    }
+                    if (isCancelled?.invoke() == true) break
+                    recordEdge(edge, updateLocalRing = true)
                 }
                 continue
             }
 
-            traversedEdges.add(bestEdge)
-            visitedSegmentIds.add(bestEdge.segmentId)
-            if (isCompleteNMode && bestEdge.uncoveredLengthM > 0.0 && bestEdge.streetName.isNotBlank()) {
-                val sName = bestEdge.streetName
-                val acc = (streetWalkedUncovered[sName] ?: 0.0) + bestEdge.uncoveredLengthM
-                streetWalkedUncovered[sName] = acc
-                val totalUnc = streetTotalUncovered[sName] ?: 0.0
-                if (totalUnc > 0.0 && acc >= totalUnc * 0.9) {
-                    completedStreetSet.add(sName)
-                }
-            }
-            currentDistM += bestEdge.lengthM
-            lastSegmentId = bestEdge.segmentId
-            lastStreetName = bestEdge.streetName
-            currentKey = bestEdge.to
+            recordEdge(bestEdge)
         }
 
         // Phase 2: Route back to targetKey only when explicit end is declared
-        if (hasExplicitEnd && currentKey != targetKey) {
-            val returnPath = shortestPathEdges(adjacency, currentKey, targetKey, visitedSegmentIds)
+        if (hasExplicitEnd && currentKey != targetKey && isCancelled?.invoke() != true) {
+            val returnPath = shortestPathEdges(adjacency, currentKey, targetKey, visitedEdgeKeys)
             for (edge in returnPath) {
-                traversedEdges.add(edge)
-                visitedSegmentIds.add(edge.segmentId)
-                currentDistM += edge.lengthM
+                if (isCancelled?.invoke() == true) break
+                recordEdge(edge)
             }
         }
 
         val startPt = TrackPoint(startLat, startLon)
-        if (traversedEdges.isEmpty() && hasExplicitEnd && targetKey != null) {
-            traversedEdges.addAll(shortestPathEdges(adjacency, startKey, targetKey, visitedSegmentIds))
+        if (traversedEdges.isEmpty() && hasExplicitEnd && isCancelled?.invoke() != true) {
+            for (edge in shortestPathEdges(adjacency, startKey, targetKey, visitedEdgeKeys)) {
+                recordEdge(edge)
+            }
         }
+        flushStreamBuffer(force = true)
         val explicitEndPt = if (endLat != null && endLon != null) TrackPoint(endLat, endLon) else null
-        return buildResult(traversedEdges, startPt, explicitEndPt)
+        return buildResult(
+            edges = traversedEdges,
+            startPt = startPt,
+            explicitEndPt = explicitEndPt,
+            graphStreetTotalM = streetGraphTotalM,
+            graphStreetPreCoveredM = streetGraphPreCoveredM
+        )
     }
 
     private fun buildResult(
         edges: List<GraphEdge>,
         startPt: TrackPoint? = null,
-        explicitEndPt: TrackPoint? = null
+        explicitEndPt: TrackPoint? = null,
+        graphStreetTotalM: Map<String, Double> = emptyMap(),
+        graphStreetPreCoveredM: Map<String, Double> = emptyMap()
     ): OptimalRouteDto {
         if (edges.isEmpty()) {
             return OptimalRouteDto(
@@ -405,7 +446,7 @@ class RouteOptimizerService(
             )
         }
 
-        val seenSegments = mutableSetOf<Long>()
+        val seenEdges = mutableSetOf<String>()
         var totalM = 0.0
         var newM = 0.0
         var repM = 0.0
@@ -413,15 +454,15 @@ class RouteOptimizerService(
         val streetPolylines = mutableMapOf<String, MutableList<List<TrackPoint>>>()
         val streetNames = mutableListOf<String>()
         val seenStreets = mutableSetOf<String>()
-        val streetUncoveredM = mutableMapOf<String, Double>()
-        val streetCoveredM = mutableMapOf<String, Double>()
-        val streetTotalM = mutableMapOf<String, Double>()
+        val streetWalkedUncoveredM = mutableMapOf<String, Double>()
+        val streetVisitedCoveredM = mutableMapOf<String, Double>()
+        val streetVisitedTotalM = mutableMapOf<String, Double>()
         val routeSegments = mutableListOf<RouteSegmentDto>()
         val points = mutableListOf<TrackPoint>()
 
         for (edge in edges) {
             totalM += edge.lengthM
-            val isFirstVisit = seenSegments.add(edge.segmentId)
+            val isFirstVisit = seenEdges.add(edge.edgeKey)
             val isRepetition = !isFirstVisit || edge.coveredRatio >= 0.9
             if (edge.points.size >= 2) {
                 routeSegments.add(RouteSegmentDto(edge.points, isRepetition))
@@ -433,10 +474,10 @@ class RouteOptimizerService(
                 newM += uncovered
                 repM += covered
                 if (edge.streetName.isNotBlank()) {
-                    streetCoveredM[edge.streetName] = (streetCoveredM[edge.streetName] ?: 0.0) + covered
-                    streetTotalM[edge.streetName] = (streetTotalM[edge.streetName] ?: 0.0) + edge.lengthM
+                    streetVisitedCoveredM[edge.streetName] = (streetVisitedCoveredM[edge.streetName] ?: 0.0) + covered
+                    streetVisitedTotalM[edge.streetName] = (streetVisitedTotalM[edge.streetName] ?: 0.0) + edge.lengthM
                     if (uncovered > 0.0) {
-                        streetUncoveredM[edge.streetName] = (streetUncoveredM[edge.streetName] ?: 0.0) + uncovered
+                        streetWalkedUncoveredM[edge.streetName] = (streetWalkedUncoveredM[edge.streetName] ?: 0.0) + uncovered
                     }
                 }
             } else {
@@ -483,17 +524,18 @@ class RouteOptimizerService(
         val progressedStreets = mutableListOf<String>()
         val progressedStreetDetails = mutableListOf<StreetProgressDto>()
         for (name in streetNames) {
-            val uncovered = streetUncoveredM[name] ?: 0.0
-            if (uncovered <= 0.0) continue
-            val total = streetTotalM[name] ?: 0.0
-            val covered = streetCoveredM[name] ?: 0.0
-            if (total > 0.0 && covered / total >= 0.99) continue
-            if (total > 0.0 && uncovered / total >= 0.9) {
+            val newlyWalked = streetWalkedUncoveredM[name] ?: 0.0
+            if (newlyWalked <= 0.0) continue
+            val total = graphStreetTotalM[name] ?: streetVisitedTotalM[name] ?: 0.0
+            val preCovered = graphStreetPreCoveredM[name] ?: streetVisitedCoveredM[name] ?: 0.0
+            if (total > 0.0 && preCovered / total >= 0.99) continue
+            val afterCovered = (preCovered + newlyWalked).coerceAtMost(total)
+            if (total > 0.0 && afterCovered / total >= 0.9) {
                 completedStreets.add(name)
             } else {
                 progressedStreets.add(name)
-                val beforePct = if (total > 0.0) ((covered / total) * 100.0).roundToLong().toInt().coerceIn(0, 99) else 0
-                val afterPct = if (total > 0.0) (((covered + uncovered) / total) * 100.0).roundToLong().toInt().coerceIn(beforePct, 100) else 100
+                val beforePct = if (total > 0.0) ((preCovered / total) * 100.0).roundToLong().toInt().coerceIn(0, 99) else 0
+                val afterPct = if (total > 0.0) ((afterCovered / total) * 100.0).roundToLong().toInt().coerceIn(beforePct, 100) else 100
                 progressedStreetDetails.add(StreetProgressDto(name, beforePct, afterPct))
             }
         }
@@ -536,8 +578,7 @@ class RouteOptimizerService(
             totalM += haversineMeters(points[i].lat, points[i].lon, points[i + 1].lat, points[i + 1].lon)
         }
 
-        val lineWkt = points.joinToString(",") { "${it.lon} ${it.lat}" }
-        val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
+        val lineWkt = "LINESTRING(${points.joinToString(",") { "${it.lon} ${it.lat}" }})"
         val sql = """
             SELECT
                 s.name,
@@ -547,8 +588,8 @@ class RouteOptimizerService(
             FROM street_segments ss
             JOIN streets s ON s.id = ss.street_id
             LEFT JOIN street_coverage sc ON sc.segment_id = ss.id
-            WHERE ss.geom && ST_Expand(ST_GeomFromText('LINESTRING($lineWkt)', 4326), 0.0003)
-              AND ST_DWithin(ss.geom, ST_GeomFromText('LINESTRING($lineWkt)', 4326), 0.00025)
+            WHERE ss.geom && ST_Expand(ST_GeomFromText(?, 4326), 0.0003)
+              AND ST_DWithin(ss.geom, ST_GeomFromText(?, 4326), 0.00025)
         """.trimIndent()
 
         var newM = 0.0
@@ -560,7 +601,7 @@ class RouteOptimizerService(
         val streetUncoveredM = mutableMapOf<String, Double>()
         val streetTotalM = mutableMapOf<String, Double>()
 
-        jdbcTemplate.query(sql) { rs ->
+        jdbcTemplate.query(sql, { rs ->
             val name = rs.getString("name") ?: ""
             val lengthM = rs.getDouble("length_m")
             val coveredRatio = rs.getDouble("covered_ratio").coerceIn(0.0, 1.0)
@@ -581,7 +622,7 @@ class RouteOptimizerService(
                     streetTotalM[name] = (streetTotalM[name] ?: 0.0) + lengthM
                 }
             }
-        }
+        }, lineWkt, lineWkt)
 
         val completedStreets = mutableListOf<String>()
         val progressedStreets = mutableListOf<String>()
@@ -616,7 +657,6 @@ class RouteOptimizerService(
     }
 
     fun findNearestCityName(lat: Double, lon: Double): String? {
-        val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
         val sql = """
             SELECT name FROM cities
             WHERE boundary IS NOT NULL
@@ -744,13 +784,16 @@ class RouteOptimizerService(
         preferCloseToStart: Boolean,
         hasExplicitEnd: Boolean,
         distToTarget: Map<String, Double>,
-        visitedSegmentIds: Set<Long>,
-        remainingBudgetM: Double
+        visitedEdgeKeys: Set<String>,
+        remainingBudgetM: Double,
+        repetitionMultiplier: Double = 25.0,
+        partialCoveredMultiplier: Double = 10.0,
+        startBiasMultiplier: Double = 3.0
     ): List<GraphEdge> {
         val costMap = HashMap<String, Double>()
         val distMap = HashMap<String, Double>()
         val prevEdge = HashMap<String, GraphEdge>()
-        val pq = java.util.PriorityQueue<Pair<String, Double>>(compareBy { it.second })
+        val pq = PriorityQueue<Pair<String, Double>>(compareBy { it.second })
 
         costMap[fromKey] = 0.0
         distMap[fromKey] = 0.0
@@ -768,7 +811,7 @@ class RouteOptimizerService(
 
             if (u != fromKey) {
                 val uncoveredEdges = adjacency[u].orEmpty().filter { edge ->
-                    if (edge.segmentId in visitedSegmentIds || edge.uncoveredLengthM <= 0.0) return@filter false
+                    if (edge.edgeKey in visitedEdgeKeys || edge.uncoveredLengthM <= 0.0) return@filter false
                     val afterEdge = d + edge.lengthM
                     if (afterEdge > remainingBudgetM) return@filter false
                     if (!hasExplicitEnd) return@filter true
@@ -797,7 +840,7 @@ class RouteOptimizerService(
                     }
                     candidatesEvaluated++
                     if (candidatesEvaluated >= 80) {
-                        return bestLocalPath!!
+                        return bestLocalPath ?: emptyList()
                     }
                 }
             }
@@ -805,13 +848,13 @@ class RouteOptimizerService(
             for (edge in adjacency[u].orEmpty()) {
                 val nd = d + edge.lengthM
                 if (nd > remainingBudgetM) continue
-                val startBias = if (preferCloseToStart && edge.points.isNotEmpty()) {
+                val startBias = if (preferCloseToStart && startBiasMultiplier > 0.0 && edge.points.isNotEmpty()) {
                     val pt = edge.points.last()
-                    haversineMeters(startLat, startLon, pt.lat, pt.lon) * 3.0
+                    haversineMeters(startLat, startLon, pt.lat, pt.lon) * startBiasMultiplier
                 } else 0.0
                 val weight = (when {
-                    edge.segmentId in visitedSegmentIds -> edge.lengthM * 25.0
-                    edge.coveredRatio >= 0.9 -> edge.lengthM * 10.0
+                    edge.edgeKey in visitedEdgeKeys -> edge.lengthM * repetitionMultiplier
+                    edge.coveredRatio >= 0.9 -> edge.lengthM * partialCoveredMultiplier
                     else -> edge.lengthM
                 }) + startBias
                 val nc = c + weight
@@ -854,7 +897,7 @@ class RouteOptimizerService(
         adjacency: Map<String, List<GraphEdge>>,
         start: String,
         goal: String,
-        visitedSegmentIds: Set<Long>
+        visitedEdgeKeys: Set<String>
     ): List<GraphEdge> {
         if (start == goal) return emptyList()
         val costMap = mutableMapOf<String, Double>()
@@ -871,7 +914,7 @@ class RouteOptimizerService(
             for (edge in adjacency[u].orEmpty()) {
                 // Strongly prefer unwalked/unvisited edges on return path to avoid backtracking
                 val weight = when {
-                    edge.segmentId in visitedSegmentIds -> edge.lengthM * 50.0
+                    edge.edgeKey in visitedEdgeKeys -> edge.lengthM * 50.0
                     edge.coveredRatio >= 0.9 -> edge.lengthM * 2.5
                     else -> edge.lengthM
                 }
@@ -988,9 +1031,12 @@ class RouteOptimizerService(
             val lengthM = rs.getDouble("length_m")
             val coveredRatio = rs.getDouble("covered_ratio")
             val geoJson = rs.getString("geojson")
-            val points = segmentGeometryCache.getOrPut(id) {
-                if (segmentGeometryCache.size > 50000) segmentGeometryCache.clear()
-                parseLineStringGeoJson(geoJson)
+            val points = synchronized(segmentGeometryCache) {
+                segmentGeometryCache[id]
+            } ?: parseLineStringGeoJson(geoJson).also { parsed ->
+                synchronized(segmentGeometryCache) {
+                    segmentGeometryCache[id] = parsed
+                }
             }
             GraphSegment(id, name, lengthM, coveredRatio, points)
         }, lon, lat, radiusMeters, orderLon, orderLat)
