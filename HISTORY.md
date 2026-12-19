@@ -237,84 +237,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Replaced `RoutePlannerPage` variant chips `Wrap` with a compact `DropdownButtonFormField<int>` so many variants (`V1..V19+`) don't push the street list off-screen.
 - Added `GET /api/v1/admin/segments/summary` (`AdminController`) and a new `Segments` tab in `AdminPage` showing cities, street counts, and segment counts.
 - Added SSE route streaming endpoint `GET /api/v1/routes/optimize/stream` (`RouteController`) and progressive chunked route rendering in `RoutePlannerPage` for `complete_city` and large `complete_n` requests.
-- Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
-- Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
-- Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
-- Added custom Spring Boot startup banner (`backend/src/main/resources/banner.txt`) displaying `Streets Tracker`.
-- Fixed `RouteOptimizerService` Phase 0 waypoint routing so requested waypoints are always reached instead of stopping early at `maxBudgetM`.
-- Added favorite/recent addresses persistence (`route_favorite_addresses`) in `RoutePlannerPage`: found addresses are saved automatically, suggested first in the dropdown, and include a remove button.
-- Removed redundant raw coordinate input fields (`Start Lat`, `Start Lon`, `End Lat`, `End Lon`) and their toggle from `RoutePlannerPage`.
-- Updated `RouteOptimizerService` when an explicit `End` is set: if the minimum required route exceeds the distance limit, the limit is ignored (`minRequiredM * 1.02`); otherwise the remaining budget is utilized to plan a route close to the limit.
-- Added drag-and-drop file upload support (`registerWebFileDrop`) to `BatchUploadPage`.
-- Fixed `RouteOptimizerService` segment loading radius and ordering when `End` is set so long point-to-point routes always cover both Start and End on the road graph instead of falling back to a straight line.
-- Added `Complete N streets` (`complete_n`) mode in `RouteController`, `RouteOptimizerService`, and `RoutePlannerPage`: closes `N` streets from Start while treating km limit and `End` point as non-binding suggestions.
-- Started multi-user preparation: added Flyway migration `V8__activities_user_id.sql` (`user_id BIGINT NOT NULL DEFAULT 1` on `activities`) and `userId` field to `ActivityDto` (no login or foreign keys yet).
-- Added `Batch Import` as a dedicated 4th tab in `AdminPage` embedding `BatchUploadPage`.
-- Moved routing constants (`routeMaxKm`, `routeSegmentLimit`, `completeNMaxKm`) from hardcoded values in `RouteOptimizerService` into `RuntimeConfigService` and exposed them in `AdminPage` -> `Runtime Parameters`.
-- Added multi-user-safe `LifeMap` cache keyed by `userId` in `ActivityService` (invalidated on `ActivitiesImportedEvent` and `deleteActivities`).
-- Improved `RouteOptimizerService`: excluded already-completed (`>= 99%`) streets from `progressedStreets`, and added `tolerance` parameter to `/routes/walked-segments` for two-stage (coarse -> fine) loading in `RoutePlannerPage`.
-- Added multi-user-safe caches: `GeocodeCache` (LRU 500, 24h TTL) in mobile, `segmentGeometryCache` in `RouteOptimizerService`, and `_walkedCacheKey` in `RoutePlannerPage`.
-- Fixed `AppVersionController` APK path fallback (`backend/data/releases/streets-tracker-latest.apk`), `WebConfig` LAN CORS (`allowedOriginPatterns("*")`), and `AndroidManifest.xml` location permissions & cleartext HTTP.
-- Fixed `complete_n` loop/repetition bug with 20-street grid regression test in `RouteOptimizerServiceTest`, and added infinite-scroll pagination to `ActivitiesPage`.
-- Added automatic backend health polling (every 5s) in `HomeShell`: when the backend comes back online, the UI automatically refreshes all tabs and shows a notification.
-- Redesigned `LifeMapPage` and `/api/v1/activities/lifemap/chunks`: streams tracks in chunks of 150 directly onto the map, uses `activityTrack` color, removed `Almost Finished` sidebar, and added tap-to-inspect with multi-activity selector and bold track highlight.
-- Added web-triggered `Build Android APK` button (`POST /api/v1/app/android/build` & `/status`) and version/build-date label (`apkBuiltAt`) on `Download Android APK` in `AdminPage`.
-- Added Start/End markers for selected activities in `LifeMapPage` and unified activity type labels (`normalizeActivityType`: `WALK`, `HIKE`, `RUN`, `TRAIL RUN`) across `LifeMapPage` and `ActivitiesPage`.
-- Added Garmin `.fit` / `.fit.gz` binary file support (`FitParser`, `FitParserTest`) across `ActivityService`, `BatchUploadWatcherService`, `GpxImportService`, and `BatchUploadPage`.
-- Enabled `.fit` in `ActivitiesPage` file picker & drop overlay, and added a SnackBar notification when duplicate activities are uploaded.
-- Sped up `Activities` loading: removed slow `street_segments` `ST_DWithin` fallback in `ActivityService.listActivities` and reduced initial page size to `50` in `ActivitiesPage`.
-- Added `.zip` expansion in `ActivityService.uploadFiles`, `server.tomcat.max-part-count: 10000`, and content-based `.gz` format auto-detection (`.gpx`, `.tcx`, `.fit`) across `ActivityService` and `BatchUploadWatcherService`.
-- Added `CODING_GUIDELINES.md` with Kotlin (Spring Boot / PostGIS) and Dart/Flutter best practices.
-- Fixed GPX timestamp parsing in `GpxParser` to support ISO-8601 timestamps without timezone offset (e.g. `2026-12-06T14:48:12` from `gpx.py`), falling back to `OffsetDateTime` and `LocalDateTime` (UTC).
-- Added the same timestamp parsing fallback to `TcxParser` and updated `ActivityService.uploadFiles` and `BatchUploadWatcherService` to automatically replace existing `started_at IS NULL` records when re-uploading the same file hash.
-- Updated `BatchUploadWatcherService` to log and record an error when an activity is skipped due to unsupported or missing `<type>` (keeping `ActivityTypeFilter` strict for `null`/unknown types).
-- Added cross-format duplicate detection by `started_at` (±2 seconds) in `ActivityService.uploadFiles` and `BatchUploadWatcherService` so uploading the same activity as `.fit` after `.gpx` (or vice versa) is skipped.
-- Optimized `StreetCoverageService` recalculation query to use the `activities.geom` GiST index (`act.geom && ST_Expand(seg.geom, 0.0004)`) and lowered chunk `statement_timeout` to 10s so dense cities like Vienna don't stall.
-- Updated `Cities` pagination in `mobile/lib/main.dart` to use even page sizes (`20, 30, 50, 100`, default `20`) to align with the 2-column grid.
-- Added automatic street coverage recalculation on activity deletion via `ActivitiesDeletedEvent` (`ActivityService.deleteActivities` -> `StreetCoverageService.onActivitiesDeleted`).
-- Updated `Routes` UI in `mobile/lib/route_planner_page.dart`: renamed `Optimize` button to `Generate`, disabled km limit input/slider in `Complete N streets` mode, and enforced `End` point requirement in `Point to point` mode.
-- Added `Complete city (Beta)` (`complete_city`) route optimization mode in `RouteOptimizerService` and `RoutePlannerPage` (with km limit disabled), plus unit test in `RouteOptimizerServiceTest`, and set default `Complete N streets` target to `10`.
-- Prevented `Walked roads` UI freeze in `RoutePlannerPage` by skipping Stage 2 refinement when `> 800` segments are loaded and relaxing Stage 2 `tolerance` from `0.00001` to `0.00005`.
-- Raised `targetStreets` cap in `RouteOptimizerService` (`optimizeRoute` & `optimizeFromSegments`) from `100` to `5000` so `complete_n` and `complete_city` can target large street counts (e.g., 1000).
-- Renamed `Routes` action button from `Generate` to `Calculate` in `RoutePlannerPage` and updated `pages_widget_test.dart`.
-- Fixed `RouteOptimizerService.optimizeRoute` to pass `requestedStreets` (instead of `null`) to `optimizeFromSegments` when `mode == "complete_city"`.
-- Strengthened `localRingScore` in `RouteOptimizerService` (`Fill local area` mode) so the route stays strictly in concentric rings around Start before expanding outward.
-- Extracted `RouteModeStrategy` pattern into `RouteModeStrategy.kt` (`CompleteStreetsStrategy`, `MinRepeatStrategy`, `FillLocalAreaStrategy`, `PointToPointStrategy`, `CompleteNStreetsStrategy`, `CompleteCityStrategy`) and wired `RouteOptimizerService` to use `RouteModeStrategies.resolve(mode)`.
-- Increased `startBias` in `RouteOptimizerService.findBridgeToUncovered` (`0.5` -> `3.0`) and prioritized `minStartDist * 100.0 + d` over up to 80 candidates when `preferCloseToStart` is enabled so `Fill local area` bridges to the closest uncovered streets to Start first.
-- Added low-hanging fruit bonuses (`nearCompletionBonus` up to `1200.0` and `shortStreetBonus` up to `750.0`) for `Fill local area` in `RouteOptimizerService` to prioritize finishing nearby short/almost-completed streets.
-- Added sequence numbers (`1, 2, 3...`) alongside direction arrows on calculated routes in `RoutePlannerPage`.
-- Fixed `RouteOptimizerService` to not penalize uncovered dead-end segments (so streets like `Zaszkolna` and `Wincentego` are completed) and balanced `findBridgeToUncovered` (`minStartDist * 1.5 + d * 2.0`) to prevent ping-ponging across the map.
-- Updated `CityMapPage` to render the map immediately without blocking on a full-screen spinner and skip Stage 2 high-precision track refinement when `> 600` tracks are present.
-- Unified `CityMapPage` bottom-left street count badge with the `Completed (100%)` count from `/cities/{id}/details`.
-- Added `GET /api/v1/cities/{cityId}/incomplete-segments` (`StreetController`, `StreetCoverageService`) and `In progress` / `0% progress` red-street toggle chips in `CityMapPage`.
-- Added `unwalkedStreets` (`To do`) to `CityDetailsDto`, `GET /api/v1/cities/{cityId}/street-geometry`, clickable street highlighting (covered in green, missing in red) in `CityMapPage`, and renamed `0% progress` chip to `To do`.
-- Changed `StreetCoverageService.getCityDetails` to require `pct >= 100` (instead of `>= 99`) for `Completed (100%)` streets.
-- Added `ShallowEtagHeaderFilter` bean in `StreetsTrackerApplication` for automatic `ETag` / `304 Not Modified` HTTP caching across GET endpoints (alongside existing GZIP compression).
-- Fixed `CityMapPage` to center the map camera on the loaded city's tracks via `_mapController.move(...)` once tracks finish loading.
-- Added a `Filter streets...` search field to `CityMapPage`'s `Streets` sidebar tab to filter `Completed`, `In progress`, and `To do` streets by name.
-- Added `coveredKm` and `totalKm` to `CityStreetProgressDto` (`StreetCoverageService.getCityDetails`) and displayed `coveredKm/totalKm km • pct%` in `CityMapPage`.
-- Added `All` / `Completed` / `In progress` / `Not started` category filter chips in `CityMapPage`'s `Streets` sidebar.
-- Added `completedStreetsInfo` (with `totalKm`) to `CityDetailsDto` and displayed street lengths for `Completed` streets in `CityMapPage`.
-- Bumped frontend version to `0.7.0+7` in `mobile/lib/main.dart` and `mobile/pubspec.yaml`.
-- Removed redundant null check (`if (bridge == null) break`) in `RouteOptimizerService` to eliminate Kotlin compiler warning.
-- Added `backend/gradle.properties` with Gradle build cache, parallel execution, `2g` heap, and Kotlin incremental compilation to speed up backend builds.
-- Added `sharedHttpClient` (`mobile/lib/shared_http_client.dart`) and switched `CityMapPage` and `RoutePlannerPage` to reuse persistent HTTP Keep-Alive connections.
-- Replaced full-screen `showDateRangePicker` in `ActivitiesPage._pickRange` with a compact dialog featuring quick presets (`Last 7 days`, `Last 30 days`, `This month`, `This year`) and `showDatePicker` buttons with intuitive month/year selection.
-- Optimized `StreetCoverageService` `ST_Buffer` query to buffer clipped activity segments individually with `LEAST(quadSegs, 3)` before `ST_Union` instead of `ST_Buffer(ST_Collect(...))`.
-- Tightened `Fill local area` initial ring (`localRingM = 200.0`) and outside-ring penalty (`* 150.0`) in `RouteOptimizerService` to prioritize nearby streets (like `Bagatela`, `Zaszkolna`) over long outward roads.
-- Renamed `Complete streets` mode to `Max completion` and moved `Complete city (Beta)` to the end of the mode dropdown in `RoutePlannerPage`.
-- Added `onPositionChanged` reload for `Walked roads` in `RoutePlannerPage` so panning the map loads walked segments in the new viewport.
-- Added `shortestPath(adjacency, startKey, targetKey)` fallback in `RouteOptimizerService` when `traversedEdges` is empty and an explicit `End` is set so `Point-to-point` always draws a route.
-- Added comprehensive 6-mode integration test (`all six routing modes satisfy their core invariants on a mixed grid`) in `RouteOptimizerServiceTest`.
-- Added deep-link URL support for `#/activities/<id>` in `main.dart` and `ActivitiesPage` (auto-opens `ActivityMapPage` and syncs browser URL).
-- Improved `CityMapPage` loading UX by showing a centered loading indicator until the city's tracks arrive, avoiding an initial jump from the default Kraków coordinates.
-- Changed `RoutePlannerPage` variant chips (`V1`, `V2`, `V3`...) from a horizontal `ListView` to a `Wrap` so all variants are visible and clickable.
-- Updated `CitiesPage` to distinguish backend connection errors (`Backend is unavailable` + `Retry`) from an actually empty database (`No cities imported yet`), and added 4s auto-retry.
-- Replaced `RoutePlannerPage` variant chips `Wrap` with a compact `DropdownButtonFormField<int>` so many variants (`V1..V19+`) don't push the street list off-screen.
-- Added `GET /api/v1/admin/segments/summary` (`AdminController`) and a new `Segments` tab in `AdminPage` showing cities, street counts, and segment counts.
-- Added SSE route streaming endpoint `GET /api/v1/routes/optimize/stream` (`RouteController`) and progressive chunked route rendering in `RoutePlannerPage` for `complete_city` and large `complete_n` requests.
-- Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
-- Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 
 ## 2026-12-17 — Dependency & Library Updates
 - **Backend (`backend/build.gradle`):**
@@ -351,3 +273,24 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Reduced random `jitter` across all modes (`700.0 -> 80.0` for `complete`/`no_repeat`/`point_to_point`; `150.0 -> 40.0` for `local`/`complete_n`/`complete_city`) so scoring weights drive mode behavior consistently.
   - Replaced hardcoded `edgeIsDeadEnd = false` stub in `EdgeScoringContext` with a real property.
   - Verified all routing unit tests pass (`com.streetstracker.routing.*`).
+
+## 2026-12-19 — Comprehensive Refactoring, Performance, Bug & Route Modes Audit
+- **Routing Modes & Optimizer (`RouteModeStrategy.kt`, `RouteOptimizerService.kt`, `RouteOptimizerModels.kt`):**
+  - Fixed split OSM segment tracking by keying visited edges on `GraphEdge.edgeKey` (`segmentId:minNode:maxNode`) instead of `segmentId` so walking one block of a long street no longer marks remaining unwalked blocks as repetitions or suppresses bridging.
+  - Differentiated `Min repeat` from `Max completion` (`freshBonus`, zero near-completion bonus, high repetition/u-turn/dead-end and bridge penalties) and eliminated `Fill local area` bounce loops by applying `localRingScore` and `shortStreetBonus` only to genuinely uncovered edges (`hasNewWork`).
+  - Unified `recordEdge(...)` across Phase 0 waypoints, Phase 1 exploration, bridging, and Phase 2 return paths so `completedStreetSet` and `buildResult()` use consistent graph-level street totals and pre-coverage ratios.
+  - Wired live `onChunk` streaming (every 50 edges) and cooperative `isCancelled` abort checks directly into `optimizeFromSegments` and `RouteController.optimizeRouteStream`.
+  - Removed `!!` from `shortestPathToNearestUncovered`, parameterized `evaluateRoute` SQL (`ST_GeomFromText(?, 4326)`), removed unused variables/imports, fixed `segmentGeometryCache` synchronization (removed redundant `clear()`), and removed the redundant `targetKey != null` check.
+  - Passed `mode`, `variant`, `waypoints`, and `targetStreets` to `GET /api/v1/routes/optimize/gpx`.
+- **Coverage Service (`StreetCoverageService.kt`):**
+  - Extracted shared `FOOT_ACTIVITY_TYPES_SQL` and `buildCoverageUpsertSql(...)` helper, eliminating 4 duplicated SQL blocks.
+  - Switched remaining `seg.geom && ST_Expand(act.geom, 0.0004)` predicates to GiST-indexed `act.geom && ST_Expand(seg.geom, 0.0004)` and replaced remaining `ST_Buffer(ST_Collect(...))` calls with `ST_Union(ST_Buffer(..., ?, LEAST(?, 3)))`.
+  - Added `ST_CollectionExtract(..., 2)` / `ST_Multi(...)` safety and `refreshCityCoverageSummaryView()` call in `onActivitiesDeleted`.
+- **Mobile Frontend (`route_planner_page.dart`, `cities_page.dart`):**
+  - Fixed timer leaks: cancelled `_walkedPanDebounce` in `RoutePlannerPage.dispose()` and `_retryTimer` in `CitiesPage.dispose()`.
+  - Fixed `Walked roads` pan reloading to preserve visible segments while loading and accumulate chunks without `O(N²)` list spreading.
+  - Optimized SSE route streaming to accumulate in local mutable lists with ~120ms UI flush throttling.
+  - Raised `targetStreets` UI clamp from `100` to `5000`, removed two stray duplicate `TextField` widgets accidentally placed inside the map `Stack`, and forwarded `mode`/`variant`/`waypoints`/`targetStreets` when exporting GPX.
+- **Tests & Docs (`RouteOptimizerServiceTest.kt`, `HISTORY.md`):**
+  - Added regression tests covering `local` bounce prevention, `no_repeat` vs `complete` divergence, split OSM segment coverage accounting, pre-partially-covered street completion, live `onChunk` / `isCancelled`, and parameterized `evaluateRoute` SQL.
+  - Removed an accidental duplicate history block in `HISTORY.md`.

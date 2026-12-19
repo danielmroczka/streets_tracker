@@ -69,44 +69,58 @@ class StreetCoverageService(
         return getRecalculateStatus()
     }
 
+    companion object {
+        private const val FOOT_ACTIVITY_TYPES_SQL =
+            "LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')"
+    }
+
+    private fun buildCoverageUpsertSql(whereClause: String): String = """
+        INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
+        SELECT
+            seg.id AS segment_id,
+            LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
+            ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
+            NOW()
+        FROM street_segments seg
+        JOIN LATERAL (
+            SELECT ST_Union(
+                ST_Buffer(
+                    ST_SimplifyPreserveTopology(
+                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                        0.00003
+                    ),
+                    ?,
+                    LEAST(?, 3)
+                )
+            ) AS union_geom
+            FROM activities act
+            WHERE act.geom && ST_Expand(seg.geom, 0.0004)
+              AND ST_DWithin(seg.geom, act.geom, ?)
+              AND $FOOT_ACTIVITY_TYPES_SQL
+        ) buffered ON buffered.union_geom IS NOT NULL
+        $whereClause
+        ON CONFLICT (segment_id) DO UPDATE SET
+            covered_ratio = EXCLUDED.covered_ratio,
+            covered_geom = EXCLUDED.covered_geom,
+            updated_at = NOW()
+    """.trimIndent()
+
     fun recalculateNearActivityIds(activityIds: List<Long>): Int {
         if (activityIds.isEmpty()) return 0
         val placeholders = activityIds.joinToString(",") { "?" }
         val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
         val quadSegs = runtimeConfigService.getRecalcQuadSegs()
         val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
-        val sql = """
-            INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
-            SELECT
-                seg.id AS segment_id,
-                LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
-                ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
-                NOW()
-            FROM street_segments seg
-            JOIN LATERAL (
-                SELECT ST_Union(
-                    ST_Buffer(
-                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                        ?,
-                        ?
-                    )
-                ) AS union_geom
-                FROM activities act
-                WHERE seg.geom && ST_Expand(act.geom, 0.0004)
-                  AND ST_DWithin(seg.geom, act.geom, ?)
-                  AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
-            ) buffered ON buffered.union_geom IS NOT NULL
+        val sql = buildCoverageUpsertSql(
+            """
             WHERE EXISTS (
                 SELECT 1 FROM activities a
                 WHERE a.id IN ($placeholders)
                   AND seg.geom && ST_Expand(a.geom, 0.0004)
                   AND ST_DWithin(seg.geom, a.geom, ?)
             )
-            ON CONFLICT (segment_id) DO UPDATE SET
-                covered_ratio = EXCLUDED.covered_ratio,
-                covered_geom = EXCLUDED.covered_geom,
-                updated_at = NOW()
-        """.trimIndent()
+            """.trimIndent()
+        )
         val params = arrayOf<Any>(bufferDeg, quadSegs, dWithinDeg, *activityIds.toTypedArray(), dWithinDeg)
         val updated = jdbcTemplate.update(sql, *params)
         refreshCityCoverageSummaryView()
@@ -167,36 +181,7 @@ class StreetCoverageService(
                                 val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
                                 val quadSegs = runtimeConfigService.getRecalcQuadSegs()
                                 val placeholders = chunk.joinToString(",") { "?" }
-                                val sql = """
-                                    INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
-                                    SELECT
-                                        seg.id AS segment_id,
-                                        LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
-                                        ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
-                                        NOW()
-                                    FROM street_segments seg
-                                    JOIN LATERAL (
-                                        SELECT ST_Union(
-                                            ST_Buffer(
-                                                ST_SimplifyPreserveTopology(
-                                                    ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                                                    0.00003
-                                                ),
-                                                ?,
-                                                LEAST(?, 3)
-                                            )
-                                        ) AS union_geom
-                                        FROM activities act
-                                        WHERE act.geom && ST_Expand(seg.geom, 0.0004)
-                                          AND ST_DWithin(seg.geom, act.geom, ?)
-                                          AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
-                                    ) buffered ON buffered.union_geom IS NOT NULL
-                                    WHERE seg.id IN ($placeholders)
-                                    ON CONFLICT (segment_id) DO UPDATE SET
-                                        covered_ratio = EXCLUDED.covered_ratio,
-                                        covered_geom = EXCLUDED.covered_geom,
-                                        updated_at = NOW()
-                                """.trimIndent()
+                                val sql = buildCoverageUpsertSql("WHERE seg.id IN ($placeholders)")
                                 val params = arrayOf<Any>(bufferDeg, quadSegs, dWithinDeg, *chunk.toTypedArray())
                                 val firstId = chunk.firstOrNull()
                                 if (firstId != null) {
@@ -278,36 +263,7 @@ class StreetCoverageService(
                                 for (sub in bigChunk.chunked(5)) {
                                     if (!recalculating.get()) break
                                     val subPlaceholders = sub.joinToString(",") { "?" }
-                                    val subSql = """
-                                        INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
-                                        SELECT
-                                            seg.id AS segment_id,
-                                            LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
-                                            ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
-                                            NOW()
-                                        FROM street_segments seg
-                                        JOIN LATERAL (
-                                            SELECT ST_Buffer(
-                                                ST_Collect(
-                                                    ST_SimplifyPreserveTopology(
-                                                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                                                        0.00003
-                                                    )
-                                                ),
-                                                ?,
-                                                ?
-                                            ) AS union_geom
-                                            FROM activities act
-                                            WHERE act.geom && ST_Expand(seg.geom, 0.0004)
-                                              AND ST_DWithin(seg.geom, act.geom, ?)
-                                              AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
-                                        ) buffered ON buffered.union_geom IS NOT NULL
-                                        WHERE seg.id IN ($subPlaceholders)
-                                        ON CONFLICT (segment_id) DO UPDATE SET
-                                            covered_ratio = EXCLUDED.covered_ratio,
-                                            covered_geom = EXCLUDED.covered_geom,
-                                            updated_at = NOW()
-                                    """.trimIndent()
+                                    val subSql = buildCoverageUpsertSql("WHERE seg.id IN ($subPlaceholders)")
                                     val subParams = arrayOf<Any>(bufferDeg, bufferQuadSegs, dWithinDeg, *sub.toTypedArray())
                                     runCatching {
                                         val u = jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
@@ -498,43 +454,11 @@ class StreetCoverageService(
                         *chunk.toTypedArray()
                     )
                     jdbcTemplate.update(
-                        """
-                        INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
-                        SELECT
-                            seg.id,
-                            LEAST(1.0, COALESCE(
-                                ST_Length(ST_Intersection(seg.geom, buffered.union_geom)::geography) / NULLIF(seg.length_m, 0),
-                                0.0
-                            )),
-                            ST_Intersection(seg.geom, buffered.union_geom),
-                            NOW()
-                        FROM street_segments seg
-                        JOIN LATERAL (
-                            SELECT ST_Buffer(
-                                ST_Collect(
-                                    ST_SimplifyPreserveTopology(
-                                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                                        0.00003
-                                    )
-                                ),
-                                ?,
-                                ?
-                            ) AS union_geom
-                            FROM activities act
-                            WHERE act.geom && ST_Expand(seg.geom, 0.0004)
-                              AND ST_DWithin(seg.geom, act.geom, ?)
-                              AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
-                        ) buffered ON buffered.union_geom IS NOT NULL
-                        WHERE seg.id IN ($placeholders)
-                        ON CONFLICT (segment_id) DO UPDATE SET
-                            covered_ratio = EXCLUDED.covered_ratio,
-                            covered_geom = EXCLUDED.covered_geom,
-                            updated_at = NOW()
-                        """.trimIndent(),
+                        buildCoverageUpsertSql("WHERE seg.id IN ($placeholders)"),
                         bufferDeg, quadSegs, dWithinDeg, *chunk.toTypedArray()
                     )
                 }
-                eventPublisher?.publishEvent(CoverageUpdatedEvent)
+                refreshCityCoverageSummaryView()
             } finally {
                 recalculating.set(false)
             }
@@ -556,7 +480,7 @@ class StreetCoverageService(
                     SELECT DISTINCT seg.id
                     FROM street_segments seg
                     JOIN activities act ON act.id IN ($placeholders)
-                    WHERE seg.geom && ST_Expand(act.geom, 0.0004)
+                    WHERE act.geom && ST_Expand(seg.geom, 0.0004)
                       AND ST_DWithin(seg.geom, act.geom, ?)
                     ORDER BY seg.id
                     """.trimIndent(),
@@ -573,36 +497,7 @@ class StreetCoverageService(
                 for (chunk in segIds.chunked(batchSize)) {
                     if (!recalculating.get()) break
                     val segPlaceholders = chunk.joinToString(",") { "?" }
-                    val sql = """
-                        INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
-                        SELECT
-                            seg.id AS segment_id,
-                            LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
-                            ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
-                            NOW()
-                        FROM street_segments seg
-                        JOIN LATERAL (
-                            SELECT ST_Buffer(
-                                ST_Collect(
-                                    ST_SimplifyPreserveTopology(
-                                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                                        0.00003
-                                    )
-                                ),
-                                ?,
-                                ?
-                            ) AS union_geom
-                            FROM activities act
-                            WHERE seg.geom && ST_Expand(act.geom, 0.0004)
-                              AND ST_DWithin(seg.geom, act.geom, ?)
-                              AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
-                        ) buffered ON buffered.union_geom IS NOT NULL
-                        WHERE seg.id IN ($segPlaceholders)
-                        ON CONFLICT (segment_id) DO UPDATE SET
-                            covered_ratio = EXCLUDED.covered_ratio,
-                            covered_geom = EXCLUDED.covered_geom,
-                            updated_at = NOW()
-                    """.trimIndent()
+                    val sql = buildCoverageUpsertSql("WHERE seg.id IN ($segPlaceholders)")
                     val args = (listOf<Any>(bufferDeg, quadSegs, dWithinDeg) + chunk).toTypedArray()
                     val updated = jdbcTemplate.update(sql, *args)
                     updatedSegments.addAndGet(updated)

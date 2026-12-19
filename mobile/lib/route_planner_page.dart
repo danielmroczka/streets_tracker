@@ -68,6 +68,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   http.Client? _optimizeClient;
   int _optimizeRequestId = 0;
   Timer? _autocompleteTimer;
+  Timer? _walkedPanDebounce;
   List<({String label, double lat, double lon})> _addressSuggestions = [];
   List<({String label, double lat, double lon})> _favoriteAddresses = [];
   String? _error;
@@ -202,12 +203,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _targetKmController.dispose();
     _targetStreetsController.dispose();
     _autocompleteTimer?.cancel();
+    _walkedPanDebounce?.cancel();
     _optimizeClient?.close();
     super.dispose();
   }
 
   void _onAddressChanged(String value) {
     _autocompleteTimer?.cancel();
+    _walkedPanDebounce?.cancel();
     _optimizeClient?.close();
     final q = value.trim();
     if (q.length < 3) {
@@ -320,7 +323,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _walkedCacheKey = cacheKey;
     final gen = ++_walkedLoadGen;
     setState(() {
-      _walkedSegments = [];
+      if (centerOverride == null) {
+        _walkedSegments = [];
+      }
       _walkedLoading = true;
     });
 
@@ -328,6 +333,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     const firstBatch = 250;
     const nextBatch = 350;
     const maxSegments = 4000;
+    final loaded = <List<LatLng>>[];
 
     try {
       while (mounted && _showWalkedRoads && gen == _walkedLoadGen && offset < maxSegments) {
@@ -353,15 +359,16 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             .where((line) => line.length >= 2)
             .toList();
         if (chunk.isEmpty) break;
+        loaded.addAll(chunk);
         setState(() {
-          _walkedSegments = [..._walkedSegments, ...chunk];
+          _walkedSegments = List<List<LatLng>>.of(loaded);
         });
         offset += raw.length;
         if (raw.length < limit) break;
       }
 
       // Stage 2: refine walked roads with higher precision (skip when too many segments to avoid UI freeze)
-      if (mounted && _showWalkedRoads && gen == _walkedLoadGen && _walkedSegments.isNotEmpty && _walkedSegments.length <= 800) {
+      if (mounted && _showWalkedRoads && gen == _walkedLoadGen && loaded.isNotEmpty && loaded.length <= 800) {
         final fineSegments = <List<LatLng>>[];
         int fineOffset = 0;
         while (mounted && _showWalkedRoads && gen == _walkedLoadGen && fineOffset < maxSegments) {
@@ -544,6 +551,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _routeSegments = [];
           _routePoints = [];
         });
+        final streamedSegments = <({List<LatLng> points, bool isRepetition})>[];
+        final streamedPoints = <LatLng>[];
+        var lastFlushMs = 0;
         String currentEvent = '';
         await for (final line in streamedRes.stream.transform(utf8.decoder).transform(const LineSplitter())) {
           if (requestId != _optimizeRequestId || !mounted) return;
@@ -555,22 +565,24 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             final decoded = jsonDecode(payload) as Map<String, dynamic>;
             if (currentEvent == 'chunk') {
               final rawSegs = (decoded['routeSegments'] as List<dynamic>? ?? []);
-              final newSegs = <({List<LatLng> points, bool isRepetition})>[];
-              final newPts = <LatLng>[];
+              var addedAny = false;
               for (final s in rawSegs) {
                 final m = s as Map<String, dynamic>;
                 final pts = (m['points'] as List<dynamic>? ?? [])
                     .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
                     .toList();
                 if (pts.length >= 2) {
-                  newSegs.add((points: pts, isRepetition: m['isRepetition'] == true));
-                  newPts.addAll(pts);
+                  streamedSegments.add((points: pts, isRepetition: m['isRepetition'] == true));
+                  streamedPoints.addAll(pts);
+                  addedAny = true;
                 }
               }
-              if (newSegs.isNotEmpty) {
+              final nowMs = DateTime.now().millisecondsSinceEpoch;
+              if (addedAny && nowMs - lastFlushMs >= 120) {
+                lastFlushMs = nowMs;
                 setState(() {
-                  _routeSegments = [..._routeSegments, ...newSegs];
-                  _routePoints = [..._routePoints, ...newPts];
+                  _routeSegments = List.of(streamedSegments);
+                  _routePoints = List.of(streamedPoints);
                 });
               }
             } else if (currentEvent == 'done') {
@@ -946,7 +958,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                               onChanged: (v) {
                                 final parsed = int.tryParse(v.trim());
                                 if (parsed != null && parsed > 0) {
-                                  _targetStreets = parsed.clamp(1, 100);
+                                  _targetStreets = parsed.clamp(1, 5000);
                                 }
                               },
                             ),
@@ -1193,7 +1205,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                 initialZoom: 14,
                 onPositionChanged: (pos, hasGesture) {
                   if (!hasGesture || !_showWalkedRoads) return;
-                  Timer(const Duration(milliseconds: 600), () {
+                  _walkedPanDebounce?.cancel();
+                  _walkedPanDebounce = Timer(const Duration(milliseconds: 600), () {
                     if (mounted && _showWalkedRoads) {
                       _loadWalkedSegments(centerOverride: pos.center);
                     }
@@ -1493,27 +1506,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             ),
                           ),
                         ),
-                        if (_optimizeMode == 'complete_n')
-                          SizedBox(
-                            width: 72,
-                            child: TextField(
-                              controller: _targetStreetsController,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(fontSize: 13),
-                              decoration: const InputDecoration(
-                                labelText: 'Streets',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                              ),
-                              onChanged: (v) {
-                                final parsed = int.tryParse(v.trim());
-                                if (parsed != null && parsed > 0) {
-                                  _targetStreets = parsed.clamp(1, 100);
-                                }
-                              },
-                            ),
-                          ),
                       Positioned(
                         top: 10,
                         right: 10,
@@ -1609,27 +1601,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             ),
                           ),
                         ),
-                        if (_optimizeMode == 'complete_n')
-                          SizedBox(
-                            width: 72,
-                            child: TextField(
-                              controller: _targetStreetsController,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(fontSize: 13),
-                              decoration: const InputDecoration(
-                                labelText: 'Streets',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                              ),
-                              onChanged: (v) {
-                                final parsed = int.tryParse(v.trim());
-                                if (parsed != null && parsed > 0) {
-                                  _targetStreets = parsed.clamp(1, 100);
-                                }
-                              },
-                            ),
-                          ),
                     ],
                   ),
                 );
@@ -1704,6 +1675,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                         'startLat': startLat.toString(),
                                         'startLon': startLon.toString(),
                                         'targetKm': _targetKm.toStringAsFixed(1),
+                                        'variant': _variant.toString(),
+                                        'mode': _optimizeMode,
+                                        if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
+                                        if (_waypoints.isNotEmpty)
+                                          'waypoints': _waypoints
+                                              .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')
+                                              .join(';'),
                                         if (endLat != null && endLon != null) ...{
                                           'endLat': endLat.toString(),
                                           'endLon': endLon.toString(),

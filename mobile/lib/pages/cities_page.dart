@@ -123,6 +123,7 @@ class _CitiesPageState extends State<CitiesPage> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _retryTimer?.cancel();
     _citySearchCtrl.dispose();
     super.dispose();
   }
