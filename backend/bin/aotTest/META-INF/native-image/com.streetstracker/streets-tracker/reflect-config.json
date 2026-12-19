@@ -8142,7 +8142,8 @@
       {
         "name": "meterRegistryCloser",
         "parameterTypes": [
-          "org.springframework.beans.factory.ObjectProvider"
+          "org.springframework.context.ApplicationContext",
+          "org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties"
         ]
       },
       {
@@ -9477,6 +9478,17 @@
     "name": "org.springframework.boot.actuate.endpoint.web.PathMapper",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.endpoint.web.servlet.AbstractWebMvcEndpointHandlerMapping$CatchAllHandler",
+    "methods": [
+      {
+        "name": "handle",
+        "parameterTypes": [
+          "jakarta.servlet.http.HttpServletResponse"
+        ]
+      }
+    ]
   },
   {
     "name": "org.springframework.boot.actuate.endpoint.web.servlet.AbstractWebMvcEndpointHandlerMapping$OperationHandler",
@@ -16236,7 +16248,7 @@
       {
         "name": "<init>",
         "parameterTypes": [
-          "java.lang.String"
+          "java.lang.String[]"
         ]
       }
     ]

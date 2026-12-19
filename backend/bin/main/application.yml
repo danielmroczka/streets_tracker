@@ -10,6 +10,12 @@ spring:
     username: streets
     password: streets_dev_password
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 1800000
 
   lifecycle:
     timeout-per-shutdown-phase: 5s

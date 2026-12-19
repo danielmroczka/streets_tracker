@@ -43,6 +43,7 @@ class GpxImportService(
                         name.endsWith(".tcx") || name.endsWith(".tcx.gz") ||
                         name.endsWith(".fit") || name.endsWith(".fit.gz")
                 }
+                .sorted()
                 .forEach { file ->
                     total++
                     when (importSingleFile(file)) {
