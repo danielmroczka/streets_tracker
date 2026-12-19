@@ -268,6 +268,7 @@ class StreetCoverageService(
                         }
                         futures.forEach { it.get() }
                         if (deferredChunks.isNotEmpty() && recalculating.get()) {
+                            currentRecalcCity = "Retrying ${deferredChunks.size} deferred chunks..."
                             log.info("Processing {} deferred recalc chunks in smaller batches (size=5)...", deferredChunks.size)
                             val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
                             val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
@@ -331,6 +332,7 @@ class StreetCoverageService(
                         executor.shutdownNow()
                     }
                     log.info("Finished async coverage recalculation: processed={}, updated={}", processedSegments.get(), updatedSegments.get())
+                    currentRecalcCity = "Refreshing city coverage summary..."
                     refreshCityCoverageSummaryView()
                 } catch (ex: Exception) {
                     lastRecalcError = ex.message

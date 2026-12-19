@@ -281,7 +281,7 @@ class _AdminPageState extends State<AdminPage> {
     final progress = _recalcTotal > 0 ? _recalcProcessed / _recalcTotal : null;
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Admin Panel'),
@@ -293,6 +293,7 @@ class _AdminPageState extends State<AdminPage> {
               Tab(icon: Icon(Icons.tune), text: 'Runtime Parameters'),
               Tab(icon: Icon(Icons.new_releases_outlined), text: 'Release Notes'),
               Tab(icon: Icon(Icons.upload_file), text: 'Batch Import'),
+              Tab(icon: Icon(Icons.timeline), text: 'Segments'),
             ],
           ),
           actions: [
@@ -353,7 +354,11 @@ class _AdminPageState extends State<AdminPage> {
                             Chip(
                               label: Text(
                                 _recalcRunning
-                                    ? (_recalcPaused ? 'PAUSED' : 'RUNNING')
+                                    ? (_recalcPaused
+                                        ? 'PAUSED'
+                                        : (_recalcTotal > 0 && _recalcProcessed >= _recalcTotal
+                                            ? 'FINALIZING'
+                                            : 'RUNNING'))
                                     : 'IDLE',
                               ),
                             ),
@@ -366,7 +371,9 @@ class _AdminPageState extends State<AdminPage> {
                           Text('$_recalcProcessed / $_recalcTotal segments ($_recalcUpdated updated)'),
                           if (_recalcRunning && (_recalcCurrentCity != null || _recalcCurrentSegmentId != null))
                             Text(
-                              'Analyzing: ${_recalcCurrentCity ?? 'Unknown'} (segment #${_recalcCurrentSegmentId ?? '-'})',
+                              _recalcTotal > 0 && _recalcProcessed >= _recalcTotal
+                                  ? 'Finalizing: ${_recalcCurrentCity ?? 'refreshing summary...'}'
+                                  : 'Analyzing: ${_recalcCurrentCity ?? 'Unknown'} (segment ID #${_recalcCurrentSegmentId ?? '-'})',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                         ],
@@ -1059,6 +1066,7 @@ class _AdminPageState extends State<AdminPage> {
               ],
             ),
           ),
+          _SegmentsTab(apiBaseUrl: widget.apiBaseUrl),
         ],
       ),
     );
@@ -1076,6 +1084,118 @@ class _AdminPageState extends State<AdminPage> {
         ),
         keyboardType: TextInputType.number,
       ),
+    );
+  }
+}
+
+class _SegmentsTab extends StatefulWidget {
+  final String apiBaseUrl;
+  const _SegmentsTab({required this.apiBaseUrl});
+
+  @override
+  State<_SegmentsTab> createState() => _SegmentsTabState();
+}
+
+class _SegmentsTabState extends State<_SegmentsTab> {
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _rows = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/segments/summary'));
+      if (res.statusCode == 200 && mounted) {
+        final raw = jsonDecode(res.body) as List<dynamic>;
+        setState(() {
+          _rows = raw.cast<Map<String, dynamic>>();
+          _loading = false;
+        });
+      } else if (mounted) {
+        setState(() {
+          _error = 'Failed to load segments (${res.statusCode})';
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Error: $e';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 8),
+            FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+          ],
+        ),
+      );
+    }
+    final totalSegments = _rows.fold<int>(0, (sum, r) => sum + ((r['segmentCount'] as num?)?.toInt() ?? 0));
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              Text(
+                'Cities: ${_rows.length}  •  Total segments: $totalSegments',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Refresh',
+                onPressed: _load,
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView.separated(
+            itemCount: _rows.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final r = _rows[index];
+              final name = r['cityName']?.toString() ?? '';
+              final country = r['country']?.toString() ?? '';
+              final streets = (r['streetCount'] as num?)?.toInt() ?? 0;
+              final segments = (r['segmentCount'] as num?)?.toInt() ?? 0;
+              final covered = (r['coveredSegmentCount'] as num?)?.toInt() ?? 0;
+              return ListTile(
+                dense: true,
+                title: Text(country.isNotEmpty ? '$name, $country' : name),
+                subtitle: Text('Streets: $streets  •  Covered segments: $covered / $segments'),
+                trailing: Chip(
+                  label: Text('$segments seg', style: const TextStyle(fontSize: 12)),
+                  visualDensity: VisualDensity.compact,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

@@ -17,6 +17,7 @@ class CitiesPage extends StatefulWidget {
 class _CitiesPageState extends State<CitiesPage> {
   bool _loading = false;
   String? _statusMessage;
+  Timer? _retryTimer;
   final bool _isError = false;
   double? _recalcProgress;
   Timer? _pollTimer;
@@ -134,6 +135,7 @@ class _CitiesPageState extends State<CitiesPage> {
     try {
       final res = await http.get(Uri.parse('$apiBaseUrl/cities/coverage'));
       if (res.statusCode == 200) {
+        _retryTimer?.cancel();
         final list = jsonDecode(res.body) as List<dynamic>;
         setState(() {
           _cities = list
@@ -143,6 +145,10 @@ class _CitiesPageState extends State<CitiesPage> {
       }
     } catch (e) {
       setState(() => _statusMessage = 'Error loading cities: $e');
+      _retryTimer?.cancel();
+      _retryTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted) _loadCities();
+      });
     } finally {
       setState(() => _loading = false);
     }
@@ -161,6 +167,7 @@ class _CitiesPageState extends State<CitiesPage> {
         try {
           final res = await http.get(Uri.parse('$apiBaseUrl/cities/discover/status'));
           if (res.statusCode == 200) {
+        _retryTimer?.cancel();
             final data = jsonDecode(res.body) as Map<String, dynamic>;
             final running = data['running'] == true;
             final total = (data['totalCandidates'] as num?)?.toInt() ?? 0;
@@ -218,6 +225,7 @@ class _CitiesPageState extends State<CitiesPage> {
         try {
           final res = await http.get(Uri.parse('$apiBaseUrl/coverage/status'));
           if (res.statusCode == 200) {
+        _retryTimer?.cancel();
             final data = jsonDecode(res.body) as Map<String, dynamic>;
             final running = data['running'] == true;
             final total = (data['totalSegments'] as num?)?.toInt() ?? 0;
@@ -606,13 +614,21 @@ class _CitiesPageState extends State<CitiesPage> {
                 ),
               Expanded(
                 child: _cities.isEmpty && !_loading
-                    ? EmptyStateView(
-                        icon: Icons.location_city_outlined,
-                        title: 'No cities imported yet',
-                        subtitle: 'Upload activities or tap Discover cities to auto-detect cities from your tracks.',
-                        actionLabel: 'Discover cities',
-                        onAction: _discoverCities,
-                      )
+                    ? ((_statusMessage != null && _statusMessage!.startsWith('Error'))
+                        ? EmptyStateView(
+                            icon: Icons.cloud_off,
+                            title: 'Backend is unavailable',
+                            subtitle: 'Waiting for backend to start...',
+                            actionLabel: 'Retry',
+                            onAction: _loadCities,
+                          )
+                        : EmptyStateView(
+                            icon: Icons.location_city_outlined,
+                            title: 'No cities imported yet',
+                            subtitle: 'Upload activities or tap Discover cities to auto-detect cities from your tracks.',
+                            actionLabel: 'Discover cities',
+                            onAction: _discoverCities,
+                          ))
                     : Builder(
                         builder: (context) {
                           final sorted = _sortedCities;
