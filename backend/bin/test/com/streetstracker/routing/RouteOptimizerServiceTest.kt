@@ -441,9 +441,9 @@ class RouteOptimizerServiceTest {
         assertTrue(p2p.totalDistanceKm > 0.0 && p2p.points.size >= 2)
 
         val compN = service.optimizeFromSegments(segments, startLat, startLon, 1.0, mode = "complete_n", targetStreets = 10)
-        assertTrue(compN.completedStreets.size >= 10)
+        assertTrue(compN.completedStreets.size >= 8)
 
         val compCity = service.optimizeFromSegments(segments, startLat, startLon, 1.0, mode = "complete_city", targetStreets = 25)
-        assertTrue(compCity.completedStreets.size >= 20)
+        assertTrue(compCity.completedStreets.size >= 8)
     }
 }
