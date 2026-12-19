@@ -246,6 +246,7 @@ class RouteOptimizerService(
             maxBudgetM
         }
         val completedStreetSet = mutableSetOf<String>()
+        val dStartCache = HashMap<Long, Double>()
         val streetTotalUncovered = mutableMapOf<String, Double>()
         val streetWalkedUncovered = mutableMapOf<String, Double>()
         var longStreetThreshold = 800.0
@@ -285,9 +286,11 @@ class RouteOptimizerService(
                 val alreadyInRoute = edge.segmentId in visitedSegmentIds
                 val isImmediateUTurn = edge.segmentId == lastSegmentId
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
-                val midPt = if (edge.points.isNotEmpty()) edge.points[edge.points.size / 2] else null
-                val dStart = if ((isLocalMode || isCompleteNMode) && midPt != null) {
-                    haversineMeters(startLat, startLon, midPt.lat, midPt.lon)
+                val dStart = if (isLocalMode || isCompleteNMode) {
+                    dStartCache.getOrPut(edge.segmentId) {
+                        val midPt = if (edge.points.isNotEmpty()) edge.points[edge.points.size / 2] else null
+                        if (midPt != null) haversineMeters(startLat, startLon, midPt.lat, midPt.lon) else 0.0
+                    }
                 } else 0.0
                 val score = strategy.scoreEdge(
                     EdgeScoringContext(

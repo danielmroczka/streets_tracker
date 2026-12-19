@@ -65,6 +65,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   bool _showReport = true;
   bool _showWalkedRoads = false;
   bool _loading = false;
+  http.Client? _optimizeClient;
+  int _optimizeRequestId = 0;
   Timer? _autocompleteTimer;
   List<({String label, double lat, double lon})> _addressSuggestions = [];
   List<({String label, double lat, double lon})> _favoriteAddresses = [];
@@ -200,11 +202,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _targetKmController.dispose();
     _targetStreetsController.dispose();
     _autocompleteTimer?.cancel();
+    _optimizeClient?.close();
     super.dispose();
   }
 
   void _onAddressChanged(String value) {
     _autocompleteTimer?.cancel();
+    _optimizeClient?.close();
     final q = value.trim();
     if (q.length < 3) {
       if (_addressSuggestions.isNotEmpty) {
@@ -468,6 +472,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     }
   }
 
+  void _cancelOptimizeRoute() {
+    _optimizeRequestId++;
+    _optimizeClient?.close();
+    _optimizeClient = null;
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _error = 'Route calculation cancelled.';
+    });
+  }
+
   Future<void> _optimizeRoute() async {
     final startLat = double.tryParse(_startLatController.text.trim());
     final startLon = double.tryParse(_startLonController.text.trim());
@@ -487,6 +502,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       setState(() => _error = 'End point is required for Point-to-point mode.');
       return;
     }
+
+    _optimizeClient?.close();
+    final requestId = ++_optimizeRequestId;
+    final client = http.Client();
+    _optimizeClient = client;
 
     setState(() {
       _loading = true;
@@ -513,7 +533,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
 
       final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize')
           .replace(queryParameters: queryParams);
-      final response = await sharedHttpClient.get(uri);
+      final response = await client.get(uri);
+
+      if (requestId != _optimizeRequestId || !mounted) return;
 
       if (response.statusCode != 200) {
         throw Exception('HTTP ${response.statusCode}: ${response.body}');
@@ -522,9 +544,16 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       _applyRouteData(data, pushHistory: true);
     } catch (e) {
+      if (requestId != _optimizeRequestId || !mounted) return;
       setState(() => _error = 'Failed to optimize route: $e');
     } finally {
-      setState(() => _loading = false);
+      client.close();
+      if (requestId == _optimizeRequestId) {
+        _optimizeClient = null;
+        if (mounted) {
+          setState(() => _loading = false);
+        }
+      }
     }
   }
 
@@ -984,6 +1013,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 _variant++;
                                 _optimizeRoute();
                               },
+                      ),
+                    if (_loading)
+                      OutlinedButton.icon(
+                        onPressed: _cancelOptimizeRoute,
+                        icon: const Icon(Icons.stop, size: 17),
+                        label: const Text('Cancel'),
                       ),
                     FilledButton.icon(
                       onPressed: _loading
