@@ -618,6 +618,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     }
   }
 
+  String _routeSignature(Map<String, dynamic> data) {
+    final dist = ((data['totalDistanceKm'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(3);
+    final cov = ((data['newCoverageRatio'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(4);
+    final streets = (data['streetNames'] as List<dynamic>? ?? []).map((e) => e.toString()).join('|');
+    final ptsLen = (data['points'] as List<dynamic>? ?? []).length;
+    return '$dist|$cov|$ptsLen|$streets';
+  }
+
   void _applyRouteData(Map<String, dynamic> data, {required bool pushHistory}) {
     final rawPoints = (data['points'] as List<dynamic>? ?? []);
     final points = rawPoints
@@ -626,6 +634,25 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
               (p['lon'] as num).toDouble(),
             ))
         .toList();
+
+    if (pushHistory && _routeHistory.isNotEmpty) {
+      final newSig = _routeSignature(data);
+      final isDuplicate = _routeHistory.any((existing) => _routeSignature(existing) == newSig);
+      if (isDuplicate) {
+        setState(() {
+          _error = 'No more distinct routes available for these settings.';
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No more distinct routes available for these settings.'),
+              duration: Duration(seconds: 3),
+            ),
+          );
+        }
+        return;
+      }
+    }
 
     setState(() {
       if (pushHistory) {

@@ -20,7 +20,8 @@ internal data class EdgeScoringContext(
     val longStreetThreshold: Double,
     val rng: Random?,
     val edgeIsDeadEnd: Boolean = false,
-    val isImmediateUTurn: Boolean = false
+    val isImmediateUTurn: Boolean = false,
+    val jitterScale: Double = 1.0
 )
 
 internal interface RouteModeStrategy {
@@ -84,7 +85,7 @@ internal abstract class BaseRouteModeStrategy : RouteModeStrategy {
                 else -> 0.0
             }
         } else 0.0
-        val jitter = if (ctx.rng != null) ctx.rng.nextDouble() * jitterRange else 0.0
+        val jitter = if (ctx.rng != null) ctx.rng.nextDouble() * jitterRange * ctx.jitterScale else 0.0
 
         return newReward * newRewardMultiplier +
             sameStreetBonus +

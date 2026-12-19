@@ -303,9 +303,8 @@ class RouteOptimizerService(
         } else {
             0.0
         }
-        val completeNCapM = (runtimeConfigService?.getCompleteNMaxKm() ?: 150.0) * 1000.0
         val effectiveMaxBudgetM = if (isCompleteNMode) {
-            maxOf(maxBudgetM * 3.0, requestedStreets * 2000.0, completeNCapM)
+            Double.POSITIVE_INFINITY
         } else if (hasExplicitEnd && minRequiredM > maxBudgetM) {
             minRequiredM * 1.02
         } else {
@@ -362,7 +361,8 @@ class RouteOptimizerService(
                         longStreetThreshold = longStreetThreshold,
                         rng = rng,
                         edgeIsDeadEnd = isDeadEnd,
-                        isImmediateUTurn = isImmediateUTurn
+                        isImmediateUTurn = isImmediateUTurn,
+                        jitterScale = if (variant > 0) 1.0 + variant.coerceAtMost(20) * 1.5 else 1.0
                     )
                 )
                 if (score > bestScore) {
