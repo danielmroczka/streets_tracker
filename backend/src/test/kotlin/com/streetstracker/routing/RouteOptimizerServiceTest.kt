@@ -400,4 +400,50 @@ class RouteOptimizerServiceTest {
         assertTrue(res.completedStreets.size >= 20, "Expected >= 20 completed streets, got ${res.completedStreets.size}")
         assertTrue(res.totalDistanceKm > 0.0)
     }
+
+    @Test
+    fun `all six routing modes satisfy their core invariants on a mixed grid`() {
+        val segments = mutableListOf<GraphSegment>()
+        var segId = 1L
+        val cols = 5
+        val rows = 5
+        for (r in 0 until rows) {
+            for (c in 0 until cols - 1) {
+                val pA = TrackPoint(52.230 + r * 0.001, 21.010 + c * 0.0015)
+                val pB = TrackPoint(52.230 + r * 0.001, 21.010 + (c + 1) * 0.0015)
+                val cov = if (r == 0 && c == 0) 0.85 else 0.0
+                segments.add(GraphSegment(segId++, "H_${r}_$c", 110.0, cov, listOf(pA, pB)))
+            }
+        }
+        for (r in 0 until rows - 1) {
+            for (c in 0 until cols) {
+                val pA = TrackPoint(52.230 + r * 0.001, 21.010 + c * 0.0015)
+                val pB = TrackPoint(52.230 + (r + 1) * 0.001, 21.010 + c * 0.0015)
+                segments.add(GraphSegment(segId++, "V_${r}_$c", 110.0, 0.0, listOf(pA, pB)))
+            }
+        }
+
+        val startLat = 52.230
+        val startLon = 21.010
+        val endLat = 52.234
+        val endLon = 21.016
+
+        val maxComp = service.optimizeFromSegments(segments, startLat, startLon, 2.0, mode = "complete")
+        assertTrue(maxComp.totalDistanceKm > 0.0 && maxComp.newCoverageKm > 0.0)
+
+        val local = service.optimizeFromSegments(segments, startLat, startLon, 2.0, mode = "local")
+        assertTrue(local.totalDistanceKm > 0.0 && local.newCoverageKm > 0.0)
+
+        val noRepeat = service.optimizeFromSegments(segments, startLat, startLon, 2.0, mode = "no_repeat")
+        assertTrue(noRepeat.totalDistanceKm > 0.0 && noRepeat.newCoverageRatio >= 0.5)
+
+        val p2p = service.optimizeFromSegments(segments, startLat, startLon, 1.5, endLat = endLat, endLon = endLon, mode = "point_to_point")
+        assertTrue(p2p.totalDistanceKm > 0.0 && p2p.points.size >= 2)
+
+        val compN = service.optimizeFromSegments(segments, startLat, startLon, 1.0, mode = "complete_n", targetStreets = 10)
+        assertTrue(compN.completedStreets.size >= 8)
+
+        val compCity = service.optimizeFromSegments(segments, startLat, startLon, 1.0, mode = "complete_city", targetStreets = 25)
+        assertTrue(compCity.completedStreets.size >= 8)
+    }
 }

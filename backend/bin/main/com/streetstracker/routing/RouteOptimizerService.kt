@@ -407,6 +407,9 @@ class RouteOptimizerService(
         }
 
         val startPt = TrackPoint(startLat, startLon)
+        if (traversedEdges.isEmpty() && hasExplicitEnd && targetKey != null) {
+            traversedEdges.addAll(shortestPathEdges(adjacency, startKey, targetKey, visitedSegmentIds))
+        }
         val explicitEndPt = if (endLat != null && endLon != null) TrackPoint(endLat, endLon) else null
         return buildResult(traversedEdges, startPt, explicitEndPt)
     }

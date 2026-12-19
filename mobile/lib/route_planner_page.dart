@@ -295,15 +295,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     }
   }
 
-  Future<void> _loadWalkedSegments() async {
+  Future<void> _loadWalkedSegments({LatLng? centerOverride}) async {
     final startLat = double.tryParse(_startLatController.text.trim());
     final startLon = double.tryParse(_startLonController.text.trim());
-    if (startLat == null || startLon == null) return;
+    if (centerOverride == null && (startLat == null || startLon == null)) return;
     final endLat = double.tryParse(_endLatController.text.trim());
     final endLon = double.tryParse(_endLonController.text.trim());
-    final lat = (endLat != null && endLon != null) ? (startLat + endLat) / 2.0 : startLat;
-    final lon = (endLat != null && endLon != null) ? (startLon + endLon) / 2.0 : startLon;
-    final radiusM = (endLat != null && endLon != null)
+    final lat = centerOverride?.latitude ??
+        ((endLat != null && endLon != null && startLat != null) ? (startLat + endLat) / 2.0 : startLat!);
+    final lon = centerOverride?.longitude ??
+        ((endLat != null && endLon != null && startLon != null) ? (startLon + endLon) / 2.0 : startLon!);
+    final radiusM = (centerOverride == null && startLat != null && startLon != null && endLat != null && endLon != null)
         ? math.max(
             2500.0,
             const Distance().as(LengthUnit.Meter, LatLng(startLat, startLon), LatLng(endLat, endLon)) * 0.65 + 1500.0,
@@ -1105,6 +1107,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
               options: MapOptions(
                 initialCenter: center,
                 initialZoom: 14,
+                onPositionChanged: (pos, hasGesture) {
+                  if (!hasGesture || !_showWalkedRoads) return;
+                  Timer(const Duration(milliseconds: 600), () {
+                    if (mounted && _showWalkedRoads) {
+                      _loadWalkedSegments(centerOverride: pos.center);
+                    }
+                  });
+                },
                 onTap: (_, point) {
                   if (_movingWaypointIndex != null && _movingWaypointIndex! < _waypoints.length) {
                     setState(() {
