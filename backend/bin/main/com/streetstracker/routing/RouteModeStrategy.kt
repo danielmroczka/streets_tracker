@@ -148,20 +148,22 @@ internal class FillLocalAreaStrategy : BaseRouteModeStrategy() {
         val hasNewWork = !ctx.alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.coveredRatio < 0.9
         val base = baseComponents(
             ctx = ctx,
-            newRewardMultiplier = 1.5,
+            newRewardMultiplier = 3.5,
             nearCompletionBonusHigh = 1200.0,
             nearCompletionBonusMid = 500.0,
             jitterRange = 40.0,
-            repetitionMultiplier = 15.0,
+            repetitionMultiplier = 30.0,
             partialRepetitionMultiplier = 3.0,
+            uTurnMultiplier = 15.0,
+            deadEndMultiplier = 10.0,
             sameStreetBonusValue = 400.0
         )
         // Only reward ring proximity for genuinely uncovered edges so visited edges drop <= 0 and trigger ring expansion/bridging
         val localRingScore = if (hasNewWork) {
             if (ctx.dStart <= ctx.localRingM) {
-                (ctx.localRingM - ctx.dStart) * 15.0 + 1200.0
+                (ctx.localRingM - ctx.dStart) * 8.0 + 1000.0
             } else {
-                -((ctx.dStart - ctx.localRingM) * 150.0)
+                -((ctx.dStart - ctx.localRingM) * 40.0)
             }
         } else {
             -ctx.dStart * 0.5
