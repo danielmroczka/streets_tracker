@@ -1015,6 +1015,7 @@ class _AdminPageState extends State<AdminPage> {
               },
             ),
             BatchUploadPage(apiBaseUrl: widget.apiBaseUrl, embedded: true),
+            _SegmentsTab(apiBaseUrl: widget.apiBaseUrl),
           ],
         ),
                 ),
@@ -1066,7 +1067,6 @@ class _AdminPageState extends State<AdminPage> {
               ],
             ),
           ),
-          _SegmentsTab(apiBaseUrl: widget.apiBaseUrl),
         ],
       ),
     );
