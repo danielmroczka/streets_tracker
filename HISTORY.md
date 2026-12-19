@@ -236,6 +236,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Updated `CitiesPage` to distinguish backend connection errors (`Backend is unavailable` + `Retry`) from an actually empty database (`No cities imported yet`), and added 4s auto-retry.
 - Replaced `RoutePlannerPage` variant chips `Wrap` with a compact `DropdownButtonFormField<int>` so many variants (`V1..V19+`) don't push the street list off-screen.
 - Added `GET /api/v1/admin/segments/summary` (`AdminController`) and a new `Segments` tab in `AdminPage` showing cities, street counts, and segment counts.
+- Added SSE route streaming endpoint `GET /api/v1/routes/optimize/stream` (`RouteController`) and progressive chunked route rendering in `RoutePlannerPage` for `complete_city` and large `complete_n` requests.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -311,6 +312,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Updated `CitiesPage` to distinguish backend connection errors (`Backend is unavailable` + `Retry`) from an actually empty database (`No cities imported yet`), and added 4s auto-retry.
 - Replaced `RoutePlannerPage` variant chips `Wrap` with a compact `DropdownButtonFormField<int>` so many variants (`V1..V19+`) don't push the street list off-screen.
 - Added `GET /api/v1/admin/segments/summary` (`AdminController`) and a new `Segments` tab in `AdminPage` showing cities, street counts, and segment counts.
+- Added SSE route streaming endpoint `GET /api/v1/routes/optimize/stream` (`RouteController`) and progressive chunked route rendering in `RoutePlannerPage` for `complete_city` and large `complete_n` requests.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 

@@ -951,6 +951,20 @@
         ]
       },
       {
+        "name": "optimizeRouteStream",
+        "parameterTypes": [
+          "double",
+          "double",
+          "double",
+          "java.lang.Double",
+          "java.lang.Double",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.Integer"
+        ]
+      },
+      {
         "name": "walkedSegments",
         "parameterTypes": [
           "double",
@@ -18768,6 +18782,22 @@
     "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "methods": [
+      {
+        "name": "getTimeout",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.web.servlet.mvc.method.annotation.SseEmitter",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true
   },
   {
     "name": "org.springframework.web.servlet.mvc.SimpleControllerHandlerAdapter",

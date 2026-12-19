@@ -531,18 +531,67 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         },
       };
 
-      final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize')
-          .replace(queryParameters: queryParams);
-      final response = await client.get(uri);
+      final useStream = _optimizeMode == 'complete_city' || (_optimizeMode == 'complete_n' && _targetStreets >= 25);
+      if (useStream) {
+        final streamUri = Uri.parse('${widget.apiBaseUrl}/routes/optimize/stream')
+            .replace(queryParameters: queryParams);
+        final streamedRes = await client.send(http.Request('GET', streamUri));
+        if (requestId != _optimizeRequestId || !mounted) return;
+        if (streamedRes.statusCode != 200) {
+          throw Exception('HTTP ${streamedRes.statusCode}');
+        }
+        setState(() {
+          _routeSegments = [];
+          _routePoints = [];
+        });
+        String currentEvent = '';
+        await for (final line in streamedRes.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+          if (requestId != _optimizeRequestId || !mounted) return;
+          if (line.startsWith('event:')) {
+            currentEvent = line.substring(6).trim();
+          } else if (line.startsWith('data:')) {
+            final payload = line.substring(5).trim();
+            if (payload.isEmpty) continue;
+            final decoded = jsonDecode(payload) as Map<String, dynamic>;
+            if (currentEvent == 'chunk') {
+              final rawSegs = (decoded['routeSegments'] as List<dynamic>? ?? []);
+              final newSegs = <({List<LatLng> points, bool isRepetition})>[];
+              final newPts = <LatLng>[];
+              for (final s in rawSegs) {
+                final m = s as Map<String, dynamic>;
+                final pts = (m['points'] as List<dynamic>? ?? [])
+                    .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                    .toList();
+                if (pts.length >= 2) {
+                  newSegs.add((points: pts, isRepetition: m['isRepetition'] == true));
+                  newPts.addAll(pts);
+                }
+              }
+              if (newSegs.isNotEmpty) {
+                setState(() {
+                  _routeSegments = [..._routeSegments, ...newSegs];
+                  _routePoints = [..._routePoints, ...newPts];
+                });
+              }
+            } else if (currentEvent == 'done') {
+              _applyRouteData(decoded, pushHistory: true);
+            }
+          }
+        }
+      } else {
+        final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize')
+            .replace(queryParameters: queryParams);
+        final response = await client.get(uri);
 
-      if (requestId != _optimizeRequestId || !mounted) return;
+        if (requestId != _optimizeRequestId || !mounted) return;
 
-      if (response.statusCode != 200) {
-        throw Exception('HTTP ${response.statusCode}: ${response.body}');
+        if (response.statusCode != 200) {
+          throw Exception('HTTP ${response.statusCode}: ${response.body}');
+        }
+
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        _applyRouteData(data, pushHistory: true);
       }
-
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      _applyRouteData(data, pushHistory: true);
     } catch (e) {
       if (requestId != _optimizeRequestId || !mounted) return;
       setState(() => _error = 'Failed to optimize route: $e');

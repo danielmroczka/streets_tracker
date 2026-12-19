@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 
 @RestController
 @RequestMapping("/api/v1/routes")
@@ -63,6 +64,44 @@ class RouteController(
             val lon = parts[1].trim().toDoubleOrNull() ?: return@mapNotNull null
             com.streetstracker.gpx.TrackPoint(lat, lon)
         }
+    }
+
+    @GetMapping("/optimize/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun optimizeRouteStream(
+        @RequestParam startLat: Double,
+        @RequestParam startLon: Double,
+        @RequestParam(defaultValue = "5.0") targetKm: Double,
+        @RequestParam(required = false) endLat: Double?,
+        @RequestParam(required = false) endLon: Double?,
+        @RequestParam(defaultValue = "0") variant: Int,
+        @RequestParam(required = false) waypoints: String?,
+        @RequestParam(defaultValue = "complete") mode: String,
+        @RequestParam(required = false) targetStreets: Int?
+    ): SseEmitter {
+        val emitter = SseEmitter(120_000L)
+        Thread.startVirtualThread {
+            try {
+                val result = routeOptimizerService.optimizeRoute(
+                    startLat = startLat,
+                    startLon = startLon,
+                    targetKm = targetKm,
+                    endLat = endLat,
+                    endLon = endLon,
+                    variant = variant,
+                    waypoints = parseWaypoints(waypoints),
+                    mode = mode,
+                    targetStreets = targetStreets
+                )
+                for (chunk in result.segments.chunked(50)) {
+                    emitter.send(SseEmitter.event().name("chunk").data(mapOf("routeSegments" to chunk)))
+                }
+                emitter.send(SseEmitter.event().name("done").data(result))
+                emitter.complete()
+            } catch (ex: Exception) {
+                emitter.completeWithError(ex)
+            }
+        }
+        return emitter
     }
 
     @GetMapping("/optimize/gpx")
