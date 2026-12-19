@@ -339,3 +339,13 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Replaced unbounded `ConcurrentHashMap` for `segmentGeometryCache` in `RouteOptimizerService.kt` with a bounded LRU cache (max 50,000 entries) to cap JVM heap usage.
   - Added explicit HikariCP pool limits (`maximum-pool-size: 10`, `minimum-idle: 2`, `connection-timeout: 10000`, `idle-timeout: 300000`, `max-lifetime: 1800000`) in `application.yml` for connection stability.
   - Verified with `./gradlew test`.
+
+## 2026-12-19 — Recalculation Finalizing Status & Route Mode Scoring Differentiation
+- **Coverage Recalculation Status (`backend/`, `mobile/`):**
+  - Updated `StreetCoverageService` to set `currentRecalcCity` during deferred-chunk retries and summary view refresh.
+  - Updated `AdminPage` to show `FINALIZING` chip when `processed >= total` while the job is still running, and clarified segment label as `segment ID #<id>` to avoid confusion with sequential counts.
+- **Route Modes Quality (`backend/`):**
+  - Separated scoring weights in `RouteOptimizerService` and `RouteModeStrategy` (`no_repeat`: stronger repetition/u-turn/dead-end penalties; `complete`: stronger same-street and near-completion bonuses).
+  - Reduced random `jitter` across all modes (`700.0 -> 80.0` for `complete`/`no_repeat`/`point_to_point`; `150.0 -> 40.0` for `local`/`complete_n`/`complete_city`) so scoring weights drive mode behavior consistently.
+  - Replaced hardcoded `edgeIsDeadEnd = false` stub in `EdgeScoringContext` with a real property.
+  - Verified all routing unit tests pass (`com.streetstracker.routing.*`).

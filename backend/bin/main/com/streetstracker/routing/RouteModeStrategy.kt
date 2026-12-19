@@ -18,7 +18,9 @@ internal data class EdgeScoringContext(
     val distToTarget: Map<String, Double>,
     val streetTotalUncovered: Map<String, Double>,
     val longStreetThreshold: Double,
-    val rng: Random?
+    val rng: Random?,
+    val edgeIsDeadEnd: Boolean = false,
+    val isImmediateUTurn: Boolean = false
 )
 
 internal interface RouteModeStrategy {
@@ -50,19 +52,28 @@ internal abstract class BaseRouteModeStrategy : RouteModeStrategy {
         newRewardMultiplier: Double,
         nearCompletionBonusHigh: Double,
         nearCompletionBonusMid: Double,
-        jitterRange: Double
+        jitterRange: Double,
+        repetitionMultiplier: Double = 10.0,
+        partialRepetitionMultiplier: Double = 2.0,
+        uTurnMultiplier: Double = 5.0,
+        deadEndMultiplier: Double = 3.0,
+        sameStreetBonusValue: Double = 500.0
     ): Double {
         val edge = ctx.edge
         val newReward = if (ctx.alreadyInRoute) 0.0 else edge.uncoveredLengthM
-        val repetitionPenalty = if (ctx.alreadyInRoute || edge.coveredRatio >= 0.95) {
-            edge.lengthM * 3.0 + 400.0
-        } else {
-            edge.lengthM * edge.coveredRatio * 0.4
+        val repetitionPenalty = when {
+            ctx.alreadyInRoute -> edge.lengthM * repetitionMultiplier
+            edge.coveredRatio >= 0.9 -> edge.lengthM * repetitionMultiplier
+            else -> edge.lengthM * edge.coveredRatio * partialRepetitionMultiplier
         }
-        val uTurnPenalty = if (ctx.lastStreetName != null && edge.streetName == ctx.lastStreetName && ctx.alreadyInRoute) 300.0 else 0.0
-        val sameStreetBonus = if (ctx.lastStreetName != null && edge.streetName == ctx.lastStreetName && !ctx.alreadyInRoute && edge.uncoveredLengthM > 0.0) 250.0 else 0.0
-        val deadEndPenalty = if (!ctx.alreadyInRoute && edge.uncoveredLengthM > 0.0 && ctx.edgeIsDeadEnd) 150.0 else 0.0
-        val nearCompletionBonus = if (!ctx.alreadyInRoute && edge.coveredRatio in 0.5..0.95) {
+        val uTurnPenalty = if (ctx.isImmediateUTurn) edge.lengthM * uTurnMultiplier else 0.0
+        val sameStreetBonus = if (!ctx.alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == ctx.lastStreetName) {
+            sameStreetBonusValue
+        } else 0.0
+        val deadEndPenalty = if (ctx.edgeIsDeadEnd && (ctx.alreadyInRoute || edge.uncoveredLengthM <= 0.0)) {
+            edge.lengthM * deadEndMultiplier
+        } else 0.0
+        val nearCompletionBonus = if (!ctx.alreadyInRoute && edge.coveredRatio in 0.5..0.99) {
             nearCompletionBonusHigh
         } else if (!ctx.alreadyInRoute && edge.coveredRatio in 0.2..0.5) {
             nearCompletionBonusMid
@@ -78,9 +89,6 @@ internal abstract class BaseRouteModeStrategy : RouteModeStrategy {
             (edge.lengthM * 0.1) +
             jitter
     }
-
-    private val EdgeScoringContext.edgeIsDeadEnd: Boolean
-        get() = false // Dead-end penalty is computed in RouteOptimizerService via adjacency if needed
 }
 
 internal class CompleteStreetsStrategy : BaseRouteModeStrategy() {
@@ -90,9 +98,10 @@ internal class CompleteStreetsStrategy : BaseRouteModeStrategy() {
         baseComponents(
             ctx = ctx,
             newRewardMultiplier = 3.0,
-            nearCompletionBonusHigh = 1000.0,
-            nearCompletionBonusMid = 400.0,
-            jitterRange = 700.0
+            nearCompletionBonusHigh = 1500.0,
+            nearCompletionBonusMid = 700.0,
+            jitterRange = 80.0,
+            sameStreetBonusValue = 1200.0
         )
 }
 
@@ -105,7 +114,11 @@ internal class MinRepeatStrategy : BaseRouteModeStrategy() {
             newRewardMultiplier = 3.0,
             nearCompletionBonusHigh = 500.0,
             nearCompletionBonusMid = 200.0,
-            jitterRange = 700.0
+            jitterRange = 80.0,
+            repetitionMultiplier = 60.0,
+            partialRepetitionMultiplier = 12.0,
+            uTurnMultiplier = 30.0,
+            deadEndMultiplier = 15.0
         )
 }
 
@@ -119,7 +132,7 @@ internal class FillLocalAreaStrategy : BaseRouteModeStrategy() {
             newRewardMultiplier = 1.5,
             nearCompletionBonusHigh = 500.0,
             nearCompletionBonusMid = 200.0,
-            jitterRange = 150.0
+            jitterRange = 40.0
         )
         val localRingScore = if (ctx.dStart <= ctx.localRingM) {
             (ctx.localRingM - ctx.dStart) * 10.0 + 1200.0
@@ -139,7 +152,7 @@ internal class PointToPointStrategy : BaseRouteModeStrategy() {
             newRewardMultiplier = 3.0,
             nearCompletionBonusHigh = 500.0,
             nearCompletionBonusMid = 200.0,
-            jitterRange = 700.0
+            jitterRange = 80.0
         )
         val detourPenalty = if (ctx.hasExplicitEnd) {
             val curDistToTarget = ctx.distToTarget[ctx.currentKey] ?: 0.0
@@ -182,7 +195,7 @@ internal open class CompleteNStreetsStrategy(
             newRewardMultiplier = 1.5,
             nearCompletionBonusHigh = 500.0,
             nearCompletionBonusMid = 200.0,
-            jitterRange = 150.0
+            jitterRange = 40.0
         )
         val distToStartPenalty = ctx.dStart * 0.05
         val shortStreetBonus = if (!ctx.alreadyInRoute && ctx.edge.uncoveredLengthM > 0.0) {

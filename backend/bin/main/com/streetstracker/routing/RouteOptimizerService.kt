@@ -284,61 +284,33 @@ class RouteOptimizerService(
                 // Prefer unvisited segments with high uncovered length; adapt weights to requested mode
                 val alreadyInRoute = edge.segmentId in visitedSegmentIds
                 val isImmediateUTurn = edge.segmentId == lastSegmentId
-                val newReward = if (alreadyInRoute) 0.0 else edge.uncoveredLengthM
-                val repWeight = if (normalizedMode == "no_repeat") 40.0 else 10.0
-                val partialRepWeight = if (normalizedMode == "no_repeat") 8.0 else 2.0
-                val repetitionPenalty = when {
-                    alreadyInRoute -> edge.lengthM * repWeight
-                    edge.coveredRatio >= 0.9 -> edge.lengthM * repWeight
-                    else -> edge.lengthM * edge.coveredRatio * partialRepWeight
-                }
-                val uTurnPenalty = if (isImmediateUTurn) edge.lengthM * (if (normalizedMode == "no_repeat") 20.0 else 5.0) else 0.0
                 val isDeadEnd = (adjacency[edge.to]?.size ?: 0) <= 1 && edge.to != targetKey
-                val deadEndPenalty = if (isDeadEnd && (alreadyInRoute || edge.uncoveredLengthM <= 0.0)) edge.lengthM * (if (normalizedMode == "no_repeat") 12.0 else 3.0) else 0.0
                 val midPt = if (edge.points.isNotEmpty()) edge.points[edge.points.size / 2] else null
-                val dStart = if (isLocalMode && midPt != null) {
+                val dStart = if ((isLocalMode || isCompleteNMode) && midPt != null) {
                     haversineMeters(startLat, startLon, midPt.lat, midPt.lon)
                 } else 0.0
-                val sameStreetBonus = if (!alreadyInRoute && edge.uncoveredLengthM > 0.0 && edge.streetName.isNotBlank() && edge.streetName == lastStreetName) {
-                    when (normalizedMode) {
-                        "complete" -> 950.0
-                        "local" -> if (dStart <= localRingM) 300.0 else 0.0
-                        else -> 500.0
-                    }
-                } else 0.0
-                val nearCompletionBonus = if (!alreadyInRoute && edge.coveredRatio in 0.5..0.99) {
-                    if (normalizedMode == "complete" || isLocalMode) 1200.0 else 500.0
-                } else if (!alreadyInRoute && edge.coveredRatio in 0.2..0.5) {
-                    if (normalizedMode == "complete" || isLocalMode) 500.0 else 200.0
-                } else 0.0
-                val localRingScore = if (isLocalMode && midPt != null) {
-                    if (dStart <= localRingM) {
-                        (localRingM - dStart) * 15.0 + 1200.0
-                    } else {
-                        -((dStart - localRingM) * 150.0)
-                    }
-                } else 0.0
-                val detourPenalty = if (normalizedMode == "point_to_point" && hasExplicitEnd) {
-                    val curDistToTarget = distToTarget[currentKey] ?: 0.0
-                    val localDetour = ((edge.lengthM + returnDist) - curDistToTarget).coerceAtLeast(0.0) * 3.0
-                    val totalStartToEnd = (distToTarget[startKey] ?: 1.0).coerceAtLeast(1.0)
-                    val progressRatio = (nextDist / effectiveMaxBudgetM).coerceIn(0.0, 1.0)
-                    val expectedRemaining = totalStartToEnd * (1.0 - progressRatio)
-                    val pacingPenalty = (returnDist - expectedRemaining).coerceAtLeast(0.0) * 0.8
-                    localDetour + pacingPenalty
-                } else 0.0
-                val distToStartPenalty = if (isCompleteNMode && midPt != null) {
-                    haversineMeters(startLat, startLon, midPt.lat, midPt.lon) * 0.05
-                } else 0.0
-                val shortStreetBonus = if ((isCompleteNMode || isLocalMode) && !alreadyInRoute && edge.uncoveredLengthM > 0.0) {
-                    (300.0 - edge.lengthM).coerceAtLeast(0.0) * 2.5
-                } else 0.0
-                val longStreetPenalty = if (isCompleteNMode && !alreadyInRoute && edge.streetName.isNotBlank()) {
-                    ((streetTotalUncovered[edge.streetName] ?: 0.0) - longStreetThreshold).coerceAtLeast(0.0) * 0.8
-                } else 0.0
-                val jitter = if (rng != null) rng.nextDouble() * (if (isLocalMode || isCompleteNMode) 150.0 else 700.0) else 0.0
-
-                val score = newReward * (if (isLocalMode || isCompleteNMode) 1.5 else 3.0) + sameStreetBonus + nearCompletionBonus + localRingScore + shortStreetBonus - repetitionPenalty - uTurnPenalty - deadEndPenalty - detourPenalty - distToStartPenalty - longStreetPenalty + (edge.lengthM * 0.1) + jitter
+                val score = strategy.scoreEdge(
+                    EdgeScoringContext(
+                        edge = edge,
+                        dStart = dStart,
+                        localRingM = localRingM,
+                        alreadyInRoute = alreadyInRoute,
+                        lastStreetName = lastStreetName,
+                        currentDistM = currentDistM,
+                        nextDist = nextDist,
+                        effectiveMaxBudgetM = effectiveMaxBudgetM,
+                        hasExplicitEnd = hasExplicitEnd,
+                        currentKey = currentKey,
+                        startKey = startKey,
+                        returnDist = returnDist,
+                        distToTarget = distToTarget,
+                        streetTotalUncovered = streetTotalUncovered,
+                        longStreetThreshold = longStreetThreshold,
+                        rng = rng,
+                        edgeIsDeadEnd = isDeadEnd,
+                        isImmediateUTurn = isImmediateUTurn
+                    )
+                )
                 if (score > bestScore) {
                     bestScore = score
                     bestEdge = edge
