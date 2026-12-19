@@ -1572,33 +1572,34 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 ),
                                 if (_routeHistory.length > 1) ...[
                                   const SizedBox(height: 8),
-                                  SizedBox(
-                                    height: 34,
-                                    child: ListView.separated(
-                                      scrollDirection: Axis.horizontal,
-                                      itemCount: _routeHistory.length,
-                                      separatorBuilder: (_, _) => const SizedBox(width: 6),
-                                      itemBuilder: (context, index) {
-                                        final item = _routeHistory[index];
-                                        final km = (item['totalDistanceKm'] as num?)?.toDouble() ?? 0.0;
-                                        final ratio = (item['newCoverageRatio'] as num?)?.toDouble() ?? 0.0;
-                                        final completedCount = (item['completedStreets'] as List<dynamic>? ?? []).length;
-                                        return ChoiceChip(
-                                          label: Text(
-                                            'V${index + 1}: ${km.toStringAsFixed(1)}km • ${(ratio * 100).round()}% • +$completedCount',
-                                            style: const TextStyle(fontSize: 11),
-                                          ),
-                                          selected: _historyIndex == index,
-                                          visualDensity: VisualDensity.compact,
-                                          onSelected: (_) {
-                                            setState(() {
-                                              _historyIndex = index;
-                                              _applyRouteData(item, pushHistory: false);
-                                            });
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (int index = 0; index < _routeHistory.length; index++)
+                                        Builder(
+                                          builder: (context) {
+                                            final item = _routeHistory[index];
+                                            final km = (item['totalDistanceKm'] as num?)?.toDouble() ?? 0.0;
+                                            final ratio = (item['newCoverageRatio'] as num?)?.toDouble() ?? 0.0;
+                                            final completedCount = (item['completedStreets'] as List<dynamic>? ?? []).length;
+                                            return ChoiceChip(
+                                              label: Text(
+                                                'V${index + 1}: ${km.toStringAsFixed(1)}km • ${(ratio * 100).round()}% • +$completedCount',
+                                                style: const TextStyle(fontSize: 11),
+                                              ),
+                                              selected: _historyIndex == index,
+                                              visualDensity: VisualDensity.compact,
+                                              onSelected: (_) {
+                                                setState(() {
+                                                  _historyIndex = index;
+                                                  _applyRouteData(item, pushHistory: false);
+                                                });
+                                              },
+                                            );
                                           },
-                                        );
-                                      },
-                                    ),
+                                        ),
+                                    ],
                                   ),
                                 ],
                                 const SizedBox(height: 8),

@@ -105,7 +105,9 @@ class _CityMapPageState extends State<CityMapPage> {
           _loading = false;
         });
         if (_tracks.isNotEmpty) {
-          _mapController.move(_tracks.first.first, 13.0);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _mapController.move(_tracks.first.first, 13.0);
+          });
         }
 
         // Stage 2: refine city tracks in the background (skip for very large cities to keep UI responsive)
@@ -197,7 +199,9 @@ class _CityMapPageState extends State<CityMapPage> {
           _loading = false;
         });
         if (_tracks.isNotEmpty) {
-          _mapController.move(_tracks.first.first, 13.0);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _mapController.move(_tracks.first.first, 13.0);
+          });
         }
       }
     } catch (e) {

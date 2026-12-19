@@ -232,6 +232,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added comprehensive 6-mode integration test (`all six routing modes satisfy their core invariants on a mixed grid`) in `RouteOptimizerServiceTest`.
 - Added deep-link URL support for `#/activities/<id>` in `main.dart` and `ActivitiesPage` (auto-opens `ActivityMapPage` and syncs browser URL).
 - Improved `CityMapPage` loading UX by showing a centered loading indicator until the city's tracks arrive, avoiding an initial jump from the default Kraków coordinates.
+- Changed `RoutePlannerPage` variant chips (`V1`, `V2`, `V3`...) from a horizontal `ListView` to a `Wrap` so all variants are visible and clickable.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 - Improved `LifeMapPage` to show the map immediately and load/render activity tracks progressively in batches with a live progress indicator.
@@ -303,6 +304,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added comprehensive 6-mode integration test (`all six routing modes satisfy their core invariants on a mixed grid`) in `RouteOptimizerServiceTest`.
 - Added deep-link URL support for `#/activities/<id>` in `main.dart` and `ActivitiesPage` (auto-opens `ActivityMapPage` and syncs browser URL).
 - Improved `CityMapPage` loading UX by showing a centered loading indicator until the city's tracks arrive, avoiding an initial jump from the default Kraków coordinates.
+- Changed `RoutePlannerPage` variant chips (`V1`, `V2`, `V3`...) from a horizontal `ListView` to a `Wrap` so all variants are visible and clickable.
 - Bumped project version to `0.1.2-SNAPSHOT` in `backend/build.gradle`, `CONTRIBUTING.md`, and `RUNBOOK.md`.
 - Added budget-pacing penalty to `point_to_point` mode in `RouteOptimizerService` so detours are spread evenly along the corridor from Start to End instead of burning budget early.
 
