@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import '../activity_map_page.dart';
@@ -13,7 +14,8 @@ import '../theme_prefs_stub.dart' if (dart.library.js_interop) '../theme_prefs_w
 import '../web_drop_stub.dart' if (dart.library.js_interop) '../web_drop_web.dart';
 import '../widgets/empty_state.dart';
 class ActivitiesPage extends StatefulWidget {
-  const ActivitiesPage({super.key});
+  final int? initialActivityId;
+  const ActivitiesPage({super.key, this.initialActivityId});
 
   @override
   State<ActivitiesPage> createState() => _ActivitiesPageState();
@@ -74,6 +76,30 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   void initState() {
     super.initState();
     _loadActivities();
+    if (widget.initialActivityId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final id = widget.initialActivityId!;
+        final match = _activities.where((a) => a.id == id).firstOrNull;
+        final target = match ??
+            ActivitySummary(
+              id: id,
+              name: 'Activity #$id',
+              activityType: 'walking',
+              startedAt: null,
+              distanceM: null,
+              importedAt: DateTime.now(),
+            );
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ActivityMapPage(
+              activity: target,
+              apiBaseUrl: apiBaseUrl,
+            ),
+          ),
+        );
+      });
+    }
     _unregisterDrop = registerWebFileDrop(
       onDraggingChanged: (dragging) {
         if (mounted && _isDraggingFiles != dragging) {
@@ -433,14 +459,23 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ActivityMapPage(
-                activity: act,
-                apiBaseUrl: apiBaseUrl,
-              ),
-            ),
+          SystemNavigator.routeInformationUpdated(
+            uri: Uri(path: '/activities/${act.id}'),
           );
+          Navigator.of(context)
+              .push(
+                MaterialPageRoute(
+                  builder: (_) => ActivityMapPage(
+                    activity: act,
+                    apiBaseUrl: apiBaseUrl,
+                  ),
+                ),
+              )
+              .then((_) {
+            SystemNavigator.routeInformationUpdated(
+              uri: Uri(path: '/activities'),
+            );
+          });
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),

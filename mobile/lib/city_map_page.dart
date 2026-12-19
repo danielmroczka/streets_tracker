@@ -226,7 +226,18 @@ class _CityMapPageState extends State<CityMapPage> {
       ),
       body: _error != null
           ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-          : (!_loading && _tracks.isEmpty)
+          : (_loading && _tracks.isEmpty)
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 12),
+                      Text('Loading ${widget.city.cityName}...'),
+                    ],
+                  ),
+                )
+              : (!_loading && _tracks.isEmpty)
               ? const Center(child: Text('No activities found in this city.'))
               : LayoutBuilder(
                       builder: (context, constraints) {

@@ -29,13 +29,19 @@ const List<String> _appTabSlugs = [
   'admin',
 ];
 
+int? initialActivityId;
+
 int _resolveInitialTabIndex() {
   final rawUrl = Uri.base.toString();
-  final fragment = rawUrl.contains('#')
-      ? rawUrl.split('#').last.replaceAll('/', '').trim()
-      : '';
-  final urlIdx = _appTabSlugs.indexOf(fragment);
-  if (urlIdx != -1) return urlIdx;
+  final fragment = rawUrl.contains('#') ? rawUrl.split('#').last.trim() : '';
+  final segments = fragment.split('/').where((s) => s.isNotEmpty).toList();
+  if (segments.isNotEmpty) {
+    if (segments[0] == 'activities' && segments.length >= 2) {
+      initialActivityId = int.tryParse(segments[1]);
+    }
+    final urlIdx = _appTabSlugs.indexOf(segments[0]);
+    if (urlIdx != -1) return urlIdx;
+  }
   final saved = loadPref('active_tab');
   final savedIdx = saved != null ? _appTabSlugs.indexOf(saved) : -1;
   return savedIdx != -1 ? savedIdx : 0;
@@ -353,7 +359,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   static final _pages = [
-    const ActivitiesPage(),
+    ActivitiesPage(initialActivityId: initialActivityId),
     const CitiesPage(),
     const StreetCheckPage(),
     RoutePlannerPage(
