@@ -213,7 +213,7 @@ class RouteOptimizerService(
         val isCompleteNMode = strategy.isCompleteNLike
         val requestedStreets = (targetStreets ?: 5).coerceIn(1, 5000)
         val isLocalMode = normalizedMode == "local"
-        var localRingM = 350.0
+        var localRingM = 200.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
 
         // Phase 0: Visit requested intermediate waypoints in order
@@ -313,9 +313,9 @@ class RouteOptimizerService(
                 } else 0.0
                 val localRingScore = if (isLocalMode && midPt != null) {
                     if (dStart <= localRingM) {
-                        (localRingM - dStart) * 10.0 + 1200.0
+                        (localRingM - dStart) * 15.0 + 1200.0
                     } else {
-                        -((dStart - localRingM) * 120.0)
+                        -((dStart - localRingM) * 150.0)
                     }
                 } else 0.0
                 val detourPenalty = if (normalizedMode == "point_to_point" && hasExplicitEnd) {

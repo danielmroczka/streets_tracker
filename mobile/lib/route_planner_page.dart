@@ -801,7 +801,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   value: 'complete',
                                   child: Tooltip(
                                     message: 'Prioritizes finishing started and almost-completed streets',
-                                    child: Text('Complete streets', style: TextStyle(fontSize: 13)),
+                                    child: Text('Max completion', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
@@ -826,17 +826,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   ),
                                 ),
                                 DropdownMenuItem(
-                                  value: 'complete_city',
-                                  child: Tooltip(
-                                    message: 'Beta: Closes all remaining streets in the current city, minimizing distance',
-                                    child: Text('Complete city (Beta)', style: TextStyle(fontSize: 13)),
-                                  ),
-                                ),
-                                DropdownMenuItem(
                                   value: 'complete_n',
                                   child: Tooltip(
                                     message: 'Closes N streets from Start (km limit & End are suggestions)',
                                     child: Text('Complete N streets', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'complete_city',
+                                  child: Tooltip(
+                                    message: 'Beta: Closes all remaining streets in the current city, minimizing distance',
+                                    child: Text('Complete city (Beta)', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                               ],
