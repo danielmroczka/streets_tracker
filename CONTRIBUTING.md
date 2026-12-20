@@ -39,10 +39,45 @@ flutter run -d web-server --web-port=5555 --dart-define=API_URL=http://<SERVER_I
 
 Then open **http://localhost:5555** in your browser.
 
-## 3. Running Tests & Verification
+## 3. Running Automated Tests & Verification
 
-- **Windows:** `.\scripts\verify.ps1`
+### Full Suite (Backend + Frontend)
+- **Windows (PowerShell):**
+  ```powershell
+  .\scripts\verify.ps1
+  ```
 - **Linux / macOS:**
   ```bash
-  (cd backend && gradle test) && (cd mobile && flutter analyze && flutter test)
+  (cd backend && ./gradlew test --no-daemon) && (cd mobile && flutter analyze && flutter test)
   ```
+
+### Backend Tests (Kotlin / Spring Boot / JUnit 5)
+Run from the `backend/` directory:
+- **All tests:**
+  - Windows: `.\gradlew.bat test --no-build-cache --no-daemon --console=plain`
+  - Linux / macOS: `./gradlew test --no-build-cache --no-daemon --console=plain`
+- **Single test class (e.g., `AdminControllerTest` or `RouteModesStressTest`):**
+  ```bash
+  ./gradlew test --tests com.streetstracker.api.AdminControllerTest --no-build-cache --no-daemon
+  ./gradlew test --tests com.streetstracker.routing.RouteModesStressTest --no-build-cache --no-daemon
+  ```
+- **Troubleshooting stale AOT test sources or Kotlin daemon contention:**
+  - Passing `--no-build-cache --no-daemon` avoids multiple Kotlin daemon session warnings.
+  - If `:compileAotTestJava` fails due to stale generated sources, rerun with `./gradlew clean test --no-build-cache --no-daemon`.
+- **HTML report:** `backend/build/reports/tests/test/index.html`
+
+### Frontend Tests & Static Analysis (Flutter / Dart)
+Run from the `mobile/` directory:
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```
+- **Single test file:**
+  ```bash
+  flutter test test/new_features_test.dart
+  ```
+
+### Automated Checks (Pre-commit & CI)
+- **Local `pre-commit` hook:** Runs backend tests and frontend `flutter test` automatically before each commit.
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Runs on every push and pull request to `main` and `dev`, executing `./gradlew test --no-daemon` for `backend/` and `flutter pub get`, `flutter analyze`, and `flutter test` for `mobile/`.
