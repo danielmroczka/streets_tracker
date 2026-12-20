@@ -1,0 +1,9 @@
+build/
+.gradle/
+.kotlin/
+bin/
+out/
+data/
+batch/
+*.log
+*.iml

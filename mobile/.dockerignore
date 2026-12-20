@@ -1,0 +1,11 @@
+build/
+.dart_tool/
+.packages
+android/
+ios/
+windows/
+macos/
+linux/
+test/
+*.log
+*.iml

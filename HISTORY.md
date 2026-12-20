@@ -399,3 +399,5 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Kept segments touching `radius + 35 m` as targets only when their midpoint stays within `radius + 100 m`, preventing long arterials like `Obrony Tyńca` from pulling the route far outside the chosen circle.
 - **Roadmap (`PLAN.md`):**
   - Added a TODO item for adding app screenshots and an optional short demo video/GIF to `README.md` for the public GitHub showcase.
+- **Docker Image Size Optimization (`backend/`, `mobile/`):**
+  - Added `backend/.dockerignore` and `mobile/.dockerignore` to shrink build contexts, switched backend Dockerfile to `eclipse-temurin:21-jdk-alpine` / `eclipse-temurin:21-jre-alpine` with container-aware JVM memory flags (`-XX:MaxRAMPercentage=75.0`), and limited frontend build context copies to `lib/`, `web/`, and `analysis_options.yaml`.
