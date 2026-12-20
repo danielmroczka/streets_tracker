@@ -372,3 +372,11 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added `Learn` toggle chip and learned-profiles dialog in `RoutePlannerPage`, plus `RouteLearningServiceTest.kt`.
 - **`complete_radius` Boundary Coverage Fix (`backend/`):**
   - Changed `RouteOptimizerService` radius filtering from midpoint-only to any-vertex matching with a `+35 m` border grace margin (and `+350 m` connector search buffer) so streets entering/exiting the circle (e.g., border streets and `Rędzina`) are included and completed smoothly instead of being dropped.
+- **Separate `deadEndReturnKm` in Route Report (`backend/`, `mobile/`):**
+  - Added `deadEndReturnKm: Double = 0.0` to `OptimalRouteDto` and excluded unvisited dead-end return edges from `repetitionKm` in `RouteOptimizerService.buildResult(...)`.
+  - Displayed `Dead-end: X.XX km` alongside `Repeat` in the `RoutePlannerPage` summary panel whenever `deadEndReturnKm > 0`.
+- **Optional End Point in `complete_radius` (`backend/`, `mobile/`):**
+  - Enabled optional `endLat`/`endLon` routing in `Complete radius` mode (in `RouteOptimizerService` and `RoutePlannerPage`).
+- **Learning Mode Improvements (`backend/`):**
+  - Added mode-aware reward scoring (`computeScore`) excluding unavoidable `deadEndReturnKm`, adaptive exploration decay (`0.20 → 0.12 → 0.05` by sample count), and `POST /api/v1/routes/learning/feedback` for explicit thumbs-up/down reinforcement.
+  - Added rich context buckets (`density:coverage`, e.g., `town:mid`), same-point A/B baseline comparison in `RouteOptimizerService`, offline trainer test (`RouteLearningOfflineTrainerTest.kt`), and 👍/👎 feedback buttons in `RoutePlannerPage`.

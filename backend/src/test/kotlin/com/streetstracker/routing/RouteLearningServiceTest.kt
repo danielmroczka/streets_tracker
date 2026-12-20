@@ -62,4 +62,22 @@ class RouteLearningServiceTest {
         reloaded.reset()
         assertTrue(reloaded.getProfiles().isEmpty())
     }
+
+    @Test
+    fun `computeScore excludes deadEndReturnKm and uses mode-aware weights`() {
+        val service = RouteLearningService(ObjectMapper(), tempDir.resolve("learning2.json").toString())
+        val withDeadEnd = OptimalRouteDto(
+            totalDistanceKm = 5.0,
+            newCoverageKm = 3.0,
+            repetitionKm = 1.0,
+            deadEndReturnKm = 1.0,
+            newCoverageRatio = 0.6,
+            streetNames = listOf("A"),
+            completedStreets = listOf("A"),
+            points = listOf(TrackPoint(50.0, 19.8), TrackPoint(50.01, 19.81))
+        )
+        val withAvoidableRepeat = withDeadEnd.copy(repetitionKm = 2.0, deadEndReturnKm = 0.0)
+
+        assertTrue(service.computeScore("no_repeat", withDeadEnd) > service.computeScore("no_repeat", withAvoidableRepeat))
+    }
 }

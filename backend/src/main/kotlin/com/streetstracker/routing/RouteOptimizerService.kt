@@ -55,8 +55,8 @@ class RouteOptimizerService(
         val isCompleteRadius = normalizedInputMode == "complete_radius"
         val isCompleteCity = normalizedInputMode == "complete_city"
         val isCompleteN = normalizedInputMode == "complete_n" || isCompleteCity || isCompleteRadius
-        val effectiveEndLat = if (isCompleteRadius) null else endLat
-        val effectiveEndLon = if (isCompleteRadius) null else endLon
+        val effectiveEndLat = endLat
+        val effectiveEndLon = endLon
         val hasExplicitEnd = effectiveEndLat != null && effectiveEndLon != null
         val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, effectiveEndLat, effectiveEndLon) else 0.0
         val clampedAreaRadiusM = if (isCompleteRadius) (radiusMeters ?: 500.0).coerceIn(100.0, 5000.0) else null
@@ -132,9 +132,9 @@ class RouteOptimizerService(
         } else {
             if (isCompleteCity) requestedStreets else targetStreets
         }
-        val densityBucket = routeLearningService?.classifyDensity(segments.size) ?: "town"
+        val contextBucket = routeLearningService?.classifyContext(segments) ?: "town:fresh"
         val activeWeights = if (learningMode) {
-            routeLearningService?.suggestWeights(mode, densityBucket, explore = true)
+            routeLearningService?.suggestWeights(mode, contextBucket, explore = true)
         } else {
             null
         }
@@ -154,7 +154,23 @@ class RouteOptimizerService(
             isCancelled = isCancelled
         )
         if (learningMode && activeWeights != null && result.totalDistanceKm > 0.0) {
-            routeLearningService?.recordObservation(mode, densityBucket, activeWeights, result)
+            val baseWeights = routeLearningService?.suggestWeights(mode, contextBucket, explore = false)
+            val baselineRoute = optimizeFromSegments(
+                segments = segments,
+                startLat = startLat,
+                startLon = startLon,
+                targetKm = clampedTargetKm,
+                endLat = effectiveEndLat,
+                endLon = effectiveEndLon,
+                variant = variant,
+                waypoints = waypoints,
+                mode = mode,
+                targetStreets = radiusTargetStreets,
+                learnedWeights = baseWeights
+            )
+            val baselineScore = routeLearningService?.computeScore(mode, baselineRoute)
+            routeLearningService?.recordObservation(mode, contextBucket, activeWeights, result, baselineScore)
+            return result.copy(learningBucket = contextBucket)
         }
         return result
     }
@@ -507,6 +523,7 @@ class RouteOptimizerService(
         var totalM = 0.0
         var newM = 0.0
         var repM = 0.0
+        var deadEndReturnM = 0.0
         val streetCenters = mutableMapOf<String, TrackPoint>()
         val streetPolylines = mutableMapOf<String, MutableList<List<TrackPoint>>>()
         val streetNames = mutableListOf<String>()
@@ -542,6 +559,8 @@ class RouteOptimizerService(
                         streetWalkedUncoveredM[edge.streetName] = (streetWalkedUncoveredM[edge.streetName] ?: 0.0) + uncovered
                     }
                 }
+            } else if (isDeadEndReturn) {
+                deadEndReturnM += edge.lengthM
             } else {
                 repM += edge.lengthM
             }
@@ -605,12 +624,14 @@ class RouteOptimizerService(
         val totalKm = totalM / 1000.0
         val newKm = newM / 1000.0
         val repKm = repM / 1000.0
+        val deadEndKm = deadEndReturnM / 1000.0
         val ratio = if (totalM > 0) (newM / totalM).coerceIn(0.0, 1.0) else 0.0
 
         return OptimalRouteDto(
             totalDistanceKm = (totalKm * 100.0).roundToLong() / 100.0,
             newCoverageKm = (newKm * 100.0).roundToLong() / 100.0,
             repetitionKm = (repKm * 100.0).roundToLong() / 100.0,
+            deadEndReturnKm = (deadEndKm * 100.0).roundToLong() / 100.0,
             newCoverageRatio = (ratio * 1000.0).roundToLong() / 1000.0,
             streetNames = streetNames,
             completedStreets = completedStreets,

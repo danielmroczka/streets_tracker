@@ -62,13 +62,32 @@ class RouteLearningService(
         else -> "city"
     }
 
+    fun classifyContext(segments: List<GraphSegment>): String {
+        val density = classifyDensity(segments.size)
+        if (segments.isEmpty()) return "$density:fresh"
+        val coveredCount = segments.count { it.coveredRatio >= 0.9 }
+        val covRatio = coveredCount.toDouble() / segments.size.toDouble()
+        val covBucket = when {
+            covRatio < 0.30 -> "fresh"
+            covRatio <= 0.70 -> "mid"
+            else -> "late"
+        }
+        return "$density:$covBucket"
+    }
+
     fun suggestWeights(mode: String, densityBucket: String, explore: Boolean = true): LearnedWeights {
         val normalizedMode = mode.trim().lowercase()
         val key = "$normalizedMode:$densityBucket"
-        val base = profiles[key]?.weights ?: LearnedWeights()
+        val profile = profiles[key]
+        val base = profile?.weights ?: LearnedWeights()
         if (!explore) return base
-        // Light random exploration around the best-known multipliers for online improvement
-        val delta = 0.12
+        // Adaptive exploration decay: explore broadly early, fine-tune once enough samples exist
+        val samples = profile?.samples ?: 0
+        val delta = when {
+            samples < 10 -> 0.20
+            samples < 30 -> 0.12
+            else -> 0.05
+        }
         return LearnedWeights(
             newRewardMultiplier = clampWeight(base.newRewardMultiplier + (Random.nextDouble() * 2 - 1) * delta),
             repetitionMultiplier = clampWeight(base.repetitionMultiplier + (Random.nextDouble() * 2 - 1) * delta),
@@ -77,17 +96,50 @@ class RouteLearningService(
         )
     }
 
+    internal fun computeScore(mode: String, route: OptimalRouteDto): Double {
+        val distKm = route.totalDistanceKm.coerceAtLeast(0.5)
+        val completionEfficiency = (route.completedStreets.size / (distKm * 2.0)).coerceIn(0.0, 1.0)
+        // Exclude unavoidable unvisited dead-end returns from the repetition penalty ratio
+        val avoidableTotal = route.newCoverageKm + route.repetitionKm
+        val effectiveNewRatio = if (avoidableTotal > 0.0) {
+            (route.newCoverageKm / avoidableTotal).coerceIn(0.0, 1.0)
+        } else {
+            route.newCoverageRatio.coerceIn(0.0, 1.0)
+        }
+        return when (mode.trim().lowercase()) {
+            "no_repeat" -> effectiveNewRatio * 0.85 + completionEfficiency * 0.15
+            "complete", "complete_n", "complete_radius", "complete_city" ->
+                completionEfficiency * 0.55 + effectiveNewRatio * 0.45
+            "local" -> effectiveNewRatio * 0.50 + completionEfficiency * 0.50
+            "point_to_point" -> effectiveNewRatio * 0.70 + completionEfficiency * 0.30
+            else -> effectiveNewRatio * 0.65 + completionEfficiency * 0.35
+        }
+    }
+
+    fun applyFeedback(mode: String, densityBucket: String, rating: Int): LearningProfileDto? {
+        val key = "${mode.trim().lowercase()}:$densityBucket"
+        val prev = profiles[key] ?: return null
+        val step = if (rating > 0) 0.04 else -0.04
+        val updated = prev.copy(
+            bestScore = round4((prev.bestScore + step).coerceIn(0.0, 1.0)),
+            lastUpdated = Instant.now().toString()
+        )
+        profiles[key] = updated
+        persistToDisk()
+        return updated
+    }
+
     fun recordObservation(
         mode: String,
         densityBucket: String,
         usedWeights: LearnedWeights,
-        route: OptimalRouteDto
+        route: OptimalRouteDto,
+        baselineScore: Double? = null
     ): LearningProfileDto {
         val normalizedMode = mode.trim().lowercase()
         val key = "$normalizedMode:$densityBucket"
-        val distKm = route.totalDistanceKm.coerceAtLeast(0.5)
-        val completionEfficiency = (route.completedStreets.size / (distKm * 2.0)).coerceIn(0.0, 1.0)
-        val score = (route.newCoverageRatio.coerceIn(0.0, 1.0) * 0.65) + (completionEfficiency * 0.35)
+        val score = computeScore(normalizedMode, route)
+        val thresholdScore = baselineScore ?: profiles[key]?.bestScore ?: -1.0
 
         val prev = profiles[key]
         val next = if (prev == null) {
@@ -104,7 +156,7 @@ class RouteLearningService(
         } else {
             val newSamples = prev.samples + 1
             val newAvgRatio = ((prev.avgNewRatio * prev.samples) + route.newCoverageRatio) / newSamples
-            val improved = score > prev.bestScore
+            val improved = score > thresholdScore
             val nextWeights = if (improved) {
                 val lr = 0.35
                 LearnedWeights(

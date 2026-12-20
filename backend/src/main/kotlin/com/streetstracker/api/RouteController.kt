@@ -62,6 +62,19 @@ class RouteController(
         return mapOf("status" to "reset")
     }
 
+    data class LearningFeedbackRequest(
+        val mode: String,
+        val densityBucket: String,
+        val rating: Int
+    )
+
+    @PostMapping("/learning/feedback")
+    fun submitLearningFeedback(@RequestBody request: LearningFeedbackRequest): ResponseEntity<com.streetstracker.routing.LearningProfileDto> {
+        val updated = routeLearningService?.applyFeedback(request.mode, request.densityBucket, request.rating)
+            ?: return ResponseEntity.notFound().build()
+        return ResponseEntity.ok(updated)
+    }
+
     @GetMapping("/walked-segments")
     fun walkedSegments(
         @RequestParam lat: Double,

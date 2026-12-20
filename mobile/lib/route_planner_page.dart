@@ -94,7 +94,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   double? _totalDistanceKm;
   double? _newCoverageKm;
   double? _repetitionKm;
+  double? _deadEndReturnKm;
   double? _newCoverageRatio;
+  String? _learningBucket;
   double? _elevationGainM;
   double? _elevationLossM;
   List<Map<String, dynamic>> _roadTypeBreakdown = [];
@@ -547,7 +549,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           'waypoints': _waypoints
               .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')
               .join(';'),
-        if (_optimizeMode != 'complete_radius' && endLat != null && endLon != null) ...{
+        if (endLat != null && endLon != null) ...{
           'endLat': endLat.toString(),
           'endLon': endLon.toString(),
         },
@@ -686,7 +688,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _totalDistanceKm = (data['totalDistanceKm'] as num?)?.toDouble();
       _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
       _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
+      _deadEndReturnKm = (data['deadEndReturnKm'] as num?)?.toDouble();
       _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
+      _learningBucket = data['learningBucket']?.toString();
       _elevationGainM = (data['elevationGainM'] as num?)?.toDouble();
       _elevationLossM = (data['elevationLossM'] as num?)?.toDouble();
       _roadTypeBreakdown = (data['roadTypeBreakdown'] as List<dynamic>? ?? [])
@@ -735,6 +739,30 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       );
       _selectedStreetName = null;
     });
+  }
+
+  Future<void> _sendLearningFeedback(int rating) async {
+    final bucket = _learningBucket;
+    if (bucket == null) return;
+    try {
+      await http.post(
+        Uri.parse('${widget.apiBaseUrl}/routes/learning/feedback'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'mode': _optimizeMode,
+          'densityBucket': bucket,
+          'rating': rating,
+        }),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(rating > 0 ? 'Feedback saved: reinforced $bucket' : 'Feedback saved: adjusted $bucket'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> _openLearningStatsDialog() async {
@@ -803,6 +831,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _totalDistanceKm = (data['totalDistanceKm'] as num?)?.toDouble();
           _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
           _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
+          _deadEndReturnKm = (data['deadEndReturnKm'] as num?)?.toDouble();
           _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
           _elevationGainM = (data['elevationGainM'] as num?)?.toDouble();
           _elevationLossM = (data['elevationLossM'] as num?)?.toDouble();
@@ -989,7 +1018,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                       : _optimizeMode == 'complete_n'
                                           ? 'Closes N streets from Start (km limit & End are suggestions)'
                                           : _optimizeMode == 'complete_radius'
-                                              ? 'Closes all remaining streets within the chosen radius (no End, no km limit)'
+                                              ? 'Closes all remaining streets within the chosen radius (optional End, no km limit)'
                                               : _optimizeMode == 'complete_city'
                                                   ? 'Beta: Closes all remaining streets in the current city, minimizing distance'
                                                   : 'Strongly avoids already-walked segments and backtracking',
@@ -1044,7 +1073,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 DropdownMenuItem(
                                   value: 'complete_radius',
                                   child: Tooltip(
-                                    message: 'Closes all remaining streets within the chosen radius (no End, no km limit)',
+                                    message: 'Closes all remaining streets within the chosen radius (optional End, no km limit)',
                                     child: Text('Complete radius', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
@@ -1847,9 +1876,38 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
                                 Text(
-                                  'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new',
+                                  (_deadEndReturnKm != null && _deadEndReturnKm! > 0)
+                                      ? 'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  •  Dead-end: ${_deadEndReturnKm!.toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new'
+                                      : 'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
+                                if (_learningMode && _learningBucket != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Row(
+                                      children: [
+                                        Text('Rate route:', style: Theme.of(context).textTheme.bodySmall),
+                                        const SizedBox(width: 4),
+                                        IconButton(
+                                          icon: const Icon(Icons.thumb_up_outlined, size: 16),
+                                          tooltip: 'Good route (reinforce learned weights)',
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(),
+                                          onPressed: () => _sendLearningFeedback(1),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        IconButton(
+                                          icon: const Icon(Icons.thumb_down_outlined, size: 16),
+                                          tooltip: 'Suboptimal route (penalize learned weights)',
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(),
+                                          onPressed: () => _sendLearningFeedback(-1),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 if (_elevationGainM != null || _elevationLossM != null)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),

@@ -24,6 +24,7 @@ data class OptimalRouteDto(
     val totalDistanceKm: Double,
     val newCoverageKm: Double,
     val repetitionKm: Double,
+    val deadEndReturnKm: Double = 0.0,
     val newCoverageRatio: Double,
     val streetNames: List<String>,
     val completedStreets: List<String> = emptyList(),
@@ -35,6 +36,7 @@ data class OptimalRouteDto(
     val roadTypeBreakdown: List<RoadTypeBreakdownDto> = emptyList(),
     val elevationGainM: Double? = null,
     val elevationLossM: Double? = null,
+    val learningBucket: String? = null,
     val points: List<TrackPoint>
 )
 
