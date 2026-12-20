@@ -32,6 +32,9 @@ services:
     volumes:
       - ./backend/data:/app/data
       - ./backend/batch:/app/batch
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     mem_limit: 1g
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness >/dev/null 2>&1 || exit 1"]

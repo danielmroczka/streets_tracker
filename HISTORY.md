@@ -415,3 +415,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-20
 - **Batch Upload Drag-and-Drop (`mobile/lib/web_drop_web.dart`):**
   - Allowed `.fit`, `.zip`, and `.gz` (including `.fit.gz`, `.gpx.gz`, `.tcx.gz`) in the web drag-and-drop filter so dropped FIT files are no longer silently ignored; aligned with the file picker, drop overlay label, and `BatchUploadWatcherService`.
+- **Diagnostics (`CityAutoDiscoveryService.kt`, `OsmImportService.kt`):**
+  - Included exception class name, message, and cause class/message (plus stack trace for auto-discovery failures) instead of bare `ex.message` / `"Unknown error"` when Nominatim or Overpass requests fail.
+- **Backend Container DNS Fix (`backend/Dockerfile`, `docker-compose.yml`):**
+  - Switched runtime stage from custom `jlink` on `alpine:3.20` to `eclipse-temurin:21-jre-alpine` (keeping `-Djava.net.preferIPv4Stack=true`) and added explicit upstream DNS servers (`1.1.1.1`, `8.8.8.8`) to the `backend` service after diagnosing 5s timeouts / `No answer` responses on `127.0.0.11` causing `UnresolvedAddressException` for Nominatim/Overpass.

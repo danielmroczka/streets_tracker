@@ -200,8 +200,10 @@ class CityAutoDiscoveryService(
                         retryQueue.offer(Triple(cellKey, cityName, country))
                     }
                 }.onFailure { ex ->
-                    log.warn("Auto-discovery failed for ({}, {}): {}", lat, lon, ex.message)
-                    recordCellOutcome(cellKey, "FAILED", currentCity, null, ex.message)
+                    val cause = ex.cause?.let { " (cause: ${it.javaClass.simpleName}: ${it.message})" }.orEmpty()
+                    val detail = "${ex.javaClass.simpleName}: ${ex.message}$cause"
+                    log.warn("Auto-discovery failed for ({}, {}): {}", lat, lon, detail, ex)
+                    recordCellOutcome(cellKey, "FAILED", currentCity, null, detail)
                 }
             }
             mainDone.set(true)

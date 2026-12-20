@@ -262,7 +262,13 @@ class OsmImportService(
                 saveMirrorStats()
                 return result.getOrThrow()
             }
-            val msg = result.exceptionOrNull()?.message ?: "Unknown error"
+            val ex = result.exceptionOrNull()
+            val msg = if (ex != null) {
+                val cause = ex.cause?.let { " (cause: ${it.javaClass.simpleName}: ${it.message})" }.orEmpty()
+                "${ex.javaClass.simpleName}: ${ex.message ?: "no message"}$cause"
+            } else {
+                "Unknown error"
+            }
             mirrorStats.compute(baseUrl) { _, s ->
                 val st = s ?: MirrorStats()
                 st.failures++
