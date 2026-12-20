@@ -11,7 +11,7 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 - **Activities:** Paginated activity feed with batched mini-map previews (`/activities/tracks/batch`), date filters, drag-and-drop multi-format upload, duplicate detection (`started_at ±2s`), Strava-style auto-naming for generic TCX/FIT imports, and deep links (`#/activities/<id>`).
 - **Cities & City Map:** Multi-city coverage dashboard with search, country filter, pinned favorite cities, dual street/distance progress bars, `Completed` / `In progress` / `To do` toggles with distinct colors, `Almost ≥80%` filter & sorting, auto-fit city boundary (`Fit city`), inline **City Timeline** bar (`Play/Pause`), per-city coverage recalculation, and deep links (`#/cities/<id>`).
 - **Street Check:** Live GPS or manual/map-picked lookup of the current street and nearby incomplete streets with green/red segment highlighting.
-- **Routes (6 Optimization Modes):** `Max completion` (`complete`), `Fill local area` (`local`), `Min repeat` (`no_repeat`), `Point to point` (`point_to_point`), `Complete N streets` (`complete_n`), and `Complete city (Beta)` (`complete_city`) — with live SSE streaming, custom waypoints, walked roads overlay, variant comparison, and mode-aware GPX export.
+- **Routes (7 Optimization Modes + Learning Mode):** `Max completion` (`complete`), `Fill local area` (`local`), `Min repeat` (`no_repeat`), `Point to point` (`point_to_point`), `Complete N streets` (`complete_n`), `Complete radius` (`complete_radius` with optional `End`, 35 m border grace margin, and live circle outline), and `Complete city (Beta)` (`complete_city`) — with live SSE streaming, custom waypoints, walked roads overlay, `Dead-end return` distinction (excluded from `Repeat`), road-type breakdown chips, **Learning Mode** (`density:coverage` contextual weights, A/B evaluation, offline trainer, and 👍/👎 feedback), variant comparison, and mode-aware GPX export.
 - **LifeMap:** Progressive chunked rendering (`ST_AsGeoJSON`) of all tracks plus a client-side **GPS Anomaly Detector** (`>= 20 km` consecutive-point jumps) with zoom-to-track and `Hide on map`.
 - **Strava Sync (Web):** Single-user OAuth2 sync with `refresh_token`, auto-sync toggle, and adaptive polling.
 - **Admin Panel:** 5 tabs (`Tasks & Logs`, `Runtime Parameters`, `Release Notes`, `Batch Import`, `Segments`), Overpass mirror health stats, Geofabrik PBF Manager (including Slovenia), and self-hosted APK/PWA update checks.
@@ -50,7 +50,17 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 
 ## Getting Started
 
-See [RUNBOOK.md](RUNBOOK.md) for starting PostgreSQL + PostGIS (`docker compose up -d`), running the Spring Boot backend (`bootJar`), building Flutter Web / PWA, and publishing the self-hosted Android APK (`./scripts/build_android_apk.sh`).
+### Option 1: One-Command Full-Stack Deployment (Docker Compose)
+Run PostgreSQL + PostGIS, the Spring Boot backend, Flutter Web (served by nginx with same-origin `/api/v1` proxy), Valhalla, Prometheus, and Grafana on one machine:
+```bash
+docker compose up -d --build
+```
+- **Frontend (Flutter Web):** `http://localhost:3000`
+- **Backend / Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **Prometheus / Grafana:** `http://localhost:9090` / `http://localhost:3001`
+
+### Option 2: Manual Local Development
+See [RUNBOOK.md](RUNBOOK.md) for running PostgreSQL + PostGIS (`docker compose up -d postgres`), running the Spring Boot backend (`bootJar`), building Flutter Web / PWA, and publishing the self-hosted Android APK (`./scripts/build_android_apk.sh`).
 
 ### Quick Verification Commands
 ```powershell
@@ -67,3 +77,7 @@ flutter test
 ## Optional Host Dependencies
 
 - **`osmium-tool`** (Linux: `sudo apt install osmium-tool`) — Optional CLI required only if you want to use the **Geofabrik PBF Manager** in Admin to extract city streets locally from downloaded `.osm.pbf` country files instead of querying Overpass API.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

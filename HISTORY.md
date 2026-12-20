@@ -387,3 +387,5 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Switched `RoutePlannerPage._loadWalkedSegments` to a single-pass `tolerance: 0.00008` load with coarser `cacheKey` (`~110m`) so panning across dense areas stops cancelling in-flight loads and rendering stale segments.
 - **Fix Infinite Dead-End Bridge Loop (`RouteOptimizerService.kt`):**
   - Stopped the main routing loop immediately when `shortestPathToNearestUncovered` returns a bridge containing no unvisited uncovered edges (`coveredRatio < 0.9`), preventing routes in `complete_radius`/`complete_city` from bouncing up to the 150 km safety cap (`147.93 km`).
+- **Pre-Public Release Review & Cleanup:**
+  - Removed stray unrelated `summary_task1.md` file from the repository root, added MIT `LICENSE`, and updated `README.md` with the 7 routing modes (including `Complete radius` and `Learning Mode`), `Dead-end return` reporting, and one-command `docker compose up -d --build` instructions.
