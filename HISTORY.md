@@ -401,3 +401,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added a TODO item for adding app screenshots and an optional short demo video/GIF to `README.md` for the public GitHub showcase.
 - **Docker Image Size Optimization (`backend/`, `mobile/`):**
   - Added `backend/.dockerignore` and `mobile/.dockerignore` to shrink build contexts, switched backend Dockerfile to `eclipse-temurin:21-jdk-alpine` / `eclipse-temurin:21-jre-alpine` with container-aware JVM memory flags (`-XX:MaxRAMPercentage=75.0`), and limited frontend build context copies to `lib/`, `web/`, and `analysis_options.yaml`.
+  - Switched `backend/Dockerfile` builder stage to `gradle:jdk21-alpine` (avoids needing gitignored `gradle-wrapper.jar`).
+- **Documentation Sync (`RUNBOOK.md`, `ARCHITECTURE.md`):**
+  - Fixed leading typo (`jesli`) in `RUNBOOK.md`, documented one-command `docker compose up -d --build` deployment and `route_learning_profiles` (`V10`) durability, and updated `ARCHITECTURE.md` with Prometheus `p50`/`p95`/`p99` latency histograms, `20MB × 14d` log retention, and `RouteLearningService`.

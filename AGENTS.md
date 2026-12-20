@@ -8,7 +8,7 @@ This repository is designed as a **model project for human–AI software collabo
    - Unless the user explicitly requests otherwise, always use English exclusively for all repository artifacts regardless of the prompt language.
    - The user may prompt in Polish or English; always respond in the user's language, but keep all committed artifacts in English.
 2. **Automatic Documentation Synchronization (Mandatory):**
-   - After **every significant prompt** that changes features, behavior, architecture, or configuration, **automatically update** `SPEC.md`, `ARCHITECTURE.md`, `PLAN.md`, and `README.md` as needed.
+   - After **every significant prompt** that changes features, behavior, architecture, deployment, or configuration, **automatically update** `SPEC.md`, `ARCHITECTURE.md`, `PLAN.md`, `README.md`, and `RUNBOOK.md` as needed.
    - **Always append** a dated entry to `HISTORY.md` summarizing what changed and why.
 3. **Local-First & Storage-Conscious:**
    - The backend and storage must run locally without mandatory cloud dependencies.

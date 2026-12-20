@@ -1,9 +1,18 @@
-jesli # RUNBOOK.md — Operations & Deployment Guide
+# RUNBOOK.md — Operations & Deployment Guide
 
-## 1. Local Infrastructure (PostgreSQL + PostGIS)
+## 0. One-Command Full-Stack Deployment (Docker / Podman Compose)
+Start PostgreSQL + PostGIS, backend (`gradle:jdk21-alpine` → `eclipse-temurin:21-jre-alpine`), frontend (Flutter Web behind `nginx:alpine` with same-origin `/api/v1` proxy), Valhalla, Prometheus, and Grafana:
+```bash
+docker compose up -d --build
+```
+- **Frontend:** `http://localhost:3000`
+- **Backend / Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **Prometheus:** `http://localhost:9090` | **Grafana:** `http://localhost:3001` (`admin` / `admin`)
+
+## 1. Local Infrastructure (PostgreSQL + PostGIS only)
 Start the database container:
 ```bash
-docker compose up -d
+docker compose up -d postgres
 ```
 
 ## 2. Backend (Spring Boot)
@@ -15,6 +24,7 @@ java -jar build/libs/streets-tracker-0.1.2-SNAPSHOT.jar
 ```
 - **Runtime Configuration:** Persisted in `backend/data/runtime_config.json`; edits via Admin Panel apply immediately without restart.
 - **Overpass Mirror Health:** Persisted in `backend/data/overpass_mirror_stats.json`.
+- **Route Learning Weights:** Stored atomically in `backend/data/route_learning.json` (with `.bak` fallback) and mirrored to PostgreSQL table `route_learning_profiles` (`V10`).
 - **City Discovery Failures:** Tracked in `city_discovery_cells` with exponential backoff (`2-64 min`); inspect and retry via Admin Panel (`/api/v1/admin/jobs/discovery/errors`).
 - **Batch Upload Folder:** Drop `.gpx`, `.tcx`, `.gz`, or `.zip` files into `backend/batch/upload/` (or drag & drop in the browser `Activities` tab).
 
