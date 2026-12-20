@@ -410,3 +410,4 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Grafana Idle Optimization (`docker-compose.yml`):**
   - Disabled Grafana analytics, update checks, news feed, and unified/legacy alerting engines (and set `GF_LOG_LEVEL=warn`) to reduce idle CPU, RAM, and thread/PID count.
   - Moved `grafana` to optional Compose profile `monitoring` (`docker compose --profile monitoring up -d grafana`) so default `docker compose up -d` skips it.
+  - Added `healthcheck` probes to `backend` (`/actuator/health/readiness`) and `frontend` (`/`), `depends_on: condition: service_healthy`, and `mem_limit` caps (`postgres: 1g`, `backend: 1g`, `frontend: 128m`, `prometheus: 512m`).

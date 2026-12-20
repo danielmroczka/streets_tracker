@@ -12,6 +12,7 @@ services:
     volumes:
       - streets_tracker_pgdata:/var/lib/postgresql/data
     shm_size: 256mb
+    mem_limit: 1g
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U streets -d streets_tracker"]
       interval: 5s
@@ -31,6 +32,13 @@ services:
     volumes:
       - ./backend/data:/app/data
       - ./backend/batch:/app/batch
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,8 +52,15 @@ services:
     restart: unless-stopped
     ports:
       - "3000:80"
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   valhalla:
     image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
@@ -69,6 +84,7 @@ services:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    mem_limit: 512m
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
