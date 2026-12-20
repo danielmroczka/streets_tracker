@@ -1,5 +1,23 @@
+import 'dart:io' show Platform, Process;
 import 'package:flutter/services.dart';
 
-void downloadGpxUrl(String url) {
-  Clipboard.setData(ClipboardData(text: url));
+const MethodChannel _launcherChannel = MethodChannel('com.streetstracker/launcher');
+
+Future<void> downloadGpxUrl(String url) async {
+  if (Platform.isAndroid) {
+    await _launcherChannel.invokeMethod<bool>('openUrl', {'url': url});
+    return;
+  }
+  if (Platform.isWindows) {
+    await Process.run('cmd', ['/c', 'start', '', url]);
+    return;
+  }
+  if (Platform.isMacOS) {
+    await Process.run('open', [url]);
+    return;
+  }
+  if (Platform.isLinux) {
+    await Process.run('xdg-open', [url]);
+    return;
+  }
 }

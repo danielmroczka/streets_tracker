@@ -356,3 +356,5 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Dead-End Return Segment Distinction (`backend/`, `mobile/`):**
   - Added `isDeadEndReturn: Boolean = false` to `RouteSegmentDto` and leaf-peeling `findDeadEndEdgeKeys(...)` in `RouteOptimizerService` so unvisited cul-de-sac return paths (including multi-segment dead-ends) are marked `isDeadEndReturn = true` with `isRepetition = false`.
   - Updated `RoutePlannerPage` to render dead-end return segments in a distinct amber color (`Colors.orangeAccent.shade200`, `3.5px`) and added `Dead-end return` to the map legend.
+- **Android APK / File Download (`mobile/`):**
+  - Added a lightweight `MethodChannel('com.streetstracker/launcher')` handler in `MainActivity.kt` (`Intent.ACTION_VIEW`) and updated `gpx_downloader_stub.dart` so tapping `Download Android APK` (or GPX export) on Android opens the download URL in the system browser instead of only copying it to the clipboard.
