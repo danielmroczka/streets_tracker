@@ -1,22 +1,6 @@
 package com.streetstracker.coverage
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.streetstracker.admin.RuntimeConfigService
-import com.streetstracker.events.ActivitiesDeletedEvent
-import com.streetstracker.events.ActivitiesImportedEvent
-import com.streetstracker.events.CoverageUpdatedEvent
 import com.streetstracker.gpx.TrackPoint
-import jakarta.annotation.PreDestroy
-import org.slf4j.LoggerFactory
-import org.springframework.context.ApplicationEventPublisher
-import org.springframework.context.event.EventListener
-import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 data class StreetCoverageDto(
     val streetId: Long,

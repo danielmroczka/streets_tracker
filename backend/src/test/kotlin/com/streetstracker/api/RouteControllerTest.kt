@@ -8,7 +8,10 @@ import com.streetstracker.routing.RouteSegmentDto
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 
 class RouteControllerTest {
@@ -73,5 +76,42 @@ class RouteControllerTest {
         assertEquals(2, lastVariant)
         assertEquals(15, lastTargetStreets)
         assertEquals(listOf(TrackPoint(52.24, 21.02)), lastWaypoints)
+    }
+
+    @Test
+    fun `saved routes endpoints handle unavailable database gracefully`() {
+        mockMvc.get("/api/v1/routes/saved")
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.length()") { value(0) }
+            }
+
+        mockMvc.post("/api/v1/routes/saved") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"Test Loop","mode":"local","pointsJson":"[]"}"""
+        }.andExpect {
+            status { isServiceUnavailable() }
+        }
+
+        mockMvc.delete("/api/v1/routes/saved/1")
+            .andExpect {
+                status { isServiceUnavailable() }
+            }
+    }
+
+    @Test
+    fun `buildRoadTypeBreakdown orders by length and calculates percentages`() {
+        val breakdown = stubService.buildRoadTypeBreakdown(
+            mapOf(
+                "footway" to 300.0,
+                "residential" to 700.0
+            )
+        )
+        assertEquals(2, breakdown.size)
+        assertEquals("residential", breakdown[0].roadType)
+        assertEquals(70, breakdown[0].pct)
+        assertEquals(0.7, breakdown[0].lengthKm)
+        assertEquals("footway", breakdown[1].roadType)
+        assertEquals(30, breakdown[1].pct)
     }
 }

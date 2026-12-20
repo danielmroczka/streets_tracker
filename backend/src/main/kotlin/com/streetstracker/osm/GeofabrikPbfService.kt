@@ -164,7 +164,7 @@ class GeofabrikPbfService(
 
     fun startDownload(country: String): PbfCountryStatusDto {
         val url = resolveUrl(country) ?: error("No Geofabrik URL mapped for country '$country'")
-        val target = resolveFilePath(country)!!
+        val target = pbfDir().resolve(url.substringAfterLast('/'))
         val current = countryStates[country]?.first
         if (current == "downloading" || current == "importing" || current == "queued") {
             return listCountries().first { it.country == country }

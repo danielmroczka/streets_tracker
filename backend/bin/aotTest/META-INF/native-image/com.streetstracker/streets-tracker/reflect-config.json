@@ -290,6 +290,13 @@
         ]
       },
       {
+        "name": "tracksBatch",
+        "parameterTypes": [
+          "java.lang.String",
+          "double"
+        ]
+      },
+      {
         "name": "upload",
         "parameterTypes": [
           "java.util.List"
@@ -566,6 +573,87 @@
     ]
   },
   {
+    "name": "com.streetstracker.api.ApiErrorResponse",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component6",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.lang.String",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.api.ApiErrorResponse",
+          "java.lang.String",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getError",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMessage",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPath",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getRequestId",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getStatus",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getTimestamp",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "com.streetstracker.api.ApkBuildStatusDto",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
@@ -747,6 +835,47 @@
       },
       {
         "name": "getIds",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.api.GlobalExceptionHandler",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "handleBadRequest",
+        "parameterTypes": [
+          "java.lang.IllegalArgumentException",
+          "jakarta.servlet.http.HttpServletRequest"
+        ]
+      },
+      {
+        "name": "handleIo",
+        "parameterTypes": [
+          "java.io.IOException",
+          "jakarta.servlet.http.HttpServletRequest"
+        ]
+      },
+      {
+        "name": "handleNotFound",
+        "parameterTypes": [
+          "java.util.NoSuchElementException",
+          "jakarta.servlet.http.HttpServletRequest"
+        ]
+      },
+      {
+        "name": "handleUnexpected",
+        "parameterTypes": [
+          "java.lang.Exception",
+          "jakarta.servlet.http.HttpServletRequest"
+        ]
+      }
+    ],
+    "queriedMethods": [
+      {
+        "name": "<init>",
         "parameterTypes": [ ]
       }
     ]
@@ -1263,6 +1392,30 @@
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.config.DatabaseStatsHealthIndicator",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "org.springframework.jdbc.core.JdbcTemplate"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.config.RequestLoggingFilter",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
     "queriedMethods": [
       {
         "name": "<init>",
@@ -3817,6 +3970,12 @@
     "allDeclaredMethods": true
   },
   {
+    "name": "io.swagger.v3.core.converter.ModelConverterContextImpl",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true
+  },
+  {
     "name": "io.swagger.v3.core.converter.ModelConverters",
     "fields": [
       {
@@ -4364,6 +4523,13 @@
     "name": "java.lang.Integer"
   },
   {
+    "name": "java.lang.invoke.MethodHandles",
+    "allDeclaredClasses": true
+  },
+  {
+    "name": "java.lang.invoke.MethodHandles$Lookup"
+  },
+  {
     "name": "java.lang.Iterable",
     "queryAllPublicMethods": true
   },
@@ -4390,6 +4556,11 @@
   },
   {
     "name": "java.lang.Number"
+  },
+  {
+    "name": "java.lang.Object",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
   },
   {
     "name": "java.lang.String"
@@ -4628,19 +4799,23 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "initExtraSchemas",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "localSpringDocParameterNameDiscoverer",
         "parameterTypes": [ ]
+      },
+      {
+        "name": "methodParameterPojoExtractor",
+        "parameterTypes": [
+          "org.springdoc.core.utils.SchemaUtils"
+        ]
       },
       {
         "name": "modelConverterRegistrar",
         "parameterTypes": [
           "java.util.Optional",
-          "org.springdoc.core.properties.SpringDocConfigProperties"
-        ]
-      },
-      {
-        "name": "oas31ModelConverter",
-        "parameterTypes": [
           "org.springdoc.core.properties.SpringDocConfigProperties"
         ]
       },
@@ -4670,7 +4845,6 @@
         "parameterTypes": [
           "org.springdoc.core.utils.PropertyResolverUtils",
           "java.util.Optional",
-          "java.util.Optional",
           "org.springdoc.core.providers.ObjectMapperProvider",
           "java.util.Optional"
         ]
@@ -4682,7 +4856,8 @@
       {
         "name": "polymorphicModelConverter",
         "parameterTypes": [
-          "org.springdoc.core.providers.ObjectMapperProvider"
+          "org.springdoc.core.providers.ObjectMapperProvider",
+          "org.springdoc.core.properties.SpringDocConfigProperties"
         ]
       },
       {
@@ -4711,14 +4886,28 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "schemaUtils",
+        "parameterTypes": [
+          "java.util.Optional"
+        ]
+      },
+      {
         "name": "securityParser",
         "parameterTypes": [
           "org.springdoc.core.utils.PropertyResolverUtils"
         ]
       },
       {
+        "name": "springDocAppInitializer",
+        "parameterTypes": [
+          "org.springdoc.core.properties.SpringDocConfigProperties"
+        ]
+      },
+      {
         "name": "springDocCustomizers",
         "parameterTypes": [
+          "java.util.Optional",
+          "java.util.Optional",
           "java.util.Optional",
           "java.util.Optional",
           "java.util.Optional",
@@ -4827,10 +5016,6 @@
       {
         "name": "<init>",
         "parameterTypes": [ ]
-      },
-      {
-        "name": "nullableKotlinRequestParameterCustomizer",
-        "parameterTypes": [ ]
       }
     ]
   },
@@ -4848,6 +5033,22 @@
         "parameterTypes": [
           "org.springdoc.core.providers.ObjectMapperProvider"
         ]
+      },
+      {
+        "name": "kotlinModelConverter",
+        "parameterTypes": [
+          "org.springdoc.core.providers.ObjectMapperProvider"
+        ]
+      },
+      {
+        "name": "kotlinNullablePropertyCustomizer",
+        "parameterTypes": [
+          "org.springdoc.core.providers.ObjectMapperProvider"
+        ]
+      },
+      {
+        "name": "springDocKotlinUtils",
+        "parameterTypes": [ ]
       }
     ]
   },
@@ -4863,6 +5064,11 @@
     "queryAllDeclaredMethods": true
   },
   {
+    "name": "org.springdoc.core.converters.KotlinInlineClassUnwrappingConverter",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
     "name": "org.springdoc.core.converters.ModelConverterRegistrar",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
@@ -4874,12 +5080,8 @@
     "allDeclaredMethods": true
   },
   {
-    "name": "org.springdoc.core.converters.OAS31ModelConverter",
-    "queryAllPublicMethods": true,
-    "queryAllDeclaredMethods": true
-  },
-  {
     "name": "org.springdoc.core.converters.PolymorphicModelConverter",
+    "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
   },
@@ -4908,13 +5110,13 @@
     "queryAllDeclaredMethods": true
   },
   {
-    "name": "org.springdoc.core.customizers.OpenApiCustomizer",
-    "queryAllPublicMethods": true
-  },
-  {
-    "name": "org.springdoc.core.customizers.ParameterCustomizer",
+    "name": "org.springdoc.core.customizers.KotlinNullablePropertyCustomizer",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springdoc.core.customizers.OpenApiCustomizer",
+    "queryAllPublicMethods": true
   },
   {
     "name": "org.springdoc.core.customizers.ParameterObjectNamingStrategyCustomizer",
@@ -4933,10 +5135,26 @@
     "queryAllDeclaredMethods": true
   },
   {
+    "name": "org.springdoc.core.events.SpringDocAppInitializer",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "init",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
     "name": "org.springdoc.core.extractor.DelegatingMethodParameter",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true
+  },
+  {
+    "name": "org.springdoc.core.extractor.MethodParameterPojoExtractor",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
   },
   {
     "name": "org.springdoc.core.models.ControllerAdviceInfo",
@@ -4968,6 +5186,9 @@
       },
       {
         "name": "docExpansion"
+      },
+      {
+        "name": "documentTitle"
       },
       {
         "name": "filter"
@@ -5058,6 +5279,10 @@
       },
       {
         "name": "getDocExpansion",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDocumentTitle",
         "parameterTypes": [ ]
       },
       {
@@ -5180,6 +5405,12 @@
       },
       {
         "name": "setDocExpansion",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "setDocumentTitle",
         "parameterTypes": [
           "java.lang.String"
         ]
@@ -5402,6 +5633,9 @@
         "name": "enableDefaultApiDocs"
       },
       {
+        "name": "enableExtraSchemas"
+      },
+      {
         "name": "enableGroovy"
       },
       {
@@ -5417,10 +5651,16 @@
         "name": "enableSpringSecurity"
       },
       {
+        "name": "explicitObjectSchema"
+      },
+      {
         "name": "groupConfigs"
       },
       {
         "name": "headersToMatch"
+      },
+      {
+        "name": "loginEndpoint"
       },
       {
         "name": "modelAndViewAllowed"
@@ -5430,6 +5670,9 @@
       },
       {
         "name": "nullableRequestParameterEnabled"
+      },
+      {
+        "name": "openApi"
       },
       {
         "name": "overrideWithGenericResponse"
@@ -5477,13 +5720,13 @@
         "name": "trimKotlinIndent"
       },
       {
+        "name": "useArbitrarySchemas"
+      },
+      {
         "name": "useFqn"
       },
       {
         "name": "useManagementPort"
-      },
-      {
-        "name": "webjars"
       },
       {
         "name": "writerWithDefaultPrettyPrinter"
@@ -5527,6 +5770,10 @@
       },
       {
         "name": "getHeadersToMatch",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getLoginEndpoint",
         "parameterTypes": [ ]
       },
       {
@@ -5574,10 +5821,6 @@
         "parameterTypes": [ ]
       },
       {
-        "name": "getWebjars",
-        "parameterTypes": [ ]
-      },
-      {
         "name": "isAutoTagClasses",
         "parameterTypes": [ ]
       },
@@ -5610,6 +5853,10 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "isEnableExtraSchemas",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "isEnableGroovy",
         "parameterTypes": [ ]
       },
@@ -5627,6 +5874,10 @@
       },
       {
         "name": "isEnableSpringSecurity",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isExplicitObjectSchema",
         "parameterTypes": [ ]
       },
       {
@@ -5667,6 +5918,10 @@
       },
       {
         "name": "isTrimKotlinIndent",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isUseArbitrarySchemas",
         "parameterTypes": [ ]
       },
       {
@@ -5758,6 +6013,12 @@
         ]
       },
       {
+        "name": "setEnableExtraSchemas",
+        "parameterTypes": [
+          "boolean"
+        ]
+      },
+      {
         "name": "setEnableGroovy",
         "parameterTypes": [
           "boolean"
@@ -5788,6 +6049,12 @@
         ]
       },
       {
+        "name": "setExplicitObjectSchema",
+        "parameterTypes": [
+          "boolean"
+        ]
+      },
+      {
         "name": "setGroupConfigs",
         "parameterTypes": [
           "java.util.Set"
@@ -5797,6 +6064,12 @@
         "name": "setHeadersToMatch",
         "parameterTypes": [
           "java.util.List"
+        ]
+      },
+      {
+        "name": "setLoginEndpoint",
+        "parameterTypes": [
+          "org.springdoc.core.properties.SpringDocConfigProperties$LoginEndpoint"
         ]
       },
       {
@@ -5914,6 +6187,12 @@
         ]
       },
       {
+        "name": "setUseArbitrarySchemas",
+        "parameterTypes": [
+          "boolean"
+        ]
+      },
+      {
         "name": "setUseFqn",
         "parameterTypes": [
           "boolean"
@@ -5923,12 +6202,6 @@
         "name": "setUseManagementPort",
         "parameterTypes": [
           "boolean"
-        ]
-      },
-      {
-        "name": "setWebjars",
-        "parameterTypes": [
-          "org.springdoc.core.properties.SpringDocConfigProperties$Webjars"
         ]
       },
       {
@@ -6053,11 +6326,18 @@
     "fields": [
       {
         "name": "disabled"
+      },
+      {
+        "name": "maxEntries"
       }
     ],
     "methods": [
       {
         "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getMaxEntries",
         "parameterTypes": [ ]
       },
       {
@@ -6068,6 +6348,12 @@
         "name": "setDisabled",
         "parameterTypes": [
           "boolean"
+        ]
+      },
+      {
+        "name": "setMaxEntries",
+        "parameterTypes": [
+          "int"
         ]
       }
     ]
@@ -6238,6 +6524,43 @@
     ]
   },
   {
+    "name": "org.springdoc.core.properties.SpringDocConfigProperties$LoginEndpoint",
+    "fields": [
+      {
+        "name": "passwordExample"
+      },
+      {
+        "name": "usernameExample"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getPasswordExample",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getUsernameExample",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setPasswordExample",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      },
+      {
+        "name": "setUsernameExample",
+        "parameterTypes": [
+          "java.lang.String"
+        ]
+      }
+    ]
+  },
+  {
     "name": "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
@@ -6245,6 +6568,15 @@
     "fields": [
       {
         "name": "deprecatingConverter"
+      },
+      {
+        "name": "javaNullablePropertyCustomizer"
+      },
+      {
+        "name": "kotlinNullablePropertyCustomizer"
+      },
+      {
+        "name": "kotlinxSerializationRequiredPropertyCustomizer"
       },
       {
         "name": "pageableConverter"
@@ -6263,6 +6595,18 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "getJavaNullablePropertyCustomizer",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getKotlinNullablePropertyCustomizer",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getKotlinxSerializationRequiredPropertyCustomizer",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "getPageableConverter",
         "parameterTypes": [ ]
       },
@@ -6274,6 +6618,24 @@
         "name": "setDeprecatingConverter",
         "parameterTypes": [
           "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters$DeprecatingConverter"
+        ]
+      },
+      {
+        "name": "setJavaNullablePropertyCustomizer",
+        "parameterTypes": [
+          "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters$JavaNullablePropertyCustomizer"
+        ]
+      },
+      {
+        "name": "setKotlinNullablePropertyCustomizer",
+        "parameterTypes": [
+          "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters$KotlinNullablePropertyCustomizerConfig"
+        ]
+      },
+      {
+        "name": "setKotlinxSerializationRequiredPropertyCustomizer",
+        "parameterTypes": [
+          "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters$KotlinxSerializationRequiredPropertyCustomizer"
         ]
       },
       {
@@ -6292,6 +6654,78 @@
   },
   {
     "name": "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters$DeprecatingConverter",
+    "fields": [
+      {
+        "name": "enabled"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isEnabled",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setEnabled",
+        "parameterTypes": [
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters$JavaNullablePropertyCustomizer",
+    "fields": [
+      {
+        "name": "enabled"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isEnabled",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setEnabled",
+        "parameterTypes": [
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters$KotlinNullablePropertyCustomizerConfig",
+    "fields": [
+      {
+        "name": "enabled"
+      }
+    ],
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isEnabled",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "setEnabled",
+        "parameterTypes": [
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springdoc.core.properties.SpringDocConfigProperties$ModelConverters$KotlinxSerializationRequiredPropertyCustomizer",
     "fields": [
       {
         "name": "enabled"
@@ -6343,6 +6777,12 @@
     "fields": [
       {
         "name": "enabled"
+      },
+      {
+        "name": "oneOfAsRef"
+      },
+      {
+        "name": "oneOfRefSuffix"
       }
     ],
     "methods": [
@@ -6351,13 +6791,33 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "getOneOfRefSuffix",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "isEnabled",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "isOneOfAsRef",
         "parameterTypes": [ ]
       },
       {
         "name": "setEnabled",
         "parameterTypes": [
           "boolean"
+        ]
+      },
+      {
+        "name": "setOneOfAsRef",
+        "parameterTypes": [
+          "boolean"
+        ]
+      },
+      {
+        "name": "setOneOfRefSuffix",
+        "parameterTypes": [
+          "java.lang.String"
         ]
       }
     ]
@@ -6382,30 +6842,6 @@
         "name": "setEnabled",
         "parameterTypes": [
           "boolean"
-        ]
-      }
-    ]
-  },
-  {
-    "name": "org.springdoc.core.properties.SpringDocConfigProperties$Webjars",
-    "fields": [
-      {
-        "name": "prefix"
-      }
-    ],
-    "methods": [
-      {
-        "name": "<init>",
-        "parameterTypes": [ ]
-      },
-      {
-        "name": "getPrefix",
-        "parameterTypes": [ ]
-      },
-      {
-        "name": "setPrefix",
-        "parameterTypes": [
-          "java.lang.String"
         ]
       }
     ]
@@ -6857,6 +7293,17 @@
     "queryAllDeclaredMethods": true
   },
   {
+    "name": "org.springdoc.core.utils.SchemaUtils",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springdoc.core.utils.SpringDocKotlinUtils",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
     "name": "org.springdoc.webmvc.api.OpenApiWebMvcResource",
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
@@ -6905,8 +7352,9 @@
         "parameterTypes": [
           "org.springdoc.core.service.GenericParameterService",
           "org.springdoc.core.service.RequestBodyService",
-          "java.util.Optional",
-          "org.springdoc.core.discoverer.SpringDocParameterNameDiscoverer"
+          "org.springdoc.core.customizers.SpringDocCustomizers",
+          "org.springdoc.core.discoverer.SpringDocParameterNameDiscoverer",
+          "org.springdoc.core.extractor.MethodParameterPojoExtractor"
         ]
       },
       {
@@ -6978,6 +7426,12 @@
         ]
       },
       {
+        "name": "springDocSwaggerInitializer",
+        "parameterTypes": [
+          "org.springdoc.core.properties.SwaggerUiConfigProperties"
+        ]
+      },
+      {
         "name": "swaggerConfigResource",
         "parameterTypes": [
           "org.springdoc.webmvc.ui.SwaggerWelcomeCommon"
@@ -6993,9 +7447,11 @@
         "name": "swaggerWebMvcConfigurer",
         "parameterTypes": [
           "org.springdoc.core.properties.SwaggerUiConfigProperties",
+          "org.springframework.beans.factory.ObjectProvider",
+          "org.springframework.beans.factory.ObjectProvider",
           "org.springdoc.webmvc.ui.SwaggerIndexTransformer",
-          "java.util.Optional",
-          "org.springdoc.webmvc.ui.SwaggerResourceResolver"
+          "org.springdoc.webmvc.ui.SwaggerResourceResolver",
+          "org.springdoc.webmvc.ui.SwaggerWelcomeCommon"
         ]
       },
       {
@@ -7003,7 +7459,7 @@
         "parameterTypes": [
           "org.springdoc.core.properties.SwaggerUiConfigProperties",
           "org.springdoc.core.properties.SpringDocConfigProperties",
-          "org.springdoc.core.providers.SpringWebProvider"
+          "org.springframework.beans.factory.ObjectProvider"
         ]
       }
     ]
@@ -7033,12 +7489,12 @@
   },
   {
     "name": "org.springdoc.webmvc.ui.SwaggerWebMvcConfigurer",
-    "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true
   },
   {
     "name": "org.springdoc.webmvc.ui.SwaggerWelcomeWebMvc",
+    "allDeclaredFields": true,
     "queryAllPublicMethods": true,
     "queryAllDeclaredMethods": true,
     "fields": [
@@ -7178,6 +7634,40 @@
         "parameterTypes": [ ]
       }
     ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.availability.AvailabilityProbesAutoConfiguration",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true,
+    "queriedMethods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "availabilityProbesHealthEndpointGroupsPostProcessor",
+        "parameterTypes": [
+          "org.springframework.core.env.Environment"
+        ]
+      },
+      {
+        "name": "livenessStateHealthIndicator",
+        "parameterTypes": [
+          "org.springframework.boot.availability.ApplicationAvailability"
+        ]
+      },
+      {
+        "name": "readinessStateHealthIndicator",
+        "parameterTypes": [
+          "org.springframework.boot.availability.ApplicationAvailability"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.springframework.boot.actuate.autoconfigure.availability.AvailabilityProbesHealthEndpointGroupsPostProcessor",
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
   },
   {
     "name": "org.springframework.boot.actuate.autoconfigure.cloudfoundry.CloudFoundryEndpointExposureOutcomeContributor",
@@ -9476,6 +9966,18 @@
     ]
   },
   {
+    "name": "org.springframework.boot.actuate.availability.LivenessStateHealthIndicator",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.availability.ReadinessStateHealthIndicator",
+    "allDeclaredFields": true,
+    "queryAllPublicMethods": true,
+    "queryAllDeclaredMethods": true
+  },
+  {
     "name": "org.springframework.boot.actuate.endpoint.annotation.EndpointDiscoverer$EndpointBean",
     "allDeclaredFields": true
   },
@@ -9728,6 +10230,10 @@
   },
   {
     "name": "org.springframework.boot.actuate.health.HealthEndpointGroups",
+    "queryAllPublicMethods": true
+  },
+  {
+    "name": "org.springframework.boot.actuate.health.HealthEndpointGroupsPostProcessor",
     "queryAllPublicMethods": true
   },
   {

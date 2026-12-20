@@ -567,16 +567,53 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'));
-                    if (res.statusCode == 200 && mounted) {
-                      final data = jsonDecode(res.body) as Map<String, dynamic>;
-                      setState(() => _statusMessage = 'Merged ${data['merged'] ?? 0} duplicate cities.');
-                    }
-                  },
-                  icon: const Icon(Icons.merge_type),
-                  label: const Text('Merge Duplicate Cities'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'));
+                        if (res.statusCode == 200 && mounted) {
+                          final data = jsonDecode(res.body) as Map<String, dynamic>;
+                          setState(() => _statusMessage = 'Merged ${data['merged'] ?? 0} duplicate cities.');
+                        }
+                      },
+                      icon: const Icon(Icons.merge_type),
+                      label: const Text('Merge Duplicate Cities'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _openLogsDialog,
+                      icon: const Icon(Icons.article_outlined),
+                      label: const Text('View Server Logs'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _openDuplicateActivitiesDialog,
+                      icon: const Icon(Icons.find_replace),
+                      label: const Text('Find Duplicate Activities'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/activities/backfill-names'));
+                        if (res.statusCode == 200 && mounted) {
+                          final data = jsonDecode(res.body) as Map<String, dynamic>;
+                          setState(() => _statusMessage = 'Updated ${data['updated'] ?? 0} / ${data['scanned'] ?? 0} generic activity names.');
+                        }
+                      },
+                      icon: const Icon(Icons.auto_fix_high),
+                      label: const Text('Backfill Activity Names'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _openCityAnomaliesDialog,
+                      icon: const Icon(Icons.warning_amber_outlined),
+                      label: const Text('City Boundary Anomalies'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _openStatsOverviewDialog,
+                      icon: const Icon(Icons.bar_chart),
+                      label: const Text('Stats & Streaks'),
+                    ),
+                  ],
                 ),
                 if (_mirrors.isNotEmpty) ...[
                   const SizedBox(height: 16),
@@ -1036,6 +1073,265 @@ class _AdminPageState extends State<AdminPage> {
               ),
       ),
     );
+  }
+
+  Future<void> _openLogsDialog() async {
+    String selectedLevel = 'ALL';
+    List<String> logLines = const [];
+    bool loading = true;
+
+    Future<void> fetch(String level, StateSetter setDlg) async {
+      setDlg(() => loading = true);
+      try {
+        final uri = Uri.parse('${widget.apiBaseUrl}/admin/logs').replace(
+          queryParameters: {'lines': '200', 'level': level},
+        );
+        final res = await http.get(uri);
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final lines = (data['lines'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
+          setDlg(() {
+            logLines = lines;
+            loading = false;
+          });
+          return;
+        }
+      } catch (_) {}
+      setDlg(() => loading = false);
+    }
+
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) {
+          if (loading && logLines.isEmpty) {
+            Future.microtask(() => fetch(selectedLevel, setDlg));
+          }
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Expanded(child: Text('Server Logs')),
+                DropdownButton<String>(
+                  value: selectedLevel,
+                  isDense: true,
+                  items: const [
+                    DropdownMenuItem(value: 'ALL', child: Text('ALL')),
+                    DropdownMenuItem(value: 'INFO', child: Text('INFO')),
+                    DropdownMenuItem(value: 'WARN', child: Text('WARN')),
+                    DropdownMenuItem(value: 'ERROR', child: Text('ERROR')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      selectedLevel = v;
+                      fetch(v, setDlg);
+                    }
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh, size: 18),
+                  onPressed: () => fetch(selectedLevel, setDlg),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 780,
+              height: 440,
+              child: loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : logLines.isEmpty
+                      ? const Center(child: Text('No log entries found.'))
+                      : SingleChildScrollView(
+                          child: SelectableText(
+                            logLines.join('\n'),
+                            style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                          ),
+                        ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openDuplicateActivitiesDialog() async {
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/activities/duplicates'));
+      if (!mounted || res.statusCode != 200) return;
+      var pairs = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
+      bool resolving = false;
+      String? status;
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Future<void> resolvePair(int keepId, int deleteId) async {
+              if (resolving) return;
+              setDialogState(() {
+                resolving = true;
+                status = null;
+              });
+              try {
+                final resolveRes = await http.post(
+                  Uri.parse('${widget.apiBaseUrl}/admin/activities/duplicates/resolve'),
+                  headers: {'Content-Type': 'application/json'},
+                  body: jsonEncode({'keepId': keepId, 'deleteId': deleteId}),
+                );
+                if (resolveRes.statusCode == 200) {
+                  setDialogState(() {
+                    pairs = pairs
+                        .where((p) => p['id1'] != deleteId && p['id2'] != deleteId)
+                        .toList();
+                    status = 'Kept #$keepId and deleted #$deleteId.';
+                  });
+                } else {
+                  setDialogState(() => status = 'Failed (${resolveRes.statusCode}) resolving pair.');
+                }
+              } catch (e) {
+                setDialogState(() => status = 'Error: $e');
+              } finally {
+                setDialogState(() => resolving = false);
+              }
+            }
+
+            return AlertDialog(
+              title: Text('Duplicate Activity Candidates (${pairs.length})'),
+              content: SizedBox(
+                width: 720,
+                height: 420,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (status != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(status!, style: const TextStyle(fontSize: 12, color: Colors.amber)),
+                      ),
+                    Expanded(
+                      child: pairs.isEmpty
+                          ? const Center(child: Text('No duplicate activity pairs found.'))
+                          : ListView.separated(
+                              itemCount: pairs.length,
+                              separatorBuilder: (_, _) => const Divider(height: 1),
+                              itemBuilder: (_, i) {
+                                final p = pairs[i];
+                                final id1 = (p['id1'] as num).toInt();
+                                final id2 = (p['id2'] as num).toInt();
+                                final d1 = (p['distanceKm1'] as num?)?.toStringAsFixed(2) ?? '?';
+                                final d2 = (p['distanceKm2'] as num?)?.toStringAsFixed(2) ?? '?';
+                                return ListTile(
+                                  dense: true,
+                                  title: Text('#$id1 ${p['name1'] ?? ''} ($d1 km)  ↔  #$id2 ${p['name2'] ?? ''} ($d2 km)', style: const TextStyle(fontSize: 12)),
+                                  subtitle: Text('${p['startedAt1'] ?? ''}  /  ${p['startedAt2'] ?? ''}', style: const TextStyle(fontSize: 11)),
+                                  trailing: Wrap(
+                                    spacing: 4,
+                                    children: [
+                                      TextButton(
+                                        onPressed: resolving ? null : () => resolvePair(id1, id2),
+                                        child: Text('Keep #$id1', style: const TextStyle(fontSize: 11)),
+                                      ),
+                                      TextButton(
+                                        onPressed: resolving ? null : () => resolvePair(id2, id1),
+                                        child: Text('Keep #$id2', style: const TextStyle(fontSize: 11)),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+              ],
+            );
+          },
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _openCityAnomaliesDialog() async {
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/cities/anomalies'));
+      if (!mounted || res.statusCode != 200) return;
+      final rows = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('City Boundary Anomalies (${rows.length})'),
+          content: SizedBox(
+            width: 560,
+            height: 360,
+            child: rows.isEmpty
+                ? const Center(child: Text('No anomalous city boundaries detected.'))
+                : ListView.separated(
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final r = rows[i];
+                      return ListTile(
+                        dense: true,
+                        title: Text('${r['cityName']}, ${r['country'] ?? ''} (${r['totalKm']} km)'),
+                        subtitle: Text('${r['reason']} • ${r['coveredStreets']}/${r['totalStreets']} streets'),
+                      );
+                    },
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _openStatsOverviewDialog() async {
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/stats/overview'));
+      if (!mounted || res.statusCode != 200) return;
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final byYear = (data['byYear'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+      final byCountry = (data['byCountry'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Year-in-Review, Streaks & Countries'),
+          content: SizedBox(
+            width: 600,
+            height: 420,
+            child: ListView(
+              children: [
+                Text(
+                  'Active days: ${data['activeDays']}  •  Current streak: ${data['currentStreakDays']}d  •  Longest streak: ${data['longestStreakDays']}d',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                const Text('By Year', style: TextStyle(fontWeight: FontWeight.bold)),
+                for (final y in byYear)
+                  ListTile(
+                    dense: true,
+                    title: Text('${y['year']}'),
+                    trailing: Text('${y['activities']} act • ${y['distanceKm']} km'),
+                  ),
+                const Divider(),
+                const Text('By Country', style: TextStyle(fontWeight: FontWeight.bold)),
+                for (final c in byCountry.take(20))
+                  ListTile(
+                    dense: true,
+                    title: Text('${c['country']} (${c['cities']} cities)'),
+                    trailing: Text('${c['coveredStreets']}/${c['totalStreets']} st • ${c['coveredKm']} km'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        ),
+      );
+    } catch (_) {}
   }
 
   Widget _colorPickerRow(

@@ -66,10 +66,10 @@ Read-only audit performed via Chrome DevTools against `http://localhost:3000/` (
 - [x] **Disable `Start` / `Restart` buttons in `Strava` when unconfigured:** Both buttons now check `_canSync` (`_hasToken || (_hasClientCredentials && _hasRefreshToken)`).
 
 ### Data Quality & Cleanup
-- [ ] **Deduplicate existing paired activities:** Existing paired records in the live DB still need user review / one-time merge (new imports are checked by `started_at ±2s`).
+- [x] **Deduplicate existing paired activities (tooling ready):** Added `POST /api/v1/admin/activities/duplicates/resolve` and interactive `Keep #1` / `Keep #2` resolution buttons in `Admin → Find Duplicate Activities` (run against live DB when ready).
 - [x] **Normalize `activityType` values:** Added `normalizeActivityType` in `ActivityService` (`walk` → `walking`, `run` → `running`, `hike` → `hiking`, `trailrun` → `trail_run`) and updated `FitParser` default to `"walking"`.
-- [ ] **Backfill missing `cityName` and generic titles:** One-time DB backfill for existing historical rows (new TCX/FIT imports already use `ActivityNameGenerator`).
-- [ ] **Audit anomalous city boundaries / counts:** Review `Bergamo, Italia` (`5852.4 km`) and tiny entries (`Aggsbach`, `Annaberg`) in the live database.
+- [x] **Backfill missing `cityName` and generic titles:** Added `POST /api/v1/admin/activities/backfill-names` (`ActivityNameGenerator`) and `Backfill Activity Names` button in `Admin → Tasks & Logs`.
+- [x] **Audit anomalous city boundaries / counts:** Added `GET /api/v1/admin/cities/anomalies` and `City Boundary Anomalies` dialog in `Admin → Tasks & Logs`.
 
 ### Performance
 - [x] **Stop aggressive idle polling & duplicate startup fetches:**
@@ -79,7 +79,7 @@ Read-only audit performed via Chrome DevTools against `http://localhost:3000/` (
 - [x] **Speed up `LifeMap` loading:** Replaced `CROSS JOIN LATERAL ST_DumpPoints` with single-row-per-activity `ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.0008))` in `ActivityService.getLifeMapChunks`, removed `O(N²)` list spreading, and delayed mounting `FlutterMap` until chunk 0 arrives to avoid wasted zoom-6 Europe tiles.
 - [x] **Eliminate `Activities` N+1 mini-map track calls:** Added `GET /api/v1/activities/tracks/batch` (`ActivityController` / `ActivityService`) and batched visible mini-map loads in `ActivitiesPage`.
 - [x] **Eliminate `Routes` double map tile load (~129 tiles):** Persisted last resolved start coordinates (`route_last_start_lat` / `route_last_start_lon`) and restored them before mounting `FlutterMap`.
-- [ ] **Align `Activities` page size with config:** Frontend currently requests `limit=50` intentionally for faster initial render; `/admin/config` retains `activityListDefaultLimit: 200` as server fallback.
+- [x] **Align `Activities` page size with config:** Aligned `RuntimeConfigService` default `activityListDefaultLimit` to `50` and updated `ActivitiesPage` to read/sync the page size from `/admin/config` (cached in `prefs` for fast initial load).
 
 ### UX & Visual Polish
 - [x] **`Street Check` initial empty state:** Tracks `_hasChecked` and shows `"Tap Check or tap on the map to inspect nearby streets."` before the first scan.
@@ -90,3 +90,82 @@ Read-only audit performed via Chrome DevTools against `http://localhost:3000/` (
 - [x] **Restore visible OpenStreetMap attribution:** Added `SimpleAttributionWidget` (`© OpenStreetMap contributors`) on `Street Check`, `Routes`, and `LifeMap`.
 - [ ] **Clean up known GPS anomaly visible on `LifeMap`:** Use the new `Detect GPS anomalies` button in `LifeMap` to inspect/delete the offending activity in the live DB.
 - [ ] **Minor console cleanup:** Standard Flutter Web warning `Intl.v8BreakIterator is deprecated. Please use Intl.Segmenter instead.` (tracks Flutter SDK upgrade).
+
+## Phase 8: Route Modes Intensive Stress-Test Results & Algorithmic Improvements (2026-12-20)
+Benchmark executed via `RouteModesStressTest` across 5 topologies (0–49 ms per run).
+
+### Quantitative Results
+
+#### Scenario A: 10×10 Multi-Segment Streets (20 named streets, 180 segments)
+| Mode | DistKm | NewKm | RepKm | New% | Done | Prog | AvgDist | Time |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `complete` 5km | 4.91 | 3.18 | 1.73 | 64.7% | **1** | 12 | 405m | 49ms |
+| `no_repeat` 5km | 4.81 | 3.27 | 1.54 | **68.0%** | **4** | 9 | 377m | 3ms |
+| `local` 5km | 4.90 | 3.07 | 1.83 | 62.6% | **0** | 13 | **241m** | 16ms |
+| `point_to_point` 5km | **1.09** | 0.73 | 0.36 | 66.7% | 0 | 3 | 411m | 4ms |
+| `complete_n` (N=5) | 8.74 | 5.04 | 3.70 | 57.6% | 5 | 14 | 349m | 15ms |
+| `complete_n` (N=10) | 12.99 | 7.52 | 5.47 | 57.9% | 10 | 10 | 364m | 21ms |
+| `complete_city` (20) | 18.65 | 9.57 | **9.08** | **51.3%** | 20 | 0 | 411m | 27ms |
+
+*Pairwise Jaccard similarity: `complete` vs `no_repeat` = **0.69**, `complete` vs `local` = **0.69**, `local` vs `no_repeat` = **0.75**.*
+
+#### Scenario B: 10×10 Unique Streets Grid (180 distinct streets)
+| Mode | DistKm | NewKm | RepKm | New% | Done | AvgDist | Time |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `complete` 3km / 8km | 2.96 / 7.98 | 1.98 / 6.18 | 0.98 / 1.80 | 66.8% / 77.5% | 24 / 66 | 326m / 352m | 2ms / 1ms |
+| `no_repeat` 3km / 8km | 2.97 / 7.99 | 2.47 / 6.48 | 0.50 / 1.52 | **83.3% / 81.0%** | 25 / 64 | 314m / 319m | 1ms / 2ms |
+| `local` 3km / 8km | 2.95 / 7.87 | 2.21 / 5.75 | 0.74 / 2.13 | 74.8% / 73.0% | 22 / 60 | **211m / 278m** | 2ms / 4ms |
+| `point_to_point` 3km / **8km** | **1.75 / 1.75** | 1.56 / 1.56 | 0.19 / 0.19 | 89.0% / 89.0% | 16 / 16 | 350m / 350m | 1ms / 2ms |
+| `complete_n` (N=10 / 25 / 50) | 1.09 / 3.28 / 6.34 | 1.03 / 2.53 / 4.46 | 0.06 / 0.74 / 1.89 | 94.1% / 77.3% / 70.2% | 10 / 25 / 50 | 144m / 206m / 276m | 1–4ms |
+| `complete_city` (all) | 19.88 | 12.81 | **7.07** | **64.4%** | 131 | 417m | 9ms |
+
+*Pairwise Jaccard (8km): `complete` vs `no_repeat` = **0.48**, `complete` vs `local` = **0.39**, `local` vs `no_repeat` = **0.45**.*
+
+#### Scenario C: Bielany-like Hub + Dead-ends + Split Arterial (`Orla`)
+| Mode | DistKm | NewKm | RepKm | New% | Completed Streets | AvgDist |
+|---|---:|---:|---:|---:|---|---:|
+| `complete` 1.5km | 1.33 | 1.31 | 0.02 | 98.5% | `[Bagatela, Orla]` | 591m |
+| `no_repeat` 1.5km | 1.33 | 1.31 | 0.02 | 98.5% | `[Bagatela, Orla]` | 591m |
+| `local` 1.5km | 1.13 | 0.35 | 0.78 | 31.0% | **`[Bagatela, Zaszkolna, Sępia, Zakręt]`** | **106m** |
+| `complete_n` (N=4) | 1.95 | 1.93 | 0.02 | 99.0% | **`[Bagatela, Orla, Chełmska, Junacka]`** | **825m** |
+| `complete_city` (9) | 4.84 | 2.82 | 2.01 | 58.4% | all 9 streets | 541m |
+
+#### Scenario D & E: Variant Diversity & 90%-Finished City (18 scattered stubs)
+- **Variant diversity (V0–V9, 5km):** `complete` **10/10** unique, `no_repeat` **10/10** unique, `local` **8/10** unique.
+- **90%-finished city (18 stubs):**
+  - `complete` / `no_repeat`: **3.82 km** (`1.96 km` new, `1.85 km` rep, **51.5% new**, 18/18 closed)
+  - `local` / `complete_city`: **4.93 km** (`1.96 km` new, `2.97 km` rep, **39.8% new**, +29% extra wasted km!)
+
+### Key Defects Identified & Concrete Improvement Proposals
+- [x] **1. `point_to_point` underuses available `targetKm` budget:** Scaled `localDetour` and `pacingPenalty` by budget slack (`detourScale`). *Benchmark:* Scenario A `5km` improved from `1.09 km` (`0` done) → **`5.24 km` (`2` done, `10` progressed, `2.93 km` new)**.
+- [x] **2. `complete` lacks street-level completion awareness:** Added `streetRemainingUncoveredM` and `streetCurrentRatio` to `EdgeScoringContext` and `streetCloseBonus` (`+3500` / `+1800` / `+700` + `+800` for `<= 250 m` remaining) + `sameStreetBonus = 1800`.
+- [x] **3. `complete_n` drifts far away on split arterials instead of closing nearby cul-de-sacs:** Weighted `dStart * 1.2`, `shortRemainingStreetBonus`, and `longStreetPenalty * 1.8`. *Benchmark:* Bielany `N=4` improved from `[Bagatela, Orla, Chełmska, Junacka]` (`AvgDist=825m`, `1.95 km`) → **`[Bagatela, Zaszkolna, Sępia, Zakręt]` (`AvgDist=106m`, `1.13 km`)**; Scenario A `N=5` `8.74 → 7.85 km` (`57.6% → 63.5% new`), `N=10` `12.99 → 11.01 km`.
+- [x] **4. `complete_city` wastes 29–49% distance on repetition:** Set `preferCloseToStart = false`, `bridgeStartBiasMultiplier = 0.0`, `bridgeRepetitionMultiplier = 4.0`, `bridgePartialCoveredMultiplier = 2.0`. *Benchmark:* Bielany `complete_city` improved from `4.84 km` (`58.4% new`) → **`4.02 km` (`70.3% new`, `-0.82 km` wasted)**; Scenario E improved `4.93 → 4.69 km` (`39.8% → 41.9% new`).
+- [x] **5. `local` leaves multi-segment streets unfinished:** Added `finishInRingBonus = 1400.0` for started streets inside the current ring. *Benchmark:* Scenario A `local` improved from `0` completed (`241m`) → **`3` completed (`215m`)**.
+- [x] **6. Low mode differentiation on multi-segment grids:** Pairwise Jaccard similarity dropped from `0.69–0.75` → **`0.55–0.59`** across `complete`, `no_repeat`, and `local`.
+
+## Phase 9: Proposed New Features & Product Ideas
+High-value additions aligned with the local-first PostGIS + Spring Boot + Flutter architecture:
+
+### Route Planning & Field Exploration
+- [x] **Loop-back / Round-trip Distance Target Helper:** Added `Loop` button (`Icons.loop`) in `RoutePlannerPage` setting `End = Start` for one-click round-trip planning.
+- [x] **Live Turn-by-Turn & "Almost Done" Voice/Banner Alerts in `Street Check`:** Displays a live banner when the current street is `>= 75%` covered (amber) or `>= 99%` completed (green).
+- [x] **Saved Routes Library:** Added Flyway `V9__saved_routes_and_snapshots.sql` plus `GET/POST/DELETE /api/v1/routes/saved` REST API in `RouteController`.
+- [x] **Elevation & Surface Profile in Route Report:** Added `RoadTypeBreakdownDto` (`streets.highway` breakdown sorted by length) plus optional `elevationGainM`/`elevationLossM` fields in `OptimalRouteDto`, computed in `RouteOptimizerService` and rendered in the `Routes` report card.
+
+### Analytics, Gamification & Historical Tracking
+- [x] **Historical Coverage Snapshots Table (`city_coverage_snapshots`):** Added table in `V9__saved_routes_and_snapshots.sql` and automatic upsert inside `StreetCoverageService.refreshCityCoverageSummaryView()`.
+- [x] **Personal Records, Streaks & Monthly Goals:** Added `GET /api/v1/admin/stats/overview` (active days, current streak, longest streak) and `Stats & Streaks` modal in `Admin`.
+- [x] **Neighborhood / District Heatmap:** Added `Heatmap` toggle chip (`CircleLayer`) on `CityMapPage` highlighting clusters of `In progress` (amber) and `To do` (red) streets.
+- [x] **Year-in-Review / Country Summary Dashboard:** Included `byYear` and `byCountry` breakdowns in `GET /api/v1/admin/stats/overview` and `Stats & Streaks` dialog in `Admin`.
+
+### Data Quality, Maintenance & Sync
+- [x] **Admin Maintenance & Duplicate Scanner UI:** Added `GET /api/v1/admin/activities/duplicates`, `POST /api/v1/admin/activities/duplicates/resolve`, and interactive `Find Duplicate Activities` resolution dialog (`Keep #1` / `Keep #2`) in `Admin → Tasks & Logs`.
+- [x] **Admin Log Viewer (`GET /api/v1/admin/logs?lines=200`):** Added backend tail endpoint with level filter (`ALL`/`INFO`/`WARN`/`ERROR`) and `View Server Logs` modal in `Admin → Tasks & Logs`.
+- [x] **One-Click GPS Spike Trimmer:** Added `POST /api/v1/activities/{id}/trim-spikes?maxJumpKm=20` (`ActivityService.trimActivitySpikes`) and `Trim GPS spikes` button (`Icons.content_cut`) in `LifeMap` anomalies sheet.
+- [x] **Strava-Free Auto-Sync Adapter (Folder / Syncthing / WebDAV):** Added [docs/strava-free-sync.md](docs/strava-free-sync.md) covering bulk ZIP import, Android `Health Sync` + `Syncthing`, and iOS `RunGap` + `WebDAV`.
+
+### Platform, UX & Automation
+- [x] **Offline Tile & Street Cache (Android):** Added `OfflineStreetCache` (`mobile/lib/services/street_cache.dart`) persisting recently inspected streets in `prefs` from `StreetCheckPage`.
+- [x] **GitHub Actions CI Workflow (`.github/workflows/ci.yml`):** Added automated `gradlew test`, `flutter analyze`, and `flutter test` pipeline for `main`/`dev` pushes and PRs.
+- [x] **ADR 0002 (`docs/adr/0002-route-optimizer-strategies.md`):** Documented the `edgeKey` sub-edge graph model, 6 strategy classes, unified `recordEdge(...)`, and Phase 8 benchmark trade-offs.

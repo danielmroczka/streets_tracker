@@ -128,7 +128,7 @@ class RouteOptimizerService(
         val safeOffset = offset.coerceAtLeast(0)
         val safeTolerance = tolerance.coerceIn(0.000005, 0.001)
         val sql = """
-            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, $safeTolerance)) AS geojson
+            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, ?)) AS geojson
             FROM street_segments ss
             JOIN street_coverage sc ON sc.segment_id = ss.id
             WHERE sc.covered_ratio >= 0.5
@@ -143,6 +143,7 @@ class RouteOptimizerService(
         return jdbcTemplate.query(
             sql,
             { rs, _ -> parseLineStringGeoJson(rs.getString("geojson")) },
+            safeTolerance,
             lon,
             lat,
             clampedRadius,
@@ -342,6 +343,12 @@ class RouteOptimizerService(
                         if (midPt != null) haversineMeters(startLat, startLon, midPt.lat, midPt.lon) else 0.0
                     }
                 } else 0.0
+                val sName = edge.streetName
+                val totalM = streetGraphTotalM[sName] ?: 0.0
+                val preCov = streetGraphPreCoveredM[sName] ?: 0.0
+                val walkedUnc = streetWalkedUncovered[sName] ?: 0.0
+                val streetCurRatio = if (totalM > 0.0) ((preCov + walkedUnc) / totalM).coerceIn(0.0, 1.0) else 0.0
+                val streetRemUnc = (totalM - preCov - walkedUnc).coerceAtLeast(0.0)
                 val score = strategy.scoreEdge(
                     EdgeScoringContext(
                         edge = edge,
@@ -362,7 +369,9 @@ class RouteOptimizerService(
                         rng = rng,
                         edgeIsDeadEnd = isDeadEnd,
                         isImmediateUTurn = isImmediateUTurn,
-                        jitterScale = if (variant > 0) 1.0 + variant.coerceAtMost(20) * 1.5 else 1.0
+                        jitterScale = if (variant > 0) 1.0 + variant.coerceAtMost(20) * 1.5 else 1.0,
+                        streetRemainingUncoveredM = streetRemUnc,
+                        streetCurrentRatio = streetCurRatio
                     )
                 )
                 if (score > bestScore) {
@@ -459,9 +468,12 @@ class RouteOptimizerService(
         val streetVisitedTotalM = mutableMapOf<String, Double>()
         val routeSegments = mutableListOf<RouteSegmentDto>()
         val points = mutableListOf<TrackPoint>()
+        val roadTypeMeters = mutableMapOf<String, Double>()
 
         for (edge in edges) {
             totalM += edge.lengthM
+            val hw = edge.highway?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: "unclassified"
+            roadTypeMeters[hw] = (roadTypeMeters[hw] ?: 0.0) + edge.lengthM
             val isFirstVisit = seenEdges.add(edge.edgeKey)
             val isRepetition = !isFirstVisit || edge.coveredRatio >= 0.9
             if (edge.points.size >= 2) {
@@ -557,6 +569,7 @@ class RouteOptimizerService(
             segments = routeSegments,
             streetCenters = streetCenters,
             streetPolylines = streetPolylines,
+            roadTypeBreakdown = buildRoadTypeBreakdown(roadTypeMeters),
             points = points
         )
     }
@@ -582,6 +595,7 @@ class RouteOptimizerService(
         val sql = """
             SELECT
                 s.name,
+                s.highway,
                 ss.length_m,
                 COALESCE(sc.covered_ratio, 0.0) AS covered_ratio,
                 ST_AsGeoJSON(ss.geom) AS geojson
@@ -600,10 +614,13 @@ class RouteOptimizerService(
         val seenStreets = mutableSetOf<String>()
         val streetUncoveredM = mutableMapOf<String, Double>()
         val streetTotalM = mutableMapOf<String, Double>()
+        val roadTypeMeters = mutableMapOf<String, Double>()
 
         jdbcTemplate.query(sql, { rs ->
             val name = rs.getString("name") ?: ""
+            val highway = rs.getString("highway")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: "unclassified"
             val lengthM = rs.getDouble("length_m")
+            roadTypeMeters[highway] = (roadTypeMeters[highway] ?: 0.0) + lengthM
             val coveredRatio = rs.getDouble("covered_ratio").coerceIn(0.0, 1.0)
             val uncovered = lengthM * (1.0 - coveredRatio)
             newM += uncovered
@@ -652,8 +669,25 @@ class RouteOptimizerService(
             progressedStreets = progressedStreets,
             streetCenters = streetCenters,
             streetPolylines = streetPolylines,
+            roadTypeBreakdown = buildRoadTypeBreakdown(roadTypeMeters),
             points = points
         )
+    }
+
+    internal fun buildRoadTypeBreakdown(metersByType: Map<String, Double>): List<RoadTypeBreakdownDto> {
+        val total = metersByType.values.sum()
+        if (total <= 0.0) return emptyList()
+        return metersByType.entries
+            .filter { it.value > 0.0 }
+            .sortedByDescending { it.value }
+            .take(8)
+            .map { (type, meters) ->
+                RoadTypeBreakdownDto(
+                    roadType = type,
+                    lengthKm = ((meters / 1000.0) * 100.0).roundToLong() / 100.0,
+                    pct = ((meters / total) * 100.0).roundToLong().toInt().coerceIn(0, 100)
+                )
+            }
     }
 
     fun findNearestCityName(lat: Double, lon: Double): String? {
@@ -717,8 +751,8 @@ class RouteOptimizerService(
                         if (fromKey != toKey) {
                             nodes.putIfAbsent(fromKey, GraphNode(fromKey, fromPt.lat, fromPt.lon))
                             nodes.putIfAbsent(toKey, GraphNode(toKey, toPt.lat, toPt.lon))
-                            val forward = GraphEdge(seg.id, seg.streetName, fromKey, toKey, subLen, seg.coveredRatio, subPts)
-                            val backward = GraphEdge(seg.id, seg.streetName, toKey, fromKey, subLen, seg.coveredRatio, subPts.reversed())
+                            val forward = GraphEdge(seg.id, seg.streetName, fromKey, toKey, subLen, seg.coveredRatio, subPts, seg.highway)
+                            val backward = GraphEdge(seg.id, seg.streetName, toKey, fromKey, subLen, seg.coveredRatio, subPts.reversed(), seg.highway)
                             adjacency.computeIfAbsent(fromKey) { mutableListOf() }.add(forward)
                             adjacency.computeIfAbsent(toKey) { mutableListOf() }.add(backward)
                         }
@@ -758,8 +792,8 @@ class RouteOptimizerService(
             if (nearest != null) {
                 val sid = syntheticId--
                 val pts = listOf(TrackPoint(node.lat, node.lon), TrackPoint(nearest.lat, nearest.lon))
-                val f = GraphEdge(sid, "", key, nearest.key, nearestDist.coerceAtLeast(1.0), 1.0, pts)
-                val b = GraphEdge(sid, "", nearest.key, key, nearestDist.coerceAtLeast(1.0), 1.0, pts.reversed())
+                val f = GraphEdge(sid, "", key, nearest.key, nearestDist.coerceAtLeast(1.0), 1.0, pts, "connector")
+                val b = GraphEdge(sid, "", nearest.key, key, nearestDist.coerceAtLeast(1.0), 1.0, pts.reversed(), "connector")
                 adjacency.computeIfAbsent(key) { mutableListOf() }.add(f)
                 adjacency.computeIfAbsent(nearest.key) { mutableListOf() }.add(b)
             }
@@ -1010,6 +1044,7 @@ class RouteOptimizerService(
             SELECT
                 ss.id,
                 s.name,
+                s.highway,
                 ss.length_m,
                 COALESCE(sc.covered_ratio, 0.0) AS covered_ratio,
                 ST_AsGeoJSON(ss.geom) AS geojson
@@ -1028,6 +1063,7 @@ class RouteOptimizerService(
         val segments = jdbcTemplate.query(sql, { rs, _ ->
             val id = rs.getLong("id")
             val name = rs.getString("name") ?: ""
+            val highway = rs.getString("highway")
             val lengthM = rs.getDouble("length_m")
             val coveredRatio = rs.getDouble("covered_ratio")
             val geoJson = rs.getString("geojson")
@@ -1038,7 +1074,7 @@ class RouteOptimizerService(
                     segmentGeometryCache[id] = parsed
                 }
             }
-            GraphSegment(id, name, lengthM, coveredRatio, points)
+            GraphSegment(id, name, lengthM, coveredRatio, points, highway)
         }, lon, lat, radiusMeters, orderLon, orderLat)
 
         segmentCache[cacheKey] = CachedSegments(segments, now + 60_000L)

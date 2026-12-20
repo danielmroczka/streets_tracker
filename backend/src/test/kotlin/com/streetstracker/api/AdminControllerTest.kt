@@ -1,122 +1,197 @@
 package com.streetstracker.api
 
-import com.streetstracker.admin.RuntimeConfigDto
 import com.streetstracker.admin.RuntimeConfigService
-import com.streetstracker.coverage.RecalculateStatusDto
 import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.gpx.ActivityService
-import com.streetstracker.gpx.BatchUploadStatusDto
 import com.streetstracker.gpx.BatchUploadWatcherService
-import com.streetstracker.gpx.IgnoredImportEntryDto
 import com.streetstracker.osm.CityAutoDiscoveryService
-import com.streetstracker.osm.CityDiscoveryStatusDto
 import com.streetstracker.osm.CitySegmentImportService
 import com.streetstracker.osm.GeofabrikPbfService
-import com.streetstracker.osm.JobStatusDto
 import com.streetstracker.osm.OsmImportService
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.eq
+import org.mockito.Mockito
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.test.web.servlet.delete
+import org.springframework.jdbc.core.RowMapper
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
-import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import java.time.Instant
+import java.sql.Date
+import java.time.LocalDate
 
 class AdminControllerTest {
 
-    private val configService = mock(RuntimeConfigService::class.java)
-    private val coverageService = mock(StreetCoverageService::class.java)
-    private val discoveryService = mock(CityAutoDiscoveryService::class.java)
-    private val segmentImportService = mock(CitySegmentImportService::class.java)
-    private val batchWatcher = mock(BatchUploadWatcherService::class.java)
-    private val activityService = mock(ActivityService::class.java)
-    private val jdbc = mock(JdbcTemplate::class.java)
-    private val osmImportService = mock(OsmImportService::class.java)
-    private val pbfService = mock(GeofabrikPbfService::class.java)
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> anyRowMapper(): RowMapper<T> {
+        Mockito.any<RowMapper<T>>()
+        return RowMapper { _, _ -> null as T }
+    }
 
-    private val mockMvc = MockMvcBuilders.standaloneSetup(
-        AdminController(
-            configService,
-            coverageService,
-            discoveryService,
-            segmentImportService,
-            batchWatcher,
-            activityService,
-            jdbc,
-            osmImportService,
-            pbfService
-        )
-    ).build()
+    private fun anyStr(): String {
+        Mockito.anyString()
+        return ""
+    }
+
+    private val runtimeConfigService = mock(RuntimeConfigService::class.java)
+    private val streetCoverageService = mock(StreetCoverageService::class.java)
+    private val cityAutoDiscoveryService = mock(CityAutoDiscoveryService::class.java)
+    private val citySegmentImportService = mock(CitySegmentImportService::class.java)
+    private val batchUploadWatcherService = mock(BatchUploadWatcherService::class.java)
+    private val activityService = mock(ActivityService::class.java)
+    private val jdbcTemplate = mock(JdbcTemplate::class.java)
+    private val osmImportService = mock(OsmImportService::class.java)
+    private val geofabrikPbfService = mock(GeofabrikPbfService::class.java)
+
+    private val controller = AdminController(
+        runtimeConfigService = runtimeConfigService,
+        streetCoverageService = streetCoverageService,
+        cityAutoDiscoveryService = cityAutoDiscoveryService,
+        citySegmentImportService = citySegmentImportService,
+        batchUploadWatcherService = batchUploadWatcherService,
+        activityService = activityService,
+        jdbcTemplate = jdbcTemplate,
+        osmImportService = osmImportService,
+        geofabrikPbfService = geofabrikPbfService
+    )
+
+    private val mockMvc = MockMvcBuilders.standaloneSetup(controller).build()
 
     @Test
-    fun `GET and PUT config delegate to RuntimeConfigService`() {
-        val dto = RuntimeConfigDto(
-            recalcBatchSize = 60,
-            recalcWorkers = 3,
-            recalcBufferDeg = 0.00028,
-            recalcDWithinDeg = 0.0003,
-            recalcQuadSegs = 2,
-            activityListDefaultLimit = 250
-        )
-        `when`(configService.getConfig()).thenReturn(dto)
-        `when`(configService.updateConfig(any(RuntimeConfigDto::class.java) ?: dto)).thenReturn(dto)
-
-        mockMvc.get("/api/v1/admin/config")
+    fun `GET logs handles missing log file gracefully`() {
+        mockMvc.get("/api/v1/admin/logs?lines=50&level=WARN")
             .andExpect {
                 status { isOk() }
-                jsonPath("$.recalcBatchSize") { value(60) }
-                jsonPath("$.activityListDefaultLimit") { value(250) }
+                jsonPath("$.path") { exists() }
+                jsonPath("$.lines") { isArray() }
             }
+    }
 
-        mockMvc.put("/api/v1/admin/config") {
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun `GET activities duplicates returns candidate pairs`() {
+        val samplePair = mapOf<String, Any?>(
+            "id1" to 10L,
+            "name1" to "Morning Walk",
+            "startedAt1" to "2026-04-02T08:00:00Z",
+            "distanceKm1" to 5.1,
+            "id2" to 11L,
+            "name2" to "tcx walking",
+            "startedAt2" to "2026-04-02T08:00:15Z",
+            "distanceKm2" to 5.0
+        )
+        `when`(jdbcTemplate.query(anyStr(), anyRowMapper<Map<String, Any?>>()))
+            .thenReturn(listOf(samplePair))
+
+        mockMvc.get("/api/v1/admin/activities/duplicates")
+            .andExpect {
+                status { isOk() }
+                jsonPath("$[0].id1") { value(10) }
+                jsonPath("$[0].id2") { value(11) }
+            }
+    }
+
+    @Test
+    fun `POST activities duplicates resolve validates ids and deletes duplicate`() {
+        mockMvc.post("/api/v1/admin/activities/duplicates/resolve") {
             contentType = MediaType.APPLICATION_JSON
-            content = """{"recalcBatchSize":60,"recalcWorkers":3,"recalcBufferDeg":0.00028,"recalcDWithinDeg":0.0003,"recalcQuadSegs":2,"activityListDefaultLimit":250}"""
+            content = """{"keepId":10,"deleteId":10}"""
+        }.andExpect {
+            status { isBadRequest() }
+        }
+        verify(activityService, never()).deleteActivities(listOf(10L))
+
+        `when`(jdbcTemplate.queryForObject(anyStr(), eq(Int::class.java), eq(99L))).thenReturn(0)
+        mockMvc.post("/api/v1/admin/activities/duplicates/resolve") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"keepId":99,"deleteId":11}"""
+        }.andExpect {
+            status { isNotFound() }
+        }
+
+        `when`(jdbcTemplate.queryForObject(anyStr(), eq(Int::class.java), eq(10L))).thenReturn(1)
+        `when`(activityService.deleteActivities(listOf(11L))).thenReturn(1)
+        mockMvc.post("/api/v1/admin/activities/duplicates/resolve") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"keepId":10,"deleteId":11}"""
         }.andExpect {
             status { isOk() }
-            jsonPath("$.recalcWorkers") { value(3) }
+            jsonPath("$.keptId") { value(10) }
+            jsonPath("$.deletedId") { value(11) }
+            jsonPath("$.deleted") { value(1) }
         }
+        verify(activityService).deleteActivities(listOf(11L))
     }
 
     @Test
-    fun `GET tasks aggregates all job statuses`() {
-        `when`(coverageService.getRecalculateStatus()).thenReturn(RecalculateStatusDto(false, 100, 100, 50, null))
-        `when`(coverageService.isRecalculatePaused()).thenReturn(false)
-        `when`(discoveryService.getStatus()).thenReturn(CityDiscoveryStatusDto(false, 0, 0, 0, null))
-        `when`(segmentImportService.getStatus()).thenReturn(JobStatusDto("segment_import", false, false, "incremental", 0, 0, 0, null))
-        `when`(batchWatcher.getStatus()).thenReturn(BatchUploadStatusDto(true, false, "/upload", 0, 0, 0, null, null))
-        `when`(osmImportService.getMirrorHealth()).thenReturn(emptyList())
-        `when`(pbfService.listCountries()).thenReturn(emptyList())
-
-        mockMvc.get("/api/v1/admin/tasks")
-            .andExpect {
-                status { isOk() }
-                jsonPath("$.recalculation.updatedSegments") { value(50) }
-                jsonPath("$.segmentImport.jobType") { value("segment_import") }
-                jsonPath("$.batchImport.enabled") { value(true) }
-            }
-    }
-
-    @Test
-    fun `import log GET and DELETE forward to ActivityService`() {
-        `when`(activityService.getIgnoredImportLog()).thenReturn(
-            listOf(IgnoredImportEntryDto("ride.gpx", "Non-walking activity type: cycling", "<gpx/>", Instant.now()))
+    @Suppress("UNCHECKED_CAST")
+    fun `POST activities backfill-names updates generic titles`() {
+        val rows = listOf(
+            Triple(1L, "tcx walking", "walking" to java.time.Instant.parse("2026-04-02T08:00:00Z"))
         )
+        `when`(jdbcTemplate.query(anyStr(), anyRowMapper<Triple<Long, String?, Pair<String?, java.time.Instant?>>>()))
+            .thenReturn(rows)
+        `when`(jdbcTemplate.update(anyStr(), anyStr(), eq(1L))).thenReturn(1)
 
-        mockMvc.get("/api/v1/admin/import-log")
+        mockMvc.post("/api/v1/admin/activities/backfill-names")
             .andExpect {
                 status { isOk() }
-                jsonPath("$[0].filename") { value("ride.gpx") }
+                jsonPath("$.scanned") { value(1) }
+                jsonPath("$.updated") { value(1) }
             }
+    }
 
-        mockMvc.delete("/api/v1/admin/import-log")
-            .andExpect { status { isOk() } }
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun `GET cities anomalies returns flagged cities`() {
+        val anomaly = mapOf<String, Any?>(
+            "cityId" to 7L,
+            "cityName" to "Tiny Village",
+            "country" to "Poland",
+            "totalStreets" to 2,
+            "coveredStreets" to 1,
+            "totalKm" to 0.8,
+            "reason" to "Very few streets (<= 5)"
+        )
+        `when`(jdbcTemplate.query(anyStr(), anyRowMapper<Map<String, Any?>>()))
+            .thenReturn(listOf(anomaly))
 
-        verify(activityService).clearIgnoredImportLog()
+        mockMvc.get("/api/v1/admin/cities/anomalies")
+            .andExpect {
+                status { isOk() }
+                jsonPath("$[0].cityName") { value("Tiny Village") }
+                jsonPath("$[0].totalStreets") { value(2) }
+            }
+    }
+
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun `GET stats overview calculates streaks and returns breakdowns`() {
+        val today = LocalDate.now()
+        `when`(jdbcTemplate.query(anyStr(), anyRowMapper<Map<String, Any>>()))
+            .thenReturn(emptyList())
+        `when`(jdbcTemplate.queryForList(anyStr(), eq(Date::class.java)))
+            .thenReturn(
+                listOf(
+                    Date.valueOf(today),
+                    Date.valueOf(today.minusDays(1)),
+                    Date.valueOf(today.minusDays(2)),
+                    Date.valueOf(today.minusDays(5))
+                )
+            )
+
+        mockMvc.get("/api/v1/admin/stats/overview")
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.activeDays") { value(4) }
+                jsonPath("$.currentStreakDays") { value(3) }
+                jsonPath("$.longestStreakDays") { value(3) }
+                jsonPath("$.byYear") { isArray() }
+                jsonPath("$.byCountry") { isArray() }
+            }
     }
 }

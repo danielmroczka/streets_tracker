@@ -19,7 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 @RestController
 @RequestMapping("/api/v1/routes")
 class RouteController(
-    private val routeOptimizerService: RouteOptimizerService
+    private val routeOptimizerService: RouteOptimizerService,
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate? = null
 ) {
 
     @GetMapping("/optimize")
@@ -174,4 +175,62 @@ class RouteController(
     @PostMapping("/evaluate")
     fun evaluateRoute(@RequestBody request: EvaluateRouteRequest): OptimalRouteDto =
         routeOptimizerService.evaluateRoute(request.points)
+
+    data class SaveRouteRequest(
+        val name: String,
+        val mode: String = "complete",
+        val targetKm: Double = 5.0,
+        val totalDistanceKm: Double = 0.0,
+        val newCoverageKm: Double = 0.0,
+        val pointsJson: String,
+        val notes: String? = null
+    )
+
+    @GetMapping("/saved")
+    fun listSavedRoutes(): List<Map<String, Any?>> {
+        val jdbc = jdbcTemplate ?: return emptyList()
+        return jdbc.query(
+            """
+            SELECT id, name, mode, target_km, total_distance_km, new_coverage_km, points_json, notes, created_at
+            FROM saved_routes
+            ORDER BY created_at DESC
+            LIMIT 200
+            """.trimIndent()
+        ) { rs, _ ->
+            mapOf(
+                "id" to rs.getLong("id"),
+                "name" to rs.getString("name"),
+                "mode" to rs.getString("mode"),
+                "targetKm" to rs.getDouble("target_km"),
+                "totalDistanceKm" to rs.getDouble("total_distance_km"),
+                "newCoverageKm" to rs.getDouble("new_coverage_km"),
+                "pointsJson" to rs.getString("points_json"),
+                "notes" to rs.getString("notes"),
+                "createdAt" to rs.getTimestamp("created_at")?.toInstant()?.toString()
+            )
+        }
+    }
+
+    @PostMapping("/saved")
+    fun saveRoute(@RequestBody req: SaveRouteRequest): ResponseEntity<Map<String, Any?>> {
+        val jdbc = jdbcTemplate ?: return ResponseEntity.status(503).body(mapOf("error" to "Database unavailable"))
+        val cleanName = req.name.trim().ifEmpty { "Saved Route" }
+        val id = jdbc.queryForObject(
+            """
+            INSERT INTO saved_routes (name, mode, target_km, total_distance_km, new_coverage_km, points_json, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
+            """.trimIndent(),
+            Long::class.java,
+            cleanName, req.mode, req.targetKm, req.totalDistanceKm, req.newCoverageKm, req.pointsJson, req.notes
+        )
+        return ResponseEntity.ok(mapOf("id" to id, "name" to cleanName))
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/saved/{id}")
+    fun deleteSavedRoute(@org.springframework.web.bind.annotation.PathVariable id: Long): ResponseEntity<Map<String, Any>> {
+        val jdbc = jdbcTemplate ?: return ResponseEntity.status(503).body(mapOf("deleted" to 0))
+        val deleted = jdbc.update("DELETE FROM saved_routes WHERE id = ?", id)
+        return ResponseEntity.ok(mapOf("deleted" to deleted))
+    }
 }

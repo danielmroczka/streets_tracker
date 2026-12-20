@@ -294,6 +294,8 @@ class StreetCoverageService(
                     lastRecalcError = ex.message
                     log.error("Async coverage recalculation failed: {}", ex.message, ex)
                 } finally {
+                    currentRecalcCity = null
+                    currentRecalcSegmentId = null
                     recalculating.set(false)
                 }
             }
@@ -427,6 +429,20 @@ class StreetCoverageService(
             jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY city_coverage_summary")
         }.onFailure {
             runCatching { jdbcTemplate.execute("REFRESH MATERIALIZED VIEW city_coverage_summary") }
+        }
+        runCatching {
+            jdbcTemplate.update(
+                """
+                INSERT INTO city_coverage_snapshots (city_id, snapshot_date, total_streets, covered_streets, total_length_m, covered_length_m)
+                SELECT city_id, CURRENT_DATE, total_streets, covered_streets, total_length_m, covered_length_m
+                FROM city_coverage_summary
+                ON CONFLICT (city_id, snapshot_date) DO UPDATE SET
+                    total_streets = EXCLUDED.total_streets,
+                    covered_streets = EXCLUDED.covered_streets,
+                    total_length_m = EXCLUDED.total_length_m,
+                    covered_length_m = EXCLUDED.covered_length_m
+                """.trimIndent()
+            )
         }
         cachedCitySummaries = null
         eventPublisher?.publishEvent(CoverageUpdatedEvent)

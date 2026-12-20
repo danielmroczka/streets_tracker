@@ -92,6 +92,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   double? _newCoverageKm;
   double? _repetitionKm;
   double? _newCoverageRatio;
+  double? _elevationGainM;
+  double? _elevationLossM;
+  List<Map<String, dynamic>> _roadTypeBreakdown = [];
   List<String> _completedStreets = [];
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
@@ -675,6 +678,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
       _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
       _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
+      _elevationGainM = (data['elevationGainM'] as num?)?.toDouble();
+      _elevationLossM = (data['elevationLossM'] as num?)?.toDouble();
+      _roadTypeBreakdown = (data['roadTypeBreakdown'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
       _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList();
@@ -738,6 +746,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
           _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
           _newCoverageRatio = (data['newCoverageRatio'] as num?)?.toDouble();
+          _elevationGainM = (data['elevationGainM'] as num?)?.toDouble();
+          _elevationLossM = (data['elevationLossM'] as num?)?.toDouble();
+          _roadTypeBreakdown = (data['roadTypeBreakdown'] as List<dynamic>? ?? [])
+              .whereType<Map<String, dynamic>>()
+              .toList();
           _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
               .map((e) => e.toString())
               .toList();
@@ -1014,6 +1027,20 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           onSelected: (_) => setState(() => _pickMode = _pickMode == 'waypoint' ? 'start' : 'waypoint'),
                           visualDensity: VisualDensity.compact,
                         ),
+                        IconButton(
+                          icon: const Icon(Icons.loop, size: 18),
+                          tooltip: 'Set End equal to Start for a round-trip loop',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            if (_startLatController.text.trim().isEmpty || _startLonController.text.trim().isEmpty) return;
+                            setState(() {
+                              _endLatController.text = _startLatController.text;
+                              _endLonController.text = _startLonController.text;
+                              _endDisplayController.text = _startDisplayController.text;
+                              _resetRouteHistory();
+                            });
+                          },
+                        ),
                         if (_waypoints.isNotEmpty)
                           IconButton(
                             icon: const Icon(Icons.clear_all, size: 17),
@@ -1070,7 +1097,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       ),
                     ),
                     SizedBox(
-                      width: 190,
+                      width: 140,
                       child: Slider(
                         value: _targetKm.clamp(0.5, 50.0),
                         min: 0.5,
@@ -1676,6 +1703,36 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
+                                if (_elevationGainM != null || _elevationLossM != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      'Elevation: +${(_elevationGainM ?? 0).round()} m / -${(_elevationLossM ?? 0).round()} m',
+                                      style: Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  ),
+                                if (_roadTypeBreakdown.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 4,
+                                    runSpacing: 4,
+                                    children: _roadTypeBreakdown.take(5).map((item) {
+                                      final type = item['roadType']?.toString() ?? 'other';
+                                      final pct = (item['pct'] as num?)?.toInt() ?? 0;
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          '$type $pct%',
+                                          style: const TextStyle(fontSize: 10),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
                                 if (_routeHistory.length > 1) ...[
                                   const SizedBox(height: 8),
                                   DropdownButtonFormField<int>(

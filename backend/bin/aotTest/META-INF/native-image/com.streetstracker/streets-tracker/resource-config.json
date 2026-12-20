@@ -8,6 +8,18 @@
         "pattern": "\\QMETA-INF\\E"
       },
       {
+        "pattern": "\\QMETA-INF\/maven\\E"
+      },
+      {
+        "pattern": "\\QMETA-INF\/maven\/org.webjars\\E"
+      },
+      {
+        "pattern": "\\QMETA-INF\/maven\/org.webjars\/swagger-ui\\E"
+      },
+      {
+        "pattern": "\\QMETA-INF\/maven\/org.webjars\/swagger-ui\/pom.properties\\E"
+      },
+      {
         "pattern": "\\QMETA-INF\/resources\\E"
       },
       {

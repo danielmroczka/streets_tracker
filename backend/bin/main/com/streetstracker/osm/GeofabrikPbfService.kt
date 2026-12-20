@@ -79,6 +79,7 @@ class GeofabrikPbfService(
         add("europe/hungary", "hungary", "magyarország")
         add("europe/romania", "romania", "românia")
         add("europe/croatia", "croatia", "hrvatska")
+        add("europe/slovenia", "slovenia", "slovenija")
         add("europe/portugal", "portugal")
         add("europe/ireland-and-northern-ireland", "ireland", "éire / ireland")
         add("europe/greece", "greece", "ελλάδα")
@@ -163,7 +164,7 @@ class GeofabrikPbfService(
 
     fun startDownload(country: String): PbfCountryStatusDto {
         val url = resolveUrl(country) ?: error("No Geofabrik URL mapped for country '$country'")
-        val target = resolveFilePath(country)!!
+        val target = pbfDir().resolve(url.substringAfterLast('/'))
         val current = countryStates[country]?.first
         if (current == "downloading" || current == "importing" || current == "queued") {
             return listCountries().first { it.country == country }

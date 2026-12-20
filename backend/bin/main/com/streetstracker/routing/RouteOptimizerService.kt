@@ -128,7 +128,7 @@ class RouteOptimizerService(
         val safeOffset = offset.coerceAtLeast(0)
         val safeTolerance = tolerance.coerceIn(0.000005, 0.001)
         val sql = """
-            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, $safeTolerance)) AS geojson
+            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, ?)) AS geojson
             FROM street_segments ss
             JOIN street_coverage sc ON sc.segment_id = ss.id
             WHERE sc.covered_ratio >= 0.5
@@ -143,6 +143,7 @@ class RouteOptimizerService(
         return jdbcTemplate.query(
             sql,
             { rs, _ -> parseLineStringGeoJson(rs.getString("geojson")) },
+            safeTolerance,
             lon,
             lat,
             clampedRadius,
@@ -342,6 +343,12 @@ class RouteOptimizerService(
                         if (midPt != null) haversineMeters(startLat, startLon, midPt.lat, midPt.lon) else 0.0
                     }
                 } else 0.0
+                val sName = edge.streetName
+                val totalM = streetGraphTotalM[sName] ?: 0.0
+                val preCov = streetGraphPreCoveredM[sName] ?: 0.0
+                val walkedUnc = streetWalkedUncovered[sName] ?: 0.0
+                val streetCurRatio = if (totalM > 0.0) ((preCov + walkedUnc) / totalM).coerceIn(0.0, 1.0) else 0.0
+                val streetRemUnc = (totalM - preCov - walkedUnc).coerceAtLeast(0.0)
                 val score = strategy.scoreEdge(
                     EdgeScoringContext(
                         edge = edge,
@@ -362,7 +369,9 @@ class RouteOptimizerService(
                         rng = rng,
                         edgeIsDeadEnd = isDeadEnd,
                         isImmediateUTurn = isImmediateUTurn,
-                        jitterScale = if (variant > 0) 1.0 + variant.coerceAtMost(20) * 1.5 else 1.0
+                        jitterScale = if (variant > 0) 1.0 + variant.coerceAtMost(20) * 1.5 else 1.0,
+                        streetRemainingUncoveredM = streetRemUnc,
+                        streetCurrentRatio = streetCurRatio
                     )
                 )
                 if (score > bestScore) {

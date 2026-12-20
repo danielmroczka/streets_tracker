@@ -277,27 +277,51 @@ class _LifeMapPageState extends State<LifeMapPage> {
                                 );
                               }
                             },
-                            trailing: IconButton(
-                              icon: const Icon(Icons.open_in_new, size: 18),
-                              tooltip: 'Open activity',
-                              onPressed: () {
-                                Navigator.of(sheetCtx).pop();
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => ActivityMapPage(
-                                      activity: ActivitySummary(
-                                        id: t.id,
-                                        name: t.name ?? 'Activity #${t.id}',
-                                        activityType: t.activityType ?? 'walking',
-                                        startedAt: t.startedAt,
-                                        distanceM: t.distanceM,
-                                        importedAt: t.startedAt ?? DateTime.now(),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.content_cut, size: 18),
+                                  tooltip: 'Trim GPS spikes (>= 20 km)',
+                                  onPressed: () async {
+                                    final res = await http.post(
+                                      Uri.parse('${widget.apiBaseUrl}/activities/${t.id}/trim-spikes?maxJumpKm=20'),
+                                    );
+                                    if (!mounted) return;
+                                    if (res.statusCode == 200) {
+                                      final data = jsonDecode(res.body) as Map<String, dynamic>;
+                                      final removed = data['removedPoints'] ?? 0;
+                                      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Removed $removed spike point(s) from #${t.id}. Refreshing...')),
+                                      );
+                                      _load();
+                                    }
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.open_in_new, size: 18),
+                                  tooltip: 'Open activity',
+                                  onPressed: () {
+                                    Navigator.of(sheetCtx).pop();
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => ActivityMapPage(
+                                          activity: ActivitySummary(
+                                            id: t.id,
+                                            name: t.name ?? 'Activity #${t.id}',
+                                            activityType: t.activityType ?? 'walking',
+                                            startedAt: t.startedAt,
+                                            distanceM: t.distanceM,
+                                            importedAt: t.startedAt ?? DateTime.now(),
+                                          ),
+                                          apiBaseUrl: widget.apiBaseUrl,
+                                        ),
                                       ),
-                                      apiBaseUrl: widget.apiBaseUrl,
-                                    ),
-                                  ),
-                                );
-                              },
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
                           );
                         },

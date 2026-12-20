@@ -186,4 +186,32 @@ class ActivityServiceTest {
         assertEquals(1, result.size)
         verify(jdbc).query(anyString(), any<RowMapper<TrackPoint>>(), eq(0.005), eq(7L))
     }
+
+    @Test
+    fun `trimActivitySpikes removes isolated GPS spike points`() {
+        val jdbc = mock(JdbcTemplate::class.java)
+        val service = ActivityService(jdbc, GpxParser(), TcxParser(), null)
+
+        `when`(
+            jdbc.query(
+                anyString(),
+                any<RowMapper<TrackPoint>>(),
+                eq(0.00001),
+                eq(42L)
+            )
+        ).thenReturn(
+            listOf(
+                TrackPoint(50.044, 19.827),
+                TrackPoint(50.045, 19.828),
+                TrackPoint(62.000, 12.000), // GPS spike > 1000 km
+                TrackPoint(50.046, 19.829)
+            )
+        )
+
+        val result = service.trimActivitySpikes(42L, maxJumpKm = 20.0)
+        assertEquals(42L, result["activityId"])
+        assertEquals(1, result["removedPoints"])
+        assertEquals(3, result["remainingPoints"])
+        verify(jdbc).update(anyString(), anyString(), anyString(), eq(42L))
+    }
 }

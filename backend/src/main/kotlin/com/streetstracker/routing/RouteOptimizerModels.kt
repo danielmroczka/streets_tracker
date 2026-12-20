@@ -13,6 +13,12 @@ data class RouteSegmentDto(
     val isRepetition: Boolean
 )
 
+data class RoadTypeBreakdownDto(
+    val roadType: String,
+    val lengthKm: Double,
+    val pct: Int
+)
+
 data class OptimalRouteDto(
     val totalDistanceKm: Double,
     val newCoverageKm: Double,
@@ -25,6 +31,9 @@ data class OptimalRouteDto(
     val segments: List<RouteSegmentDto> = emptyList(),
     val streetCenters: Map<String, TrackPoint> = emptyMap(),
     val streetPolylines: Map<String, List<List<TrackPoint>>> = emptyMap(),
+    val roadTypeBreakdown: List<RoadTypeBreakdownDto> = emptyList(),
+    val elevationGainM: Double? = null,
+    val elevationLossM: Double? = null,
     val points: List<TrackPoint>
 )
 
@@ -33,7 +42,8 @@ data class GraphSegment(
     val streetName: String,
     val lengthM: Double,
     val coveredRatio: Double,
-    val points: List<TrackPoint>
+    val points: List<TrackPoint>,
+    val highway: String? = null
 )
 
 data class GraphNode(
@@ -49,7 +59,8 @@ data class GraphEdge(
     val to: String,
     val lengthM: Double,
     val coveredRatio: Double,
-    val points: List<TrackPoint>
+    val points: List<TrackPoint>,
+    val highway: String? = null
 ) {
     val uncoveredLengthM: Double
         get() = lengthM * (1.0 - coveredRatio.coerceIn(0.0, 1.0))

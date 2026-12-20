@@ -50,6 +50,12 @@
   - Supports live SSE streaming via `GET /api/v1/routes/optimize/stream` (`onChunk` every 50 segments + cooperative `isCancelled` abort on client disconnect), custom route re-evaluation (`POST /api/v1/routes/evaluate` with parameterized WKT), and mode-aware GPX export (`GET /api/v1/routes/optimize/gpx`).
 
 ### 2.4 Mobile: Dart + Flutter
-- **State Management:** Riverpod (compile-safe, testable, idiomatic Dart).
+- **State Management:** `ValueNotifier` + local widget state (lightweight, zero extra boilerplate).
 - **Location:** `geolocator` package for live GPS streams.
-- **Maps:** `flutter_map` (OpenStreetMap tiles, works offline/locally without proprietary API keys).
+- **Maps:** `flutter_map` (OpenStreetMap tiles with visible `SimpleAttributionLayer`, works locally without proprietary API keys).
+
+### 2.5 Observability & Error Handling
+- **`RequestLoggingFilter`:** Propagates/generates `X-Request-Id` into SLF4J `MDC` (`requestId`), logs `/api/**` method, path, status, and latency, and flags slow requests (`>= 1000 ms`).
+- **`GlobalExceptionHandler`:** `@RestControllerAdvice` returning structured JSON `ApiErrorResponse` (`400` / `404` / `500`) and suppressing noisy SSE client-disconnect errors.
+- **`DatabaseStatsHealthIndicator`:** Exposes live `activities`, `cities`, and `streetSegments` counts under `/actuator/health`.
+- **Logging:** Console + rolling file output (`./data/logs/streets-tracker.log`, 10 MB × 7 days, 100 MB cap) and Micrometer/Prometheus metrics tagged with `application: streets-tracker`.

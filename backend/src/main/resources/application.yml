@@ -35,6 +35,21 @@ streets-tracker:
     enabled: true
     dir: ./batch/upload
 
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{requestId:-}] %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{requestId:-}] %logger{36} - %msg%n"
+  file:
+    name: ./data/logs/streets-tracker.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7
+      total-size-cap: 100MB
+  level:
+    root: INFO
+    com.streetstracker: INFO
+
 management:
   endpoints:
     web:
@@ -43,3 +58,8 @@ management:
   endpoint:
     health:
       show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: streets-tracker

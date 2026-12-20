@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import '../app_config.dart';
 import '../models/street_coverage.dart';
+import '../services/street_cache.dart';
 import '../widgets/empty_state.dart';
 class StreetCheckPage extends StatefulWidget {
   const StreetCheckPage({super.key});
@@ -259,6 +260,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
         if (current != null) current.streetId,
         ...nearby.map((s) => s.streetId),
       ];
+      OfflineStreetCache.save(nearby);
       setState(() {
         _hasChecked = true;
         _currentStreet = current;
@@ -521,6 +523,40 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                                   );
                                 },
                               ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_currentStreet != null && _currentStreet!.coveredRatio >= 0.75)
+                      Positioned(
+                        top: 10,
+                        left: 12,
+                        right: 12,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: _currentStreet!.coveredRatio >= 0.99
+                                  ? Colors.green.shade800.withValues(alpha: 0.92)
+                                  : Colors.amber.shade900.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _currentStreet!.coveredRatio >= 0.99 ? Icons.check_circle : Icons.flag_circle,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _currentStreet!.coveredRatio >= 0.99
+                                      ? '${_currentStreet!.streetName} — Completed (100%)!'
+                                      : '${_currentStreet!.streetName} — Almost done (${(_currentStreet!.coveredRatio * 100).round()}%, ${_currentStreet!.remainingLengthM.round()} m left)',
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                ),
+                              ],
                             ),
                           ),
                         ),

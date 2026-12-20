@@ -16,6 +16,7 @@ import com.streetstracker.osm.JobStatusDto
 import com.streetstracker.osm.MirrorHealthDto
 import com.streetstracker.osm.OsmImportService
 import com.streetstracker.osm.PbfCountryStatusDto
+import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -36,6 +37,11 @@ data class AdminTasksDto(
     val batchImport: BatchUploadStatusDto,
     val overpassMirrors: List<MirrorHealthDto> = emptyList(),
     val pbfCountries: List<PbfCountryStatusDto> = emptyList()
+)
+
+data class ResolveDuplicateRequest(
+    val keepId: Long,
+    val deleteId: Long
 )
 
 @RestController
@@ -218,4 +224,211 @@ class AdminController(
     @PostMapping("/tasks/recalculate/stop")
     fun stopRecalculate(): RecalculateStatusDto =
         streetCoverageService.stopRecalculate()
+
+    @GetMapping("/logs")
+    fun tailLogs(
+        @RequestParam(defaultValue = "200") lines: Int,
+        @RequestParam(required = false) level: String?
+    ): Map<String, Any> {
+        val safeLines = lines.coerceIn(10, 1000)
+        val logPath = java.nio.file.Path.of("./data/logs/streets-tracker.log")
+        if (!java.nio.file.Files.isRegularFile(logPath)) {
+            return mapOf("path" to logPath.toString(), "lines" to emptyList<String>())
+        }
+        val allLines = java.nio.file.Files.readAllLines(logPath)
+        val levelFilter = level?.trim()?.uppercase()?.takeIf { it.isNotEmpty() && it != "ALL" }
+        val filtered = if (levelFilter != null) {
+            allLines.filter { it.contains(" $levelFilter ") }
+        } else {
+            allLines
+        }
+        return mapOf(
+            "path" to logPath.toString(),
+            "lines" to filtered.takeLast(safeLines)
+        )
+    }
+
+    @GetMapping("/activities/duplicates")
+    fun findDuplicateActivities(): List<Map<String, Any?>> =
+        jdbcTemplate.query(
+            """
+            SELECT
+                a1.id AS id1, a1.name AS name1, a1.started_at AS started1, a1.distance_m AS dist1,
+                a2.id AS id2, a2.name AS name2, a2.started_at AS started2, a2.distance_m AS dist2
+            FROM activities a1
+            JOIN activities a2
+              ON a1.id < a2.id
+             AND a1.started_at IS NOT NULL
+             AND a2.started_at IS NOT NULL
+             AND ABS(EXTRACT(EPOCH FROM (a1.started_at - a2.started_at))) <= 60
+             AND (
+                 a1.distance_m IS NULL OR a2.distance_m IS NULL OR a1.distance_m = 0 OR a2.distance_m = 0
+                 OR ABS(a1.distance_m - a2.distance_m) / GREATEST(a1.distance_m, a2.distance_m) <= 0.15
+             )
+            ORDER BY a1.started_at DESC
+            LIMIT 200
+            """.trimIndent()
+        ) { rs, _ ->
+            mapOf(
+                "id1" to rs.getLong("id1"),
+                "name1" to rs.getString("name1"),
+                "startedAt1" to rs.getTimestamp("started1")?.toInstant()?.toString(),
+                "distanceKm1" to (rs.getObject("dist1") as? Number)?.let { it.toDouble() / 1000.0 },
+                "id2" to rs.getLong("id2"),
+                "name2" to rs.getString("name2"),
+                "startedAt2" to rs.getTimestamp("started2")?.toInstant()?.toString(),
+                "distanceKm2" to (rs.getObject("dist2") as? Number)?.let { it.toDouble() / 1000.0 }
+            )
+        }
+
+    @PostMapping("/activities/duplicates/resolve")
+    fun resolveDuplicateActivity(@RequestBody request: ResolveDuplicateRequest): ResponseEntity<Map<String, Any>> {
+        if (request.keepId == request.deleteId) {
+            return ResponseEntity.badRequest().body(mapOf("error" to "keepId and deleteId must be different"))
+        }
+        val keepExists = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM activities WHERE id = ?",
+            Int::class.java,
+            request.keepId
+        ) ?: 0
+        if (keepExists == 0) {
+            return ResponseEntity.status(404).body(mapOf("error" to "Kept activity ${request.keepId} not found"))
+        }
+        val deleted = activityService.deleteActivities(listOf(request.deleteId))
+        return ResponseEntity.ok(
+            mapOf(
+                "keptId" to request.keepId,
+                "deletedId" to request.deleteId,
+                "deleted" to deleted
+            )
+        )
+    }
+
+    @PostMapping("/activities/backfill-names")
+    fun backfillGenericActivityNames(): Map<String, Int> {
+        val rows = jdbcTemplate.query(
+            """
+            SELECT id, name, activity_type, started_at
+            FROM activities
+            WHERE name IS NULL
+               OR TRIM(name) = ''
+               OR LOWER(name) LIKE 'tcx %'
+               OR LOWER(name) = 'fit activity'
+               OR LOWER(name) = 'gpx activity'
+               OR LOWER(name) = 'untitled'
+            """.trimIndent()
+        ) { rs, _ ->
+            Triple(
+                rs.getLong("id"),
+                rs.getString("name"),
+                (rs.getString("activity_type") to rs.getTimestamp("started_at")?.toInstant())
+            )
+        }
+        var updated = 0
+        for ((id, rawName, meta) in rows) {
+            val (type, startedAt) = meta
+            val suggested = com.streetstracker.gpx.ActivityNameGenerator.suggestName(rawName, type, startedAt)
+            if (!suggested.isNullOrBlank() && suggested != rawName) {
+                jdbcTemplate.update("UPDATE activities SET name = ? WHERE id = ?", suggested, id)
+                updated++
+            }
+        }
+        return mapOf("scanned" to rows.size, "updated" to updated)
+    }
+
+    @GetMapping("/cities/anomalies")
+    fun cityAnomalies(): List<Map<String, Any?>> =
+        jdbcTemplate.query(
+            """
+            SELECT city_id, city_name, country, total_streets, covered_streets, total_length_m
+            FROM city_coverage_summary
+            WHERE total_streets <= 5 OR total_length_m >= 2000000.0
+            ORDER BY total_length_m DESC
+            """.trimIndent()
+        ) { rs, _ ->
+            mapOf(
+                "cityId" to rs.getLong("city_id"),
+                "cityName" to rs.getString("city_name"),
+                "country" to rs.getString("country"),
+                "totalStreets" to rs.getInt("total_streets"),
+                "coveredStreets" to rs.getInt("covered_streets"),
+                "totalKm" to Math.round((rs.getDouble("total_length_m") / 1000.0) * 10.0) / 10.0,
+                "reason" to if (rs.getDouble("total_length_m") >= 2_000_000.0) "Very large boundary (> 2000 km)" else "Very few streets (<= 5)"
+            )
+        }
+
+    @GetMapping("/stats/overview")
+    fun statsOverview(): Map<String, Any> {
+        val byYear = jdbcTemplate.query(
+            """
+            SELECT
+                EXTRACT(YEAR FROM started_at)::int AS yr,
+                COUNT(*)::int AS cnt,
+                COALESCE(SUM(COALESCE(distance_m, 0.0)), 0.0) / 1000.0 AS km
+            FROM activities
+            WHERE started_at IS NOT NULL
+            GROUP BY yr
+            ORDER BY yr DESC
+            """.trimIndent()
+        ) { rs, _ ->
+            mapOf(
+                "year" to rs.getInt("yr"),
+                "activities" to rs.getInt("cnt"),
+                "distanceKm" to Math.round(rs.getDouble("km") * 10.0) / 10.0
+            )
+        }
+        val byCountry = jdbcTemplate.query(
+            """
+            SELECT
+                COALESCE(NULLIF(TRIM(country), ''), 'Unknown') AS country,
+                COUNT(*)::int AS cities,
+                SUM(total_streets)::int AS total_streets,
+                SUM(covered_streets)::int AS covered_streets,
+                COALESCE(SUM(covered_length_m), 0.0) / 1000.0 AS covered_km,
+                COALESCE(SUM(total_length_m), 0.0) / 1000.0 AS total_km
+            FROM city_coverage_summary
+            GROUP BY COALESCE(NULLIF(TRIM(country), ''), 'Unknown')
+            ORDER BY covered_streets DESC
+            """.trimIndent()
+        ) { rs, _ ->
+            mapOf(
+                "country" to rs.getString("country"),
+                "cities" to rs.getInt("cities"),
+                "totalStreets" to rs.getInt("total_streets"),
+                "coveredStreets" to rs.getInt("covered_streets"),
+                "coveredKm" to Math.round(rs.getDouble("covered_km") * 10.0) / 10.0,
+                "totalKm" to Math.round(rs.getDouble("total_km") * 10.0) / 10.0
+            )
+        }
+        val activeDays = jdbcTemplate.queryForList(
+            "SELECT DISTINCT DATE(started_at) FROM activities WHERE started_at IS NOT NULL ORDER BY 1 DESC",
+            java.sql.Date::class.java
+        ).map { it.toLocalDate() }
+        var currentStreak = 0
+        var longestStreak = 0
+        var run = 0
+        var prev: java.time.LocalDate? = null
+        val today = java.time.LocalDate.now()
+        for (d in activeDays) {
+            if (prev == null) {
+                run = 1
+                if (d == today || d == today.minusDays(1)) currentStreak = 1
+            } else if (prev.minusDays(1) == d) {
+                run++
+                if (currentStreak > 0 && d >= today.minusDays(currentStreak.toLong() + 1)) currentStreak = run
+            } else {
+                if (run > longestStreak) longestStreak = run
+                run = 1
+            }
+            if (run > longestStreak) longestStreak = run
+            prev = d
+        }
+        return mapOf(
+            "activeDays" to activeDays.size,
+            "currentStreakDays" to currentStreak,
+            "longestStreakDays" to longestStreak,
+            "byYear" to byYear,
+            "byCountry" to byCountry
+        )
+    }
 }

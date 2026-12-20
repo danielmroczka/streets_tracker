@@ -40,6 +40,7 @@ class _CityMapPageState extends State<CityMapPage> {
   bool _showCompleted = true;
   bool _showInProgress = false;
   bool _showUnwalked = false;
+  bool _showHeatmap = false;
   List<String> _unwalkedStreets = const [];
   String? _selectedStreetName;
   List<List<LatLng>> _highlightedStreetSegments = const [];
@@ -475,6 +476,29 @@ class _CityMapPageState extends State<CityMapPage> {
                                       ),
                                     ],
                                   ),
+                                if (_showHeatmap && (_inProgressLines.isNotEmpty || _unwalkedLines.isNotEmpty))
+                                  CircleLayer(
+                                    circles: [
+                                      for (final line in _inProgressLines)
+                                        if (line.isNotEmpty)
+                                          CircleMarker(
+                                            point: line[line.length ~/ 2],
+                                            radius: 38,
+                                            useRadiusInMeter: true,
+                                            color: Colors.amber.withValues(alpha: 0.22),
+                                            borderStrokeWidth: 0,
+                                          ),
+                                      for (final line in _unwalkedLines)
+                                        if (line.isNotEmpty)
+                                          CircleMarker(
+                                            point: line[line.length ~/ 2],
+                                            radius: 48,
+                                            useRadiusInMeter: true,
+                                            color: Colors.red.withValues(alpha: 0.22),
+                                            borderStrokeWidth: 0,
+                                          ),
+                                    ],
+                                  ),
                                 PolylineLayer(
                                   polylines: [
                                     if (_showUnwalked)
@@ -554,6 +578,12 @@ class _CityMapPageState extends State<CityMapPage> {
                                     selected: _showUnwalked,
                                     selectedColor: Colors.red.shade700.withValues(alpha: 0.25),
                                     onSelected: (v) => setState(() => _showUnwalked = v),
+                                  ),
+                                  FilterChip(
+                                    label: const Text('Heatmap', style: TextStyle(fontSize: 12)),
+                                    selected: _showHeatmap,
+                                    selectedColor: Colors.deepOrange.withValues(alpha: 0.25),
+                                    onSelected: (v) => setState(() => _showHeatmap = v),
                                   ),
                                 ],
                               ),
@@ -1012,224 +1042,6 @@ class _CityMapPageState extends State<CityMapPage> {
                         );
                       },
                     ),
-    );
-  }
-}
-
-class _CityTimelineSheet extends StatefulWidget {
-  final String cityName;
-  final int cityId;
-  final String apiBaseUrl;
-
-  const _CityTimelineSheet({
-    required this.cityName,
-    required this.cityId,
-    required this.apiBaseUrl,
-  });
-
-  @override
-  State<_CityTimelineSheet> createState() => _CityTimelineSheetState();
-}
-
-class _CityTimelineSheetState extends State<_CityTimelineSheet> {
-  bool _loading = true;
-  String? _error;
-  List<({String date, int count, int cumCount, double distKm, double cumDistKm})> _points = const [];
-  int _selectedIndex = 0;
-  Timer? _playTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTimeline();
-  }
-
-  @override
-  void dispose() {
-    _playTimer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _loadTimeline() async {
-    try {
-      final res = await sharedHttpClient.get(
-        Uri.parse('${widget.apiBaseUrl}/cities/${widget.cityId}/timeline'),
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        final raw = jsonDecode(res.body) as List<dynamic>;
-        final parsed = raw
-            .map((e) {
-              final m = e as Map<String, dynamic>;
-              return (
-                date: m['date'].toString(),
-                count: (m['activitiesCount'] as num?)?.toInt() ?? 0,
-                cumCount: (m['cumulativeActivities'] as num?)?.toInt() ?? 0,
-                distKm: (m['distanceKm'] as num?)?.toDouble() ?? 0.0,
-                cumDistKm: (m['cumulativeDistanceKm'] as num?)?.toDouble() ?? 0.0,
-              );
-            })
-            .toList();
-        setState(() {
-          _points = parsed;
-          _selectedIndex = parsed.isEmpty ? 0 : parsed.length - 1;
-          _loading = false;
-        });
-      } else {
-        setState(() {
-          _error = 'Failed to load timeline (${res.statusCode})';
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'Error: $e';
-        _loading = false;
-      });
-    }
-  }
-
-  void _togglePlay() {
-    if (_playTimer != null) {
-      _playTimer?.cancel();
-      setState(() => _playTimer = null);
-      return;
-    }
-    if (_points.length <= 1) return;
-    if (_selectedIndex >= _points.length - 1) {
-      setState(() => _selectedIndex = 0);
-    }
-    final timer = Timer.periodic(const Duration(milliseconds: 220), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
-      if (_selectedIndex >= _points.length - 1) {
-        t.cancel();
-        setState(() => _playTimer = null);
-      } else {
-        setState(() => _selectedIndex++);
-      }
-    });
-    setState(() => _playTimer = timer);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.65,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.timeline, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${widget.cityName} — Timeline',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                if (_points.length > 1)
-                  IconButton.filledTonal(
-                    icon: Icon(_playTimer != null ? Icons.pause : Icons.play_arrow),
-                    tooltip: _playTimer != null ? 'Pause' : 'Play',
-                    onPressed: _togglePlay,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_loading)
-              const Expanded(child: Center(child: CircularProgressIndicator()))
-            else if (_error != null)
-              Expanded(child: Center(child: Text(_error!, style: const TextStyle(color: Colors.red))))
-            else if (_points.isEmpty)
-              const Expanded(child: Center(child: Text('No dated activities in this city yet.')))
-            else ...[
-              Builder(builder: (context) {
-                final pt = _points[_selectedIndex];
-                final totalCumDist = _points.last.cumDistKm;
-                final progress = totalCumDist > 0 ? (pt.cumDistKm / totalCumDist).clamp(0.0, 1.0) : 0.0;
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(pt.date, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                            Text('${(progress * 100).toStringAsFixed(1)}% of total km', style: const TextStyle(fontSize: 12)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(value: progress, minHeight: 6),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 6,
-                          children: [
-                            Text('That day: ${pt.count} act • ${pt.distKm.toStringAsFixed(2)} km', style: const TextStyle(fontSize: 12)),
-                            Text('Cumulative: ${pt.cumCount} act • ${pt.cumDistKm.toStringAsFixed(2)} km', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-              if (_points.length > 1)
-                Slider(
-                  min: 0,
-                  max: (_points.length - 1).toDouble(),
-                  divisions: _points.length - 1,
-                  value: _selectedIndex.toDouble(),
-                  label: _points[_selectedIndex].date,
-                  onChanged: (v) {
-                    _playTimer?.cancel();
-                    setState(() {
-                      _playTimer = null;
-                      _selectedIndex = v.round();
-                    });
-                  },
-                ),
-              const SizedBox(height: 4),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: _points.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final pt = _points[index];
-                    final selected = index == _selectedIndex;
-                    return ListTile(
-                      dense: true,
-                      selected: selected,
-                      onTap: () {
-                        _playTimer?.cancel();
-                        setState(() {
-                          _playTimer = null;
-                          _selectedIndex = index;
-                        });
-                      },
-                      title: Text(pt.date, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Day: +${pt.count} act (${pt.distKm.toStringAsFixed(2)} km)', style: const TextStyle(fontSize: 11)),
-                      trailing: Text(
-                        '${pt.cumCount} act • ${pt.cumDistKm.toStringAsFixed(1)} km',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

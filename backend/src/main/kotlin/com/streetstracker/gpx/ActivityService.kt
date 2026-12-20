@@ -376,6 +376,43 @@ class ActivityService(
         }, userId, safeLimit, safeOffset)
     }
 
+    fun trimActivitySpikes(id: Long, maxJumpKm: Double = 20.0): Map<String, Any> {
+        val rawPts = getActivityTrack(id, tolerance = 0.00001)
+        if (rawPts.size < 2) return mapOf("activityId" to id, "removedPoints" to 0, "remainingPoints" to rawPts.size)
+        val maxJumpM = maxJumpKm.coerceIn(1.0, 500.0) * 1000.0
+        val kept = mutableListOf(rawPts.first())
+        var removed = 0
+        for (i in 1 until rawPts.size) {
+            val prev = kept.last()
+            val cur = rawPts[i]
+            val dLat = Math.toRadians(cur.lat - prev.lat)
+            val dLon = Math.toRadians(cur.lon - prev.lon)
+            val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(prev.lat)) * Math.cos(Math.toRadians(cur.lat)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2)
+            val distM = 6_371_000.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+            if (distM > maxJumpM) {
+                removed++
+            } else {
+                kept.add(cur)
+            }
+        }
+        if (removed > 0 && kept.size >= 2) {
+            val wkt = "LINESTRING(${kept.joinToString(",") { "${it.lon} ${it.lat}" }})"
+            jdbcTemplate.update(
+                """
+                UPDATE activities
+                SET geom = ST_GeomFromText(?, 4326),
+                    distance_m = ST_Length(ST_GeomFromText(?, 4326)::geography)
+                WHERE id = ?
+                """.trimIndent(),
+                wkt, wkt, id
+            )
+            lifeMapCache.clear()
+        }
+        return mapOf("activityId" to id, "removedPoints" to removed, "remainingPoints" to kept.size)
+    }
+
     fun getActivityTrack(id: Long, tolerance: Double = 0.00005): List<TrackPoint> {
         val safeTolerance = tolerance.coerceIn(0.00001, 0.005)
         val sql = """

@@ -40,6 +40,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   final Set<int> _loadingTracks = {};
   bool _batchScheduled = false;
   final Set<int> _pendingBatchIds = {};
+  int _pageSize = (int.tryParse(loadPref('activity_list_default_limit') ?? '') ?? 50).clamp(20, 1000);
 
   void _ensureTrackLoaded(int activityId) {
     if (_trackCache.containsKey(activityId) || _loadingTracks.contains(activityId)) return;
@@ -89,6 +90,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   void initState() {
     super.initState();
     _loadActivities();
+    _syncPageSizeFromConfig();
     if (widget.initialActivityId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -147,13 +149,27 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     });
   }
 
+  Future<void> _syncPageSizeFromConfig() async {
+    try {
+      final res = await http.get(Uri.parse('$apiBaseUrl/admin/config'));
+      if (res.statusCode == 200 && mounted) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final limit = (json['activityListDefaultLimit'] as num?)?.toInt();
+        if (limit != null && limit >= 20 && limit <= 1000 && limit != _pageSize) {
+          savePref('activity_list_default_limit', '$limit');
+          setState(() => _pageSize = limit);
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> _loadActivities() async {
     setState(() {
       _loading = true;
       _statusMessage = null;
     });
     try {
-      final qp = <String, String>{'limit': '50'};
+      final qp = <String, String>{'limit': '$_pageSize'};
       if (_filterFrom != null) qp['from'] = _fmtDate(_filterFrom!);
       if (_filterTo != null) qp['to'] = _fmtDate(_filterTo!);
       final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp);
@@ -190,7 +206,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     if (_loading || _loadingMore || !_hasMore) return;
     setState(() => _loadingMore = true);
     try {
-      final qp = <String, String>{'limit': '50', 'offset': _activities.length.toString()};
+      final qp = <String, String>{'limit': '$_pageSize', 'offset': _activities.length.toString()};
       if (_filterFrom != null) qp['from'] = _fmtDate(_filterFrom!);
       if (_filterTo != null) qp['to'] = _fmtDate(_filterTo!);
       final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp);

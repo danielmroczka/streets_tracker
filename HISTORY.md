@@ -322,3 +322,32 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Saved/restored last `Start` coordinates before mounting `FlutterMap` in `RoutePlannerPage`, bordered the mode dropdown, widened the distance slider, clarified `StreetCheckPage` initial empty state, shortened multi-language country names & added filter avatar/padding in `CitiesPage`, removed duplicate moon icon in `AdminPage`, and added visible `© OpenStreetMap contributors` attribution on `Street Check`, `Routes`, and `LifeMap`.
 - **Release `v0.8.0` (build `8`):**
   - Bumped version across `mobile/pubspec.yaml`, `mobile/lib/app_config.dart`, `backend/src/main/kotlin/com/streetstracker/api/AppVersionController.kt`, and added `v0.8.0` entry to `mobile/lib/data/release_notes.dart`.
+- **Dependency Upgrades, Security & Cleanup (`backend/`, `mobile/`):**
+  - Upgraded Kotlin plugins from `2.3.0` to `2.3.21` and `springdoc-openapi-starter-webmvc-ui` from `2.8.4` to `2.10.2` in `backend/build.gradle`.
+  - Upgraded `cupertino_icons` from `^1.0.8` to `^2.0.0` in `mobile/pubspec.yaml`.
+  - Removed the last forbidden `!!` in `GeofabrikPbfService.startDownload` and parameterized `ST_SimplifyPreserveTopology(ss.geom, ?)` in `RouteOptimizerService.getWalkedSegmentsNear`.
+  - Removed ~216 lines of dead `_CityTimelineSheet` code from `mobile/lib/city_map_page.dart`.
+- **Logging & Monitoring (`backend/`):**
+  - Added `RequestLoggingFilter` (`X-Request-Id` propagation, SLF4J MDC `requestId`, slow-request `>= 1000 ms` warnings, and 4xx/5xx logging).
+  - Added `GlobalExceptionHandler` (`@RestControllerAdvice`) returning structured `ApiErrorResponse` JSON (`400`/`404`/`500`) and quietly ignoring expected SSE client disconnects.
+  - Added `DatabaseStatsHealthIndicator` (`/actuator/health` reporting activity, city, and street segment counts), enabled Actuator liveness/readiness probes & `application=streets-tracker` metric tag, and configured rolling log files (`./data/logs/streets-tracker.log`, 10 MB × 7 days, 100 MB cap) with `[%X{requestId:-}]` pattern in `application.yml`.
+  - Added `ObservabilityTest` unit tests and removed unused `LoggerFactory` import from `StreetCoverageDtos.kt`.
+- **Route Modes Intensive Stress Test (`RouteModesStressTest.kt`, `PLAN.md`):**
+  - Added 5-scenario quantitative benchmark covering all 6 routing modes (`complete`, `no_repeat`, `local`, `point_to_point`, `complete_n`, `complete_city`), variant diversity (V0–V9), pairwise Jaccard similarity, Bielany-like split-arterial topology, and 90%-finished city stubs; recorded full results and 6 root-cause algorithmic improvement proposals in `PLAN.md` (Phase 8).
+- **Documentation Sync (`README.md`, `ARCHITECTURE.md`):**
+  - Expanded `README.md` (`v0.8.0`) with full feature overview, upgraded tech stack versions, observability/diagnostics section, `CODING_GUIDELINES.md` link, and quick test commands.
+  - Updated `ARCHITECTURE.md` with the current state-management approach and new observability layer (`RequestLoggingFilter`, `GlobalExceptionHandler`, `DatabaseStatsHealthIndicator`, rolling logs).
+- **Roadmap Expansion (`PLAN.md`):**
+  - Added Phase 9 with proposed new features covering route planning & live alerts, historical coverage snapshots & gamification, duplicate merger / log viewer / GPS spike trimmer maintenance tools, and CI/offline/ADR enhancements.
+- **Phase 8 & Phase 9 Implementation (`backend/`, `mobile/`, `.github/`, `docs/`):**
+  - Implemented all 6 Phase 8 Route Mode improvements (`RouteModeStrategy.kt`, `RouteOptimizerService.kt`) verified by `RouteModesStressTest`: `point_to_point` budget-slack scaling (`1.09 → 5.24 km`), street-level completion bonuses for `complete`, `finishInRingBonus` for `local` (`0 → 3` completed), nearby cul-de-sac priority for `complete_n` (Bielany `N=4`: `825m → 106m`), global nearest-uncovered chaining for `complete_city` (Bielany `4.84 → 4.02 km`, `58.4% → 70.3% new`), and sharper mode separation (Jaccard `0.69–0.75 → 0.55–0.59`).
+  - Added `.github/workflows/ci.yml`, `docs/adr/0002-route-optimizer-strategies.md`, Flyway `V9__saved_routes_and_snapshots.sql` (`saved_routes` + `city_coverage_snapshots` auto-upsert), Admin log viewer (`GET /api/v1/admin/logs` + modal), Admin duplicate activity scanner (`GET /api/v1/admin/activities/duplicates` + dialog), GPS spike trimmer (`POST /api/v1/activities/{id}/trim-spikes` + `LifeMap` button), and one-click `Loop` button in `RoutePlannerPage`.
+  - Added `GET/POST/DELETE /api/v1/routes/saved`, `POST /api/v1/admin/activities/backfill-names`, `GET /api/v1/admin/cities/anomalies`, `GET /api/v1/admin/stats/overview` (streaks, year-in-review, country summary) with dialogs in `AdminPage`, `Heatmap` overlay on `CityMapPage`, `Almost done` / `Completed` banner alerts & `OfflineStreetCache` in `StreetCheckPage`, and `docs/strava-free-sync.md`.
+- **New Tests (`backend/`, `mobile/`):**
+  - Added tests for `saved_routes` endpoints in `RouteControllerTest.kt` and `trimActivitySpikes` in `ActivityServiceTest.kt`.
+  - Added `mobile/test/new_features_test.dart` covering `OfflineStreetCache`, `CityMapPage` actions, `LifeMapPage` anomaly button, and `StravaSyncPage` disabled unconfigured buttons.
+- **Remaining TODOs Completed (`backend/`, `mobile/`, `PLAN.md`):**
+  - Added `POST /api/v1/admin/activities/duplicates/resolve` in `AdminController` (with `400`/`404` validation and coverage-safe deletion via `ActivityService.deleteActivities`) and interactive `Keep #1` / `Keep #2` buttons in `AdminPage`'s Duplicate Activities dialog.
+  - Aligned `RuntimeConfigService` default `activityListDefaultLimit` to `50` and updated `ActivitiesPage` to read and background-sync the page size from `/admin/config` (cached in `prefs`).
+  - Added `RoadTypeBreakdownDto` (`streets.highway` distribution by length) plus optional `elevationGainM`/`elevationLossM` fields in `OptimalRouteDto` / `RouteOptimizerService` and rendered road-type chips (and elevation when present) in `RoutePlannerPage`'s report card.
+  - Added `AdminControllerTest.kt` covering `/logs`, `/activities/duplicates`, `/activities/duplicates/resolve`, `/activities/backfill-names`, `/cities/anomalies`, and `/stats/overview` (including streak calculation), plus a `buildRoadTypeBreakdown` test in `RouteControllerTest.kt`.

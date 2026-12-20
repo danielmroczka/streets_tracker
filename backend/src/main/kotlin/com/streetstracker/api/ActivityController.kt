@@ -64,6 +64,12 @@ class ActivityController(
         return activityService.getActivityTracksBatch(parsedIds, tolerance)
     }
 
+    @PostMapping("/{id}/trim-spikes")
+    fun trimSpikes(
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = "20.0") maxJumpKm: Double
+    ): Map<String, Any> = activityService.trimActivitySpikes(id, maxJumpKm)
+
     @GetMapping("/{id}/track")
     fun track(
         @PathVariable id: Long,

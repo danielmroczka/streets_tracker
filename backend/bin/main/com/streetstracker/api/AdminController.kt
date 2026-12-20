@@ -218,4 +218,60 @@ class AdminController(
     @PostMapping("/tasks/recalculate/stop")
     fun stopRecalculate(): RecalculateStatusDto =
         streetCoverageService.stopRecalculate()
+
+    @GetMapping("/logs")
+    fun tailLogs(
+        @RequestParam(defaultValue = "200") lines: Int,
+        @RequestParam(required = false) level: String?
+    ): Map<String, Any> {
+        val safeLines = lines.coerceIn(10, 1000)
+        val logPath = java.nio.file.Path.of("./data/logs/streets-tracker.log")
+        if (!java.nio.file.Files.isRegularFile(logPath)) {
+            return mapOf("path" to logPath.toString(), "lines" to emptyList<String>())
+        }
+        val allLines = java.nio.file.Files.readAllLines(logPath)
+        val levelFilter = level?.trim()?.uppercase()?.takeIf { it.isNotEmpty() && it != "ALL" }
+        val filtered = if (levelFilter != null) {
+            allLines.filter { it.contains(" $levelFilter ") }
+        } else {
+            allLines
+        }
+        return mapOf(
+            "path" to logPath.toString(),
+            "lines" to filtered.takeLast(safeLines)
+        )
+    }
+
+    @GetMapping("/activities/duplicates")
+    fun findDuplicateActivities(): List<Map<String, Any?>> =
+        jdbcTemplate.query(
+            """
+            SELECT
+                a1.id AS id1, a1.name AS name1, a1.started_at AS started1, a1.distance_m AS dist1,
+                a2.id AS id2, a2.name AS name2, a2.started_at AS started2, a2.distance_m AS dist2
+            FROM activities a1
+            JOIN activities a2
+              ON a1.id < a2.id
+             AND a1.started_at IS NOT NULL
+             AND a2.started_at IS NOT NULL
+             AND ABS(EXTRACT(EPOCH FROM (a1.started_at - a2.started_at))) <= 60
+             AND (
+                 a1.distance_m IS NULL OR a2.distance_m IS NULL OR a1.distance_m = 0 OR a2.distance_m = 0
+                 OR ABS(a1.distance_m - a2.distance_m) / GREATEST(a1.distance_m, a2.distance_m) <= 0.15
+             )
+            ORDER BY a1.started_at DESC
+            LIMIT 200
+            """.trimIndent()
+        ) { rs, _ ->
+            mapOf(
+                "id1" to rs.getLong("id1"),
+                "name1" to rs.getString("name1"),
+                "startedAt1" to rs.getTimestamp("started1")?.toInstant()?.toString(),
+                "distanceKm1" to (rs.getObject("dist1") as? Number)?.let { it.toDouble() / 1000.0 },
+                "id2" to rs.getLong("id2"),
+                "name2" to rs.getString("name2"),
+                "startedAt2" to rs.getTimestamp("started2")?.toInstant()?.toString(),
+                "distanceKm2" to (rs.getObject("dist2") as? Number)?.let { it.toDouble() / 1000.0 }
+            )
+        }
 }
