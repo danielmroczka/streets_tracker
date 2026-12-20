@@ -380,3 +380,10 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Learning Mode Improvements (`backend/`):**
   - Added mode-aware reward scoring (`computeScore`) excluding unavoidable `deadEndReturnKm`, adaptive exploration decay (`0.20 → 0.12 → 0.05` by sample count), and `POST /api/v1/routes/learning/feedback` for explicit thumbs-up/down reinforcement.
   - Added rich context buckets (`density:coverage`, e.g., `town:mid`), same-point A/B baseline comparison in `RouteOptimizerService`, offline trainer test (`RouteLearningOfflineTrainerTest.kt`), and 👍/👎 feedback buttons in `RoutePlannerPage`.
+- **Single-Command Docker Compose Deployment (`docker-compose.yml`, `backend/Dockerfile`, `mobile/Dockerfile`, `mobile/nginx.conf`):**
+  - Added multi-stage Dockerfiles for `backend` (Spring Boot JAR) and `frontend` (Flutter Web built with same-origin `API_URL=/api/v1` behind nginx with SSE-safe `/api/` proxying to `http://backend:8080/api/`), plus Postgres healthcheck and `depends_on` ordering so `docker compose up -d --build` starts the entire stack in one command.
+- **Performance Fix for `/api/v1/routes/walked-segments` (`RouteOptimizerService.kt`, `route_planner_page.dart`):**
+  - Added `ss.geom && ST_MakeEnvelope(...)` geometry GiST index pre-filter before `::geography` distance check and replaced `ST_SimplifyPreserveTopology` with `ST_Simplify` to eliminate 1–2s slow queries.
+  - Switched `RoutePlannerPage._loadWalkedSegments` to a single-pass `tolerance: 0.00008` load with coarser `cacheKey` (`~110m`) so panning across dense areas stops cancelling in-flight loads and rendering stale segments.
+- **Fix Infinite Dead-End Bridge Loop (`RouteOptimizerService.kt`):**
+  - Stopped the main routing loop immediately when `shortestPathToNearestUncovered` returns a bridge containing no unvisited uncovered edges (`coveredRatio < 0.9`), preventing routes in `complete_radius`/`complete_city` from bouncing up to the 150 km safety cap (`147.93 km`).

@@ -333,7 +333,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             const Distance().as(LengthUnit.Meter, LatLng(startLat, startLon), LatLng(endLat, endLon)) * 0.65 + 1500.0,
           )
         : 2500.0;
-    final cacheKey = '${lat.toStringAsFixed(4)},${lon.toStringAsFixed(4)},${radiusM.round()}';
+    final cacheKey = '${lat.toStringAsFixed(3)},${lon.toStringAsFixed(3)},${radiusM.round()}';
     if (_walkedCacheKey == cacheKey && _walkedSegments.isNotEmpty) return;
     _walkedCacheKey = cacheKey;
     final gen = ++_walkedLoadGen;
@@ -360,7 +360,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             'radiusM': radiusM.round().toString(),
             'limit': limit.toString(),
             'offset': offset.toString(),
-            'tolerance': '0.0002',
+            'tolerance': '0.00008',
           },
         );
         final res = await sharedHttpClient.get(uri);
@@ -382,40 +382,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         if (raw.length < limit) break;
       }
 
-      // Stage 2: refine walked roads with higher precision (skip when too many segments to avoid UI freeze)
-      if (mounted && _showWalkedRoads && gen == _walkedLoadGen && loaded.isNotEmpty && loaded.length <= 800) {
-        final fineSegments = <List<LatLng>>[];
-        int fineOffset = 0;
-        while (mounted && _showWalkedRoads && gen == _walkedLoadGen && fineOffset < maxSegments) {
-          final fineUri = Uri.parse('${widget.apiBaseUrl}/routes/walked-segments').replace(
-            queryParameters: {
-              'lat': lat.toString(),
-              'lon': lon.toString(),
-              'radiusM': radiusM.round().toString(),
-              'limit': nextBatch.toString(),
-              'offset': fineOffset.toString(),
-              'tolerance': '0.00005',
-            },
-          );
-          final fineRes = await sharedHttpClient.get(fineUri);
-          if (fineRes.statusCode != 200 || !mounted || !_showWalkedRoads || gen != _walkedLoadGen) break;
-          final raw = jsonDecode(fineRes.body) as List<dynamic>;
-          if (raw.isEmpty) break;
-          final chunk = raw
-              .map((line) => (line as List<dynamic>)
-                  .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
-                  .toList())
-              .where((line) => line.length >= 2)
-              .toList();
-          if (chunk.isEmpty) break;
-          fineSegments.addAll(chunk);
-          fineOffset += raw.length;
-          if (raw.length < nextBatch) break;
-        }
-        if (mounted && _showWalkedRoads && gen == _walkedLoadGen && fineSegments.isNotEmpty) {
-          setState(() => _walkedSegments = fineSegments);
-        }
-      }
+      // Single-pass load with balanced tolerance avoids redundant Stage 2 requests
+      // and keeps Walked roads responsive when panning across dense areas.
     } catch (_) {
     } finally {
       if (mounted && gen == _walkedLoadGen) {

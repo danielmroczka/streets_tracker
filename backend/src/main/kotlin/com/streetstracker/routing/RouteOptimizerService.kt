@@ -187,11 +187,14 @@ class RouteOptimizerService(
         val safeLimit = limit.coerceIn(50, 1500)
         val safeOffset = offset.coerceAtLeast(0)
         val safeTolerance = tolerance.coerceIn(0.000005, 0.001)
+        val dLat = clampedRadius / 111_320.0
+        val dLon = clampedRadius / (111_320.0 * cos(lat * PI / 180.0).coerceAtLeast(0.2))
         val sql = """
-            SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ss.geom, ?)) AS geojson
+            SELECT ST_AsGeoJSON(ST_Simplify(ss.geom, ?)) AS geojson
             FROM street_segments ss
             JOIN street_coverage sc ON sc.segment_id = ss.id
             WHERE sc.covered_ratio >= 0.5
+              AND ss.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)
               AND ST_DWithin(
                   ss.geom::geography,
                   ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
@@ -204,6 +207,10 @@ class RouteOptimizerService(
             sql,
             { rs, _ -> parseLineStringGeoJson(rs.getString("geojson")) },
             safeTolerance,
+            lon - dLon,
+            lat - dLat,
+            lon + dLon,
+            lat + dLat,
             lon,
             lat,
             clampedRadius,
@@ -374,6 +381,8 @@ class RouteOptimizerService(
         }
         val dStartCache = HashMap<String, Double>()
         val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
+        var lastBridgeKey: String? = null
+        var noProgressBridges = 0
         for (step in 0 until maxSteps) {
             if (isCancelled?.invoke() == true) break
             val candidates = adjacency[currentKey].orEmpty()
@@ -463,6 +472,14 @@ class RouteOptimizerService(
                     startBiasMultiplier = strategy.bridgeStartBiasMultiplier
                 )
                 if (bridge.isEmpty()) break
+                val bridgeKey = bridge.joinToString("->") { it.edgeKey }
+                if (bridgeKey == lastBridgeKey) {
+                    noProgressBridges++
+                    if (noProgressBridges >= 2) break
+                } else {
+                    lastBridgeKey = bridgeKey
+                    noProgressBridges = 0
+                }
                 for (edge in bridge) {
                     if (isCancelled?.invoke() == true) break
                     recordEdge(edge, updateLocalRing = true)
