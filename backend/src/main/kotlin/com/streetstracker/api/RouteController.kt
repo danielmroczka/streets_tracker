@@ -33,7 +33,8 @@ class RouteController(
         @RequestParam(defaultValue = "0") variant: Int,
         @RequestParam(required = false) waypoints: String?,
         @RequestParam(defaultValue = "complete") mode: String,
-        @RequestParam(required = false) targetStreets: Int?
+        @RequestParam(required = false) targetStreets: Int?,
+        @RequestParam(required = false) radiusMeters: Double?
     ): OptimalRouteDto =
         routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -44,7 +45,8 @@ class RouteController(
             variant = variant,
             waypoints = parseWaypoints(waypoints),
             mode = mode,
-            targetStreets = targetStreets
+            targetStreets = targetStreets,
+            radiusMeters = radiusMeters
         )
 
     @GetMapping("/walked-segments")
@@ -79,7 +81,8 @@ class RouteController(
         @RequestParam(defaultValue = "0") variant: Int,
         @RequestParam(required = false) waypoints: String?,
         @RequestParam(defaultValue = "complete") mode: String,
-        @RequestParam(required = false) targetStreets: Int?
+        @RequestParam(required = false) targetStreets: Int?,
+        @RequestParam(required = false) radiusMeters: Double?
     ): SseEmitter {
         val emitter = SseEmitter(120_000L)
         val cancelled = AtomicBoolean(false)
@@ -116,6 +119,7 @@ class RouteController(
                     waypoints = parseWaypoints(waypoints),
                     mode = mode,
                     targetStreets = targetStreets,
+                    radiusMeters = radiusMeters,
                     onChunk = { chunk ->
                         sendSafe("chunk", mapOf("routeSegments" to chunk))
                     },
@@ -145,7 +149,8 @@ class RouteController(
         @RequestParam(defaultValue = "0") variant: Int,
         @RequestParam(required = false) waypoints: String?,
         @RequestParam(defaultValue = "complete") mode: String,
-        @RequestParam(required = false) targetStreets: Int?
+        @RequestParam(required = false) targetStreets: Int?,
+        @RequestParam(required = false) radiusMeters: Double?
     ): ResponseEntity<String> {
         val route = routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -156,7 +161,8 @@ class RouteController(
             variant = variant,
             waypoints = parseWaypoints(waypoints),
             mode = mode,
-            targetStreets = targetStreets
+            targetStreets = targetStreets,
+            radiusMeters = radiusMeters
         )
         val gpx = routeOptimizerService.toGpx(route)
         val rawCity = routeOptimizerService.findNearestCityName(startLat, startLon) ?: "route"

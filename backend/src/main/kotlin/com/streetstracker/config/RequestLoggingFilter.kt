@@ -40,6 +40,10 @@ class RequestLoggingFilter : OncePerRequestFilter() {
 
         MDC.put(MDC_REQUEST_ID, requestId)
         response.setHeader(REQUEST_ID_HEADER, requestId)
+        response.setHeader("X-Content-Type-Options", "nosniff")
+        response.setHeader("X-Frame-Options", "DENY")
+        response.setHeader("Cross-Origin-Opener-Policy", "same-origin")
+        response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin")
 
         val startNanos = System.nanoTime()
         try {

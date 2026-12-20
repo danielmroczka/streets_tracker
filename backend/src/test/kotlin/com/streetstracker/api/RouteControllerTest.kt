@@ -19,6 +19,7 @@ class RouteControllerTest {
     private var lastMode: String? = null
     private var lastVariant: Int? = null
     private var lastTargetStreets: Int? = null
+    private var lastRadiusMeters: Double? = null
     private var lastWaypoints: List<TrackPoint> = emptyList()
 
     private val stubService = object : RouteOptimizerService(JdbcTemplate(), ObjectMapper()) {
@@ -32,12 +33,14 @@ class RouteControllerTest {
             waypoints: List<TrackPoint>,
             mode: String,
             targetStreets: Int?,
+            radiusMeters: Double?,
             onChunk: ((List<RouteSegmentDto>) -> Unit)?,
             isCancelled: (() -> Boolean)?
         ): OptimalRouteDto {
             lastMode = mode
             lastVariant = variant
             lastTargetStreets = targetStreets
+            lastRadiusMeters = radiusMeters
             lastWaypoints = waypoints
             return OptimalRouteDto(
                 totalDistanceKm = 4.8,
@@ -113,5 +116,15 @@ class RouteControllerTest {
         assertEquals(0.7, breakdown[0].lengthKm)
         assertEquals("footway", breakdown[1].roadType)
         assertEquals(30, breakdown[1].pct)
+    }
+
+    @Test
+    fun `GET optimize forwards complete_radius and radiusMeters`() {
+        mockMvc.get("/api/v1/routes/optimize?startLat=50.04&startLon=19.83&mode=complete_radius&radiusMeters=650")
+            .andExpect {
+                status { isOk() }
+            }
+        assertEquals("complete_radius", lastMode)
+        assertEquals(650.0, lastRadiusMeters)
     }
 }

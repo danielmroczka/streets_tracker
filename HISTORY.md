@@ -358,3 +358,11 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Updated `RoutePlannerPage` to render dead-end return segments in a distinct amber color (`Colors.orangeAccent.shade200`, `3.5px`) and added `Dead-end return` to the map legend.
 - **Android APK / File Download (`mobile/`):**
   - Added a lightweight `MethodChannel('com.streetstracker/launcher')` handler in `MainActivity.kt` (`Intent.ACTION_VIEW`) and updated `gpx_downloader_stub.dart` so tapping `Download Android APK` (or GPX export) on Android opens the download URL in the system browser instead of only copying it to the clipboard.
+- **Roadmap (`PLAN.md`):**
+  - Added a future evaluation item for `Fill local area` (`local`) scoring: scaling `finishInRingBonus` by `streetRemainingUncoveredM` and benchmarking it in `RouteModesStressTest` against long out-and-back arterials.
+- **Complete Radius Mode (`backend/`, `mobile/`):**
+  - Added `CompleteRadiusStrategy` (`mode = complete_radius`) with optional `radiusMeters` (`100–5000 m`, default `500 m`) in `RouteModeStrategy`, `RouteOptimizerService`, and `RouteController` (`/optimize`, `/optimize/stream`, `/optimize/gpx`). Ignores `End` and km limits, treating border segments outside the radius strictly as connectors.
+  - Added `Complete radius` mode option, `Radius (m)` input, disabled km limit, SSE streaming, and a live `CircleLayer` area outline around `Start` in `RoutePlannerPage`.
+- **Lighthouse Baseline Fixes (`backend/`, `mobile/`):**
+  - Added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, and `Referrer-Policy: strict-origin-when-cross-origin` headers in `RequestLoggingFilter.kt`.
+  - Added `mobile/web/robots.txt` (fixes invalid `robots.txt` fallback across all 7 routes, SEO `91 → 100`), updated `index.html` description/referrer meta tags, and stopped `_initCurrentLocation()` in `RoutePlannerPage` from calling `Geolocator.requestPermission()` automatically on page load.

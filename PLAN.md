@@ -152,6 +152,7 @@ High-value additions aligned with the local-first PostGIS + Spring Boot + Flutte
 - [x] **Live Turn-by-Turn & "Almost Done" Voice/Banner Alerts in `Street Check`:** Displays a live banner when the current street is `>= 75%` covered (amber) or `>= 99%` completed (green).
 - [x] **Saved Routes Library:** Added Flyway `V9__saved_routes_and_snapshots.sql` plus `GET/POST/DELETE /api/v1/routes/saved` REST API in `RouteController`.
 - [x] **Elevation & Surface Profile in Route Report:** Added `RoadTypeBreakdownDto` (`streets.highway` breakdown sorted by length) plus optional `elevationGainM`/`elevationLossM` fields in `OptimalRouteDto`, computed in `RouteOptimizerService` and rendered in the `Routes` report card.
+- [ ] **Refine `Fill local area` (`local`) Remaining-Distance Heuristic:** Evaluate scaling `finishInRingBonus` by `streetRemainingUncoveredM` instead of a flat bonus for any started street (`streetCurrentRatio > 0.05`), so short nearby streets win over long out-and-back arterials (e.g., `Orla` vs. `Sokola`/`Zakręt`/`Puszczyków`/`Jemiołuszek`). Benchmark both variants in `RouteModesStressTest` before changing default scoring.
 
 ### Analytics, Gamification & Historical Tracking
 - [x] **Historical Coverage Snapshots Table (`city_coverage_snapshots`):** Added table in `V9__saved_routes_and_snapshots.sql` and automatic upsert inside `StreetCoverageService.refreshCityCoverageSummaryView()`.

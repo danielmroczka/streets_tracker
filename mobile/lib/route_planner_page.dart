@@ -39,6 +39,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   final _targetKmController = TextEditingController(text: '5.0');
   final _targetStreetsController = TextEditingController(text: '10');
   int _targetStreets = 10;
+  final _radiusMetersController = TextEditingController(text: '500');
+  int _radiusMeters = 500;
   final _mapController = MapController();
 
   double _targetKm = 5.0;
@@ -126,10 +128,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
 
   Future<void> _initCurrentLocation() async {
     try {
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
+      final permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
         return;
       }
@@ -214,6 +213,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _endDisplayController.dispose();
     _targetKmController.dispose();
     _targetStreetsController.dispose();
+    _radiusMetersController.dispose();
     _autocompleteTimer?.cancel();
     _walkedPanDebounce?.cancel();
     _optimizeClient?.close();
@@ -540,17 +540,20 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         'variant': _variant.toString(),
         'mode': _optimizeMode,
         if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
+        if (_optimizeMode == 'complete_radius') 'radiusMeters': '$_radiusMeters',
         if (_waypoints.isNotEmpty)
           'waypoints': _waypoints
               .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')
               .join(';'),
-        if (endLat != null && endLon != null) ...{
+        if (_optimizeMode != 'complete_radius' && endLat != null && endLon != null) ...{
           'endLat': endLat.toString(),
           'endLon': endLon.toString(),
         },
       };
 
-      final useStream = _optimizeMode == 'complete_city' || (_optimizeMode == 'complete_n' && _targetStreets >= 25);
+      final useStream = _optimizeMode == 'complete_city' ||
+          _optimizeMode == 'complete_radius' ||
+          (_optimizeMode == 'complete_n' && _targetStreets >= 25);
       if (useStream) {
         final streamUri = Uri.parse('${widget.apiBaseUrl}/routes/optimize/stream')
             .replace(queryParameters: queryParams);
@@ -935,9 +938,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                       ? 'Shortest point-to-point route maximizing covered streets'
                                       : _optimizeMode == 'complete_n'
                                           ? 'Closes N streets from Start (km limit & End are suggestions)'
-                                          : _optimizeMode == 'complete_city'
-                                              ? 'Beta: Closes all remaining streets in the current city, minimizing distance'
-                                              : 'Strongly avoids already-walked segments and backtracking',
+                                          : _optimizeMode == 'complete_radius'
+                                              ? 'Closes all remaining streets within the chosen radius (no End, no km limit)'
+                                              : _optimizeMode == 'complete_city'
+                                                  ? 'Beta: Closes all remaining streets in the current city, minimizing distance'
+                                                  : 'Strongly avoids already-walked segments and backtracking',
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
@@ -987,6 +992,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   ),
                                 ),
                                 DropdownMenuItem(
+                                  value: 'complete_radius',
+                                  child: Tooltip(
+                                    message: 'Closes all remaining streets within the chosen radius (no End, no km limit)',
+                                    child: Text('Complete radius', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
+                                DropdownMenuItem(
                                   value: 'complete_city',
                                   child: Tooltip(
                                     message: 'Beta: Closes all remaining streets in the current city, minimizing distance',
@@ -1022,6 +1034,28 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 final parsed = int.tryParse(v.trim());
                                 if (parsed != null && parsed > 0) {
                                   _targetStreets = parsed.clamp(1, 5000);
+                                }
+                              },
+                            ),
+                          ),
+                        if (_optimizeMode == 'complete_radius')
+                          SizedBox(
+                            width: 84,
+                            child: TextField(
+                              controller: _radiusMetersController,
+                              keyboardType: TextInputType.number,
+                              style: const TextStyle(fontSize: 13),
+                              decoration: const InputDecoration(
+                                labelText: 'Radius',
+                                suffixText: 'm',
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              ),
+                              onChanged: (v) {
+                                final parsed = int.tryParse(v.trim());
+                                if (parsed != null && parsed >= 100) {
+                                  setState(() => _radiusMeters = parsed.clamp(100, 5000));
                                 }
                               },
                             ),
@@ -1079,7 +1113,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         },
                         child: TextField(
                           controller: _targetKmController,
-                          enabled: _optimizeMode != 'complete_n' && _optimizeMode != 'complete_city',
+                          enabled: _optimizeMode != 'complete_n' &&
+                              _optimizeMode != 'complete_city' &&
+                              _optimizeMode != 'complete_radius',
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                           decoration: const InputDecoration(
@@ -1109,7 +1145,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         max: 50.0,
                         divisions: 99,
                         label: '${_targetKm.toStringAsFixed(1)} km',
-                        onChanged: (_optimizeMode == 'complete_n' || _optimizeMode == 'complete_city')
+                        onChanged: (_optimizeMode == 'complete_n' ||
+                                _optimizeMode == 'complete_city' ||
+                                _optimizeMode == 'complete_radius')
                             ? null
                             : (v) => setState(() {
                                   _targetKm = v;
@@ -1344,6 +1382,24 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             ))
                         .toList(),
                   ),
+                if (_optimizeMode == 'complete_radius')
+                  Builder(builder: (_) {
+                    final sLat = double.tryParse(_startLatController.text.trim());
+                    final sLon = double.tryParse(_startLonController.text.trim());
+                    if (sLat == null || sLon == null) return const SizedBox.shrink();
+                    return CircleLayer(
+                      circles: [
+                        CircleMarker(
+                          point: LatLng(sLat, sLon),
+                          radius: _radiusMeters.toDouble(),
+                          useRadiusInMeter: true,
+                          color: Colors.lightBlueAccent.withValues(alpha: 0.12),
+                          borderColor: Colors.lightBlueAccent,
+                          borderStrokeWidth: 2,
+                        ),
+                      ],
+                    );
+                  }),
                 if (_routeSegments.isNotEmpty)
                   PolylineLayer(
                     polylines: _routeSegments
@@ -1804,6 +1860,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                         'variant': _variant.toString(),
                                         'mode': _optimizeMode,
                                         if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
+                                        if (_optimizeMode == 'complete_radius') 'radiusMeters': '$_radiusMeters',
                                         if (_waypoints.isNotEmpty)
                                           'waypoints': _waypoints
                                               .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')

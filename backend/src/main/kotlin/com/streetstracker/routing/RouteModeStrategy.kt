@@ -287,6 +287,14 @@ internal class CompleteCityStrategy : CompleteNStreetsStrategy(modeKey = "comple
     override val bridgePartialCoveredMultiplier = 2.0
 }
 
+internal class CompleteRadiusStrategy : CompleteNStreetsStrategy(modeKey = "complete_radius") {
+    // Chain all uncovered streets inside the chosen radius with no km limit and no end point
+    override val preferCloseToStart = true
+    override val bridgeStartBiasMultiplier = 0.0
+    override val bridgeRepetitionMultiplier = 4.0
+    override val bridgePartialCoveredMultiplier = 2.0
+}
+
 internal object RouteModeStrategies {
     private val strategies: Map<String, RouteModeStrategy> = listOf(
         CompleteStreetsStrategy(),
@@ -294,7 +302,8 @@ internal object RouteModeStrategies {
         FillLocalAreaStrategy(),
         PointToPointStrategy(),
         CompleteNStreetsStrategy(),
-        CompleteCityStrategy()
+        CompleteCityStrategy(),
+        CompleteRadiusStrategy()
     ).associateBy { it.modeKey }
 
     fun resolve(mode: String): RouteModeStrategy =

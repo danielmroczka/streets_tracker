@@ -43,16 +43,21 @@ class RouteOptimizerService(
         waypoints: List<TrackPoint> = emptyList(),
         mode: String = "complete",
         targetStreets: Int? = null,
+        radiusMeters: Double? = null,
         onChunk: ((List<RouteSegmentDto>) -> Unit)? = null,
         isCancelled: (() -> Boolean)? = null
     ): OptimalRouteDto {
         val maxRouteKm = runtimeConfigService?.getRouteMaxKm() ?: 50.0
         val clampedTargetKm = targetKm.coerceIn(0.5, maxRouteKm)
-        val hasExplicitEnd = endLat != null && endLon != null
-        val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, endLat, endLon) else 0.0
         val normalizedInputMode = mode.trim().lowercase()
+        val isCompleteRadius = normalizedInputMode == "complete_radius"
         val isCompleteCity = normalizedInputMode == "complete_city"
-        val isCompleteN = normalizedInputMode == "complete_n" || isCompleteCity
+        val isCompleteN = normalizedInputMode == "complete_n" || isCompleteCity || isCompleteRadius
+        val effectiveEndLat = if (isCompleteRadius) null else endLat
+        val effectiveEndLon = if (isCompleteRadius) null else endLon
+        val hasExplicitEnd = effectiveEndLat != null && effectiveEndLon != null
+        val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, effectiveEndLat, effectiveEndLon) else 0.0
+        val clampedAreaRadiusM = if (isCompleteRadius) (radiusMeters ?: 500.0).coerceIn(100.0, 5000.0) else null
         val cityIncompleteCount = if (isCompleteCity) {
             runCatching {
                 val cityId = jdbcTemplate.query(
@@ -78,10 +83,14 @@ class RouteOptimizerService(
         } else null
         val requestedStreets = if (isCompleteCity) {
             (cityIncompleteCount ?: 50).coerceIn(1, 5000)
+        } else if (isCompleteRadius) {
+            5000
         } else {
             (targetStreets ?: 5).coerceIn(1, 5000)
         }
-        val searchRadiusM = if (hasExplicitEnd) {
+        val searchRadiusM = if (isCompleteRadius && clampedAreaRadiusM != null) {
+            clampedAreaRadiusM + 150.0
+        } else if (hasExplicitEnd) {
             max(max(1500.0, clampedTargetKm * 650.0), directDistM * 0.65 + 1500.0)
         } else if (isCompleteN) {
             max(6500.0, (requestedStreets * 150.0).coerceAtMost(25000.0))
@@ -89,27 +98,46 @@ class RouteOptimizerService(
             max(1500.0, (clampedTargetKm * 450.0).coerceAtMost(6500.0))
         }
 
-        val centerLat = if (endLat != null) (startLat + endLat) / 2.0 else startLat
-        val centerLon = if (endLon != null) (startLon + endLon) / 2.0 else startLon
+        val centerLat = if (effectiveEndLat != null) (startLat + effectiveEndLat) / 2.0 else startLat
+        val centerLon = if (effectiveEndLon != null) (startLon + effectiveEndLon) / 2.0 else startLon
 
-        val segments = loadSegmentsNear(
+        val rawSegments = loadSegmentsNear(
             lat = centerLat,
             lon = centerLon,
             radiusMeters = searchRadiusM,
             orderLat = centerLat,
             orderLon = centerLon
         )
+        val segments = if (isCompleteRadius && clampedAreaRadiusM != null) {
+            // Keep border segments strictly as connectors (coveredRatio = 1.0) so new work stays inside the radius
+            rawSegments.map { seg ->
+                val mid = if (seg.points.isNotEmpty()) seg.points[seg.points.size / 2] else null
+                val inside = mid != null && haversineMeters(startLat, startLon, mid.lat, mid.lon) <= clampedAreaRadiusM
+                if (inside) seg else seg.copy(coveredRatio = 1.0)
+            }
+        } else {
+            rawSegments
+        }
+        val radiusTargetStreets = if (isCompleteRadius && clampedAreaRadiusM != null) {
+            segments.filter { it.coveredRatio < 0.9 && it.streetName.isNotBlank() }
+                .map { it.streetName }
+                .distinct()
+                .size
+                .coerceAtLeast(1)
+        } else {
+            if (isCompleteCity) requestedStreets else targetStreets
+        }
         return optimizeFromSegments(
             segments = segments,
             startLat = startLat,
             startLon = startLon,
             targetKm = clampedTargetKm,
-            endLat = endLat,
-            endLon = endLon,
+            endLat = effectiveEndLat,
+            endLon = effectiveEndLon,
             variant = variant,
             waypoints = waypoints,
             mode = mode,
-            targetStreets = if (isCompleteCity) requestedStreets else targetStreets,
+            targetStreets = radiusTargetStreets,
             onChunk = onChunk,
             isCancelled = isCancelled
         )
