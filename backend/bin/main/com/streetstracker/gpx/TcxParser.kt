@@ -86,8 +86,9 @@ class TcxParser {
         }
         reader.close()
 
+        val genericName = activityType?.let { "TCX $it" }
         return ParsedGpx(
-            name = activityType?.let { "TCX $it" },
+            name = ActivityNameGenerator.suggestName(genericName, activityType, startedAt),
             activityType = activityType,
             startedAt = startedAt,
             points = points
