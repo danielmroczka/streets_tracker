@@ -16,7 +16,7 @@ docker compose up -d --build
 ```
 - **Frontend:** `http://localhost:3000`
 - **Backend / Swagger UI:** `http://localhost:8080/swagger-ui.html`
-- **Prometheus:** `http://localhost:9090` | **Grafana:** `http://localhost:3001` (`admin` / `admin`)
+- **Prometheus:** `http://localhost:9090` | **Grafana (optional profile):** `docker compose --profile monitoring up -d grafana` → `http://localhost:3001` (`admin` / `admin`)
 
 ## 1. Local Infrastructure (PostgreSQL + PostGIS only)
 Start the database container:
