@@ -43,9 +43,9 @@ logging:
     name: ./data/logs/streets-tracker.log
   logback:
     rollingpolicy:
-      max-file-size: 10MB
-      max-history: 7
-      total-size-cap: 100MB
+      max-file-size: 20MB
+      max-history: 14
+      total-size-cap: 200MB
   level:
     root: INFO
     com.streetstracker: INFO
@@ -63,3 +63,10 @@ management:
   metrics:
     tags:
       application: streets-tracker
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5, 0.95, 0.99
+      slo:
+        http.server.requests: 50ms, 100ms, 250ms, 500ms, 1s, 2s, 5s

@@ -393,3 +393,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added atomic `.tmp` → `.json` writes with automatic `.bak` backup recovery and PostgreSQL backup table (`V10__route_learning_profiles.sql`) so learned weights survive accidental file deletion or corruption.
 - **Stop Multi-Step Bridge Cycles (`RouteOptimizerService.kt`):**
   - Replaced single-previous `lastBridgeKey` check with `seenBridgeKeys` set plus a `stepsSinceNewWork >= 40` circuit breaker so A→B→A→B cycles in `complete_radius`/`complete_city` can never inflate routes to ~150 km.
+- **Observability & Performance Profiling (`application.yml`, `monitoring/prometheus.yml`):**
+  - Enabled Micrometer HTTP latency histograms, `p50`/`p95`/`p99` percentiles, and SLO buckets (`50ms`–`5s`), increased rolling log retention (`20MB` × `14d`, `200MB` cap), and updated Prometheus to scrape `backend:8080` every `10s`.
+- **Prevent Long Outbound Tails in `complete_radius` (`RouteOptimizerService.kt`):**
+  - Kept segments touching `radius + 35 m` as targets only when their midpoint stays within `radius + 100 m`, preventing long arterials like `Obrony Tyńca` from pulling the route far outside the chosen circle.
