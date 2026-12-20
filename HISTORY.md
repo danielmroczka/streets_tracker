@@ -370,3 +370,5 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added `RouteLearningService` persisting online contextual weights (`newRewardMultiplier`, `repetitionMultiplier`, `completionBonusMultiplier`, `proximityMultiplier`) per `(mode, densityBucket)` (`rural` / `town` / `city`) to `./data/route_learning.json`.
   - Integrated optional `learningMode` into `RouteModeStrategy`, `RouteOptimizerService`, and `RouteController` (`/optimize`, `/optimize/stream`, `/optimize/gpx`) plus `GET /api/v1/routes/learning/stats` and `DELETE /api/v1/routes/learning/reset`.
   - Added `Learn` toggle chip and learned-profiles dialog in `RoutePlannerPage`, plus `RouteLearningServiceTest.kt`.
+- **`complete_radius` Boundary Coverage Fix (`backend/`):**
+  - Changed `RouteOptimizerService` radius filtering from midpoint-only to any-vertex matching with a `+35 m` border grace margin (and `+350 m` connector search buffer) so streets entering/exiting the circle (e.g., border streets and `Rędzina`) are included and completed smoothly instead of being dropped.
