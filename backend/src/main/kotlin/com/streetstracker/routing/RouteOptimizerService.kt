@@ -22,7 +22,8 @@ import kotlin.math.sqrt
 class RouteOptimizerService(
     private val jdbcTemplate: JdbcTemplate,
     private val objectMapper: ObjectMapper,
-    private val runtimeConfigService: RuntimeConfigService? = null
+    private val runtimeConfigService: RuntimeConfigService? = null,
+    private val routeLearningService: RouteLearningService? = null
 ) {
 
     private val segmentGeometryCache: MutableMap<Long, List<TrackPoint>> =
@@ -44,6 +45,7 @@ class RouteOptimizerService(
         mode: String = "complete",
         targetStreets: Int? = null,
         radiusMeters: Double? = null,
+        learningMode: Boolean = false,
         onChunk: ((List<RouteSegmentDto>) -> Unit)? = null,
         isCancelled: (() -> Boolean)? = null
     ): OptimalRouteDto {
@@ -127,7 +129,13 @@ class RouteOptimizerService(
         } else {
             if (isCompleteCity) requestedStreets else targetStreets
         }
-        return optimizeFromSegments(
+        val densityBucket = routeLearningService?.classifyDensity(segments.size) ?: "town"
+        val activeWeights = if (learningMode) {
+            routeLearningService?.suggestWeights(mode, densityBucket, explore = true)
+        } else {
+            null
+        }
+        val result = optimizeFromSegments(
             segments = segments,
             startLat = startLat,
             startLon = startLon,
@@ -138,9 +146,14 @@ class RouteOptimizerService(
             waypoints = waypoints,
             mode = mode,
             targetStreets = radiusTargetStreets,
+            learnedWeights = activeWeights,
             onChunk = onChunk,
             isCancelled = isCancelled
         )
+        if (learningMode && activeWeights != null && result.totalDistanceKm > 0.0) {
+            routeLearningService?.recordObservation(mode, densityBucket, activeWeights, result)
+        }
+        return result
     }
 
     fun getWalkedSegmentsNear(
@@ -193,6 +206,7 @@ class RouteOptimizerService(
         waypoints: List<TrackPoint> = emptyList(),
         mode: String = "complete",
         targetStreets: Int? = null,
+        learnedWeights: LearnedWeights? = null,
         onChunk: ((List<RouteSegmentDto>) -> Unit)? = null,
         isCancelled: (() -> Boolean)? = null
     ): OptimalRouteDto {
@@ -399,7 +413,8 @@ class RouteOptimizerService(
                         isImmediateUTurn = isImmediateUTurn,
                         jitterScale = if (variant > 0) 1.0 + variant.coerceAtMost(20) * 1.5 else 1.0,
                         streetRemainingUncoveredM = streetRemUnc,
-                        streetCurrentRatio = streetCurRatio
+                        streetCurrentRatio = streetCurRatio,
+                        learnedWeights = learnedWeights
                     )
                 )
                 if (score > bestScore) {

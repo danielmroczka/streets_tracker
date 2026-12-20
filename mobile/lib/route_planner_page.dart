@@ -41,6 +41,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   int _targetStreets = 10;
   final _radiusMetersController = TextEditingController(text: '500');
   int _radiusMeters = 500;
+  bool _learningMode = loadPref('route_learning_mode') == 'true';
   final _mapController = MapController();
 
   double _targetKm = 5.0;
@@ -541,6 +542,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         'mode': _optimizeMode,
         if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
         if (_optimizeMode == 'complete_radius') 'radiusMeters': '$_radiusMeters',
+        if (_learningMode) 'learningMode': 'true',
         if (_waypoints.isNotEmpty)
           'waypoints': _waypoints
               .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')
@@ -733,6 +735,54 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       );
       _selectedStreetName = null;
     });
+  }
+
+  Future<void> _openLearningStatsDialog() async {
+    try {
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/routes/learning/stats'));
+      if (!mounted || res.statusCode != 200) return;
+      var profiles = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text('Learning Mode Profiles (${profiles.length})'),
+            content: SizedBox(
+              width: 560,
+              height: 320,
+              child: profiles.isEmpty
+                  ? const Center(child: Text('No learned profiles yet. Calculate routes with Learn enabled to start adapting weights.'))
+                  : ListView.separated(
+                      itemCount: profiles.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final p = profiles[i];
+                        final w = (p['weights'] as Map<String, dynamic>?) ?? {};
+                        final newW = ((w['newRewardMultiplier'] as num?)?.toDouble() ?? 1.0).toStringAsFixed(2);
+                        final repW = ((w['repetitionMultiplier'] as num?)?.toDouble() ?? 1.0).toStringAsFixed(2);
+                        final compW = ((w['completionBonusMultiplier'] as num?)?.toDouble() ?? 1.0).toStringAsFixed(2);
+                        return ListTile(
+                          dense: true,
+                          title: Text('${p['mode']} • ${p['densityBucket']} (${p['samples']} samples)'),
+                          subtitle: Text('best=${p['bestScore']} • new=$newW • rep=$repW • close=$compW', style: const TextStyle(fontSize: 11)),
+                        );
+                      },
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  await http.delete(Uri.parse('${widget.apiBaseUrl}/routes/learning/reset'));
+                  setDialogState(() => profiles = []);
+                },
+                child: const Text('Reset'),
+              ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
+          ),
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> _evaluateCustomRoute() async {
@@ -1066,6 +1116,29 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           onSelected: (_) => setState(() => _pickMode = _pickMode == 'waypoint' ? 'start' : 'waypoint'),
                           visualDensity: VisualDensity.compact,
                         ),
+                        IconButton(
+                          icon: Icon(
+                            Icons.psychology,
+                            size: 20,
+                            color: _learningMode ? Theme.of(context).colorScheme.primary : null,
+                          ),
+                          tooltip: _learningMode
+                              ? 'Learning mode ON (tap to disable)'
+                              : 'Learning mode: adapts scoring weights per mode and area density',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            final next = !_learningMode;
+                            setState(() => _learningMode = next);
+                            savePref('route_learning_mode', '$next');
+                          },
+                        ),
+                        if (_learningMode)
+                          IconButton(
+                            icon: const Icon(Icons.insights, size: 18),
+                            tooltip: 'View learned routing weights',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _openLearningStatsDialog,
+                          ),
                         IconButton(
                           icon: const Icon(Icons.loop, size: 18),
                           tooltip: 'Set End equal to Start for a round-trip loop',
@@ -1861,6 +1934,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                         'mode': _optimizeMode,
                                         if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
                                         if (_optimizeMode == 'complete_radius') 'radiusMeters': '$_radiusMeters',
+        if (_learningMode) 'learningMode': 'true',
                                         if (_waypoints.isNotEmpty)
                                           'waypoints': _waypoints
                                               .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')

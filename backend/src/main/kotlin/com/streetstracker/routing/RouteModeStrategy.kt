@@ -23,7 +23,8 @@ internal data class EdgeScoringContext(
     val isImmediateUTurn: Boolean = false,
     val jitterScale: Double = 1.0,
     val streetRemainingUncoveredM: Double = 0.0,
-    val streetCurrentRatio: Double = 0.0
+    val streetCurrentRatio: Double = 0.0,
+    val learnedWeights: LearnedWeights? = null
 )
 
 internal interface RouteModeStrategy {
@@ -65,13 +66,17 @@ internal abstract class BaseRouteModeStrategy : RouteModeStrategy {
         deadEndMultiplier: Double = 3.0,
         sameStreetBonusValue: Double = 500.0
     ): Double {
+        val w = ctx.learnedWeights
+        val wNew = w?.newRewardMultiplier ?: 1.0
+        val wRep = w?.repetitionMultiplier ?: 1.0
+        val wComp = w?.completionBonusMultiplier ?: 1.0
         val edge = ctx.edge
         val hasNewWork = !ctx.alreadyInRoute && edge.uncoveredLengthM > 0.0
         val newReward = if (hasNewWork) edge.uncoveredLengthM else 0.0
         val repetitionPenalty = when {
-            ctx.alreadyInRoute -> edge.lengthM * repetitionMultiplier
-            edge.coveredRatio >= 0.9 -> edge.lengthM * repetitionMultiplier
-            else -> edge.lengthM * edge.coveredRatio * partialRepetitionMultiplier
+            ctx.alreadyInRoute -> edge.lengthM * repetitionMultiplier * wRep
+            edge.coveredRatio >= 0.9 -> edge.lengthM * repetitionMultiplier * wRep
+            else -> edge.lengthM * edge.coveredRatio * partialRepetitionMultiplier * wRep
         }
         val uTurnPenalty = if (ctx.isImmediateUTurn) edge.lengthM * uTurnMultiplier else 0.0
         val sameStreetBonus = if (hasNewWork && edge.streetName.isNotBlank() && edge.streetName == ctx.lastStreetName) {
@@ -82,14 +87,14 @@ internal abstract class BaseRouteModeStrategy : RouteModeStrategy {
         } else 0.0
         val nearCompletionBonus = if (hasNewWork) {
             when {
-                edge.coveredRatio in 0.5..0.99 -> nearCompletionBonusHigh
-                edge.coveredRatio in 0.2..0.5 -> nearCompletionBonusMid
+                edge.coveredRatio in 0.5..0.99 -> nearCompletionBonusHigh * wComp
+                edge.coveredRatio in 0.2..0.5 -> nearCompletionBonusMid * wComp
                 else -> 0.0
             }
         } else 0.0
         val jitter = if (ctx.rng != null) ctx.rng.nextDouble() * jitterRange * ctx.jitterScale else 0.0
 
-        return newReward * newRewardMultiplier +
+        return newReward * newRewardMultiplier * wNew +
             sameStreetBonus +
             nearCompletionBonus -
             repetitionPenalty -

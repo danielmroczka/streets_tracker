@@ -34,6 +34,7 @@ class RouteControllerTest {
             mode: String,
             targetStreets: Int?,
             radiusMeters: Double?,
+            learningMode: Boolean,
             onChunk: ((List<RouteSegmentDto>) -> Unit)?,
             isCancelled: (() -> Boolean)?
         ): OptimalRouteDto {

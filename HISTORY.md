@@ -366,3 +366,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Lighthouse Baseline Fixes (`backend/`, `mobile/`):**
   - Added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, and `Referrer-Policy: strict-origin-when-cross-origin` headers in `RequestLoggingFilter.kt`.
   - Added `mobile/web/robots.txt` (fixes invalid `robots.txt` fallback across all 7 routes, SEO `91 → 100`), updated `index.html` description/referrer meta tags, and stopped `_initCurrentLocation()` in `RoutePlannerPage` from calling `Geolocator.requestPermission()` automatically on page load.
+- **Route Learning Mode MVP (`backend/`, `mobile/`):**
+  - Added `RouteLearningService` persisting online contextual weights (`newRewardMultiplier`, `repetitionMultiplier`, `completionBonusMultiplier`, `proximityMultiplier`) per `(mode, densityBucket)` (`rural` / `town` / `city`) to `./data/route_learning.json`.
+  - Integrated optional `learningMode` into `RouteModeStrategy`, `RouteOptimizerService`, and `RouteController` (`/optimize`, `/optimize/stream`, `/optimize/gpx`) plus `GET /api/v1/routes/learning/stats` and `DELETE /api/v1/routes/learning/reset`.
+  - Added `Learn` toggle chip and learned-profiles dialog in `RoutePlannerPage`, plus `RouteLearningServiceTest.kt`.

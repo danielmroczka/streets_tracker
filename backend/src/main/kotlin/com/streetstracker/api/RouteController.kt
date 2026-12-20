@@ -20,7 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 @RequestMapping("/api/v1/routes")
 class RouteController(
     private val routeOptimizerService: RouteOptimizerService,
-    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate? = null
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate? = null,
+    private val routeLearningService: com.streetstracker.routing.RouteLearningService? = null
 ) {
 
     @GetMapping("/optimize")
@@ -34,7 +35,8 @@ class RouteController(
         @RequestParam(required = false) waypoints: String?,
         @RequestParam(defaultValue = "complete") mode: String,
         @RequestParam(required = false) targetStreets: Int?,
-        @RequestParam(required = false) radiusMeters: Double?
+        @RequestParam(required = false) radiusMeters: Double?,
+        @RequestParam(defaultValue = "false") learningMode: Boolean
     ): OptimalRouteDto =
         routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -46,8 +48,19 @@ class RouteController(
             waypoints = parseWaypoints(waypoints),
             mode = mode,
             targetStreets = targetStreets,
-            radiusMeters = radiusMeters
+            radiusMeters = radiusMeters,
+            learningMode = learningMode
         )
+
+    @GetMapping("/learning/stats")
+    fun getLearningStats(): List<com.streetstracker.routing.LearningProfileDto> =
+        routeLearningService?.getProfiles() ?: emptyList()
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/learning/reset")
+    fun resetLearningStats(): Map<String, String> {
+        routeLearningService?.reset()
+        return mapOf("status" to "reset")
+    }
 
     @GetMapping("/walked-segments")
     fun walkedSegments(
@@ -82,7 +95,8 @@ class RouteController(
         @RequestParam(required = false) waypoints: String?,
         @RequestParam(defaultValue = "complete") mode: String,
         @RequestParam(required = false) targetStreets: Int?,
-        @RequestParam(required = false) radiusMeters: Double?
+        @RequestParam(required = false) radiusMeters: Double?,
+        @RequestParam(defaultValue = "false") learningMode: Boolean
     ): SseEmitter {
         val emitter = SseEmitter(120_000L)
         val cancelled = AtomicBoolean(false)
@@ -120,6 +134,7 @@ class RouteController(
                     mode = mode,
                     targetStreets = targetStreets,
                     radiusMeters = radiusMeters,
+                    learningMode = learningMode,
                     onChunk = { chunk ->
                         sendSafe("chunk", mapOf("routeSegments" to chunk))
                     },
@@ -150,7 +165,8 @@ class RouteController(
         @RequestParam(required = false) waypoints: String?,
         @RequestParam(defaultValue = "complete") mode: String,
         @RequestParam(required = false) targetStreets: Int?,
-        @RequestParam(required = false) radiusMeters: Double?
+        @RequestParam(required = false) radiusMeters: Double?,
+        @RequestParam(defaultValue = "false") learningMode: Boolean
     ): ResponseEntity<String> {
         val route = routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -162,7 +178,8 @@ class RouteController(
             waypoints = parseWaypoints(waypoints),
             mode = mode,
             targetStreets = targetStreets,
-            radiusMeters = radiusMeters
+            radiusMeters = radiusMeters,
+            learningMode = learningMode
         )
         val gpx = routeOptimizerService.toGpx(route)
         val rawCity = routeOptimizerService.findNearestCityName(startLat, startLon) ?: "route"
