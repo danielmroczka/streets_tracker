@@ -100,7 +100,7 @@ class FitParser {
             }
         }
 
-        val resolvedType = activityType ?: "walk"
+        val resolvedType = activityType ?: "walking"
         return ParsedGpx(
             name = ActivityNameGenerator.suggestName(defaultName ?: "FIT Activity", resolvedType, startedAt),
             activityType = resolvedType,

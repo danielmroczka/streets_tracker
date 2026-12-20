@@ -55,6 +55,13 @@ class _CitiesPageState extends State<CitiesPage> {
     return set;
   }
 
+  String _shortCountryName(String country) {
+    if (country.contains(' / ')) {
+      return country.split(' / ').first.trim();
+    }
+    return country;
+  }
+
   String _countryFlag(String? country) {
     final c = (country ?? '').toLowerCase();
     if (c.contains('polska') || c.contains('poland')) return '🇵🇱 ';
@@ -586,7 +593,7 @@ class _CitiesPageState extends State<CitiesPage> {
                             for (final country in _availableCountries)
                               DropdownMenuItem<String?>(
                                 value: country,
-                                child: Text('${_countryFlag(country)}$country'),
+                                child: Text('${_countryFlag(country)}${_shortCountryName(country)}'),
                               ),
                           ],
                           onChanged: (v) => setState(() {
@@ -636,6 +643,7 @@ class _CitiesPageState extends State<CitiesPage> {
                           }),
                         ),
                         FilterChip(
+                          avatar: const Icon(Icons.filter_list, size: 15),
                           label: const Text('In progress'),
                           selected: _onlyInProgress,
                           onSelected: (v) {
@@ -744,7 +752,7 @@ class _CitiesPageState extends State<CitiesPage> {
                                     }
                                     final rowCount = (pageItems.length / 2).ceil();
                                     return ListView.builder(
-                                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+                                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 24),
                                       itemCount: rowCount,
                                       itemBuilder: (context, rowIdx) {
                                         final first = rowIdx * 2;

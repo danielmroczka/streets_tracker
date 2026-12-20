@@ -110,7 +110,7 @@ class ActivityService(
             ActivityDto(
                 id = rs.getLong("id"),
                 name = rs.getString("name"),
-                activityType = rs.getString("activity_type"),
+                activityType = normalizeActivityType(rs.getString("activity_type")),
                 startedAt = rs.getTimestamp("started_at")?.toInstant(),
                 distanceM = rs.getObject("distance_m")?.let { (it as Number).toDouble() },
                 importedAt = rs.getTimestamp("imported_at").toInstant(),
@@ -118,6 +118,49 @@ class ActivityService(
                 userId = rs.getLong("user_id")
             )
         }, *params.toTypedArray())
+    }
+
+    private fun normalizeActivityType(raw: String?): String? {
+        val t = raw?.trim()?.lowercase() ?: return null
+        return when (t) {
+            "walk" -> "walking"
+            "run" -> "running"
+            "hike" -> "hiking"
+            "trailrun", "trail run" -> "trail_run"
+            else -> t
+        }
+    }
+
+    private val coordPairRegex = Regex("""\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)""")
+
+    private fun parseGeoJsonPoints(geoJson: String?): List<TrackPoint> {
+        if (geoJson.isNullOrBlank()) return emptyList()
+        val coordsIdx = geoJson.indexOf("\"coordinates\"")
+        val search = if (coordsIdx >= 0) geoJson.substring(coordsIdx) else geoJson
+        return coordPairRegex.findAll(search).map { m ->
+            TrackPoint(
+                lat = m.groupValues[2].toDouble(),
+                lon = m.groupValues[1].toDouble()
+            )
+        }.toList()
+    }
+
+    fun getActivityTracksBatch(ids: List<Long>, tolerance: Double = 0.0002): Map<Long, List<TrackPoint>> {
+        val safeIds = ids.distinct().take(200)
+        if (safeIds.isEmpty()) return emptyMap()
+        val safeTolerance = tolerance.coerceIn(0.00001, 0.005)
+        val placeholders = safeIds.joinToString(",") { "?" }
+        val sql = """
+            SELECT id, ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, ?)) AS geojson
+            FROM activities
+            WHERE id IN ($placeholders) AND geom IS NOT NULL
+        """.trimIndent()
+        val result = LinkedHashMap<Long, List<TrackPoint>>()
+        val params = arrayOf<Any>(safeTolerance, *safeIds.toTypedArray())
+        jdbcTemplate.query(sql, { rs ->
+            result[rs.getLong("id")] = parseGeoJsonPoints(rs.getString("geojson"))
+        }, *params)
+        return result
     }
 
     private fun expandUploadedFiles(files: List<MultipartFile>): List<Pair<String, ByteArray>> {
@@ -311,41 +354,26 @@ class ActivityService(
         val safeLimit = limit.coerceIn(10, 500)
         val safeOffset = offset.coerceAtLeast(0)
         val sql = """
-            WITH page AS (
-                SELECT id, name, activity_type, started_at, distance_m, geom
-                FROM activities
-                WHERE user_id = ?
-                  AND geom IS NOT NULL
-                  AND LOWER(TRIM(COALESCE(activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
-                ORDER BY started_at DESC NULLS LAST, id DESC
-                LIMIT ? OFFSET ?
-            )
-            SELECT p.id, p.name, p.activity_type, p.started_at, p.distance_m,
-                   ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
-            FROM page p
-            CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(p.geom, 0.0005)) AS dp
-            ORDER BY p.started_at DESC NULLS LAST, p.id DESC, (dp).path
+            SELECT id, name, activity_type, started_at, distance_m,
+                   ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.0008)) AS geojson
+            FROM activities
+            WHERE user_id = ?
+              AND geom IS NOT NULL
+              AND LOWER(TRIM(COALESCE(activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
+            ORDER BY started_at DESC NULLS LAST, id DESC
+            LIMIT ? OFFSET ?
         """.trimIndent()
 
-        val grouped = LinkedHashMap<Long, LifeMapTrackDto>()
-        val pointsMap = LinkedHashMap<Long, MutableList<TrackPoint>>()
-        jdbcTemplate.query(sql, { rs ->
-            val id = rs.getLong("id")
-            grouped.computeIfAbsent(id) {
-                LifeMapTrackDto(
-                    id = id,
-                    name = rs.getString("name"),
-                    activityType = rs.getString("activity_type"),
-                    startedAt = rs.getTimestamp("started_at")?.toInstant(),
-                    distanceM = rs.getObject("distance_m")?.let { (it as Number).toDouble() },
-                    points = emptyList()
-                )
-            }
-            pointsMap.computeIfAbsent(id) { mutableListOf() }
-                .add(TrackPoint(rs.getDouble("lat"), rs.getDouble("lon")))
+        return jdbcTemplate.query(sql, { rs, _ ->
+            LifeMapTrackDto(
+                id = rs.getLong("id"),
+                name = rs.getString("name"),
+                activityType = normalizeActivityType(rs.getString("activity_type")),
+                startedAt = rs.getTimestamp("started_at")?.toInstant(),
+                distanceM = rs.getObject("distance_m")?.let { (it as Number).toDouble() },
+                points = parseGeoJsonPoints(rs.getString("geojson"))
+            )
         }, userId, safeLimit, safeOffset)
-
-        return grouped.values.map { it.copy(points = pointsMap[it.id].orEmpty()) }
     }
 
     fun getActivityTrack(id: Long, tolerance: Double = 0.00005): List<TrackPoint> {

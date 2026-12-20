@@ -8,17 +8,17 @@ const String apiBaseUrl = String.fromEnvironment(
 
 const String appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '0.7.0',
+  defaultValue: '0.8.0',
 );
 
 const int appBuildNumber = int.fromEnvironment(
   'BUILD_NUMBER',
-  defaultValue: 7,
+  defaultValue: 8,
 );
 
 const String appBuildTime = String.fromEnvironment(
   'BUILD_TIME',
-  defaultValue: '2026-12-15 22:16',
+  defaultValue: '2026-12-20 09:34',
 );
 
 final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(loadSavedThemeMode());

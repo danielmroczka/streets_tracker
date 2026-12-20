@@ -311,3 +311,14 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added a `Detect GPS anomalies` action in `LifeMapPage` scanning loaded tracks for consecutive-point jumps `>= 20 km`, listing offending activities sorted by max jump with zoom-to-track, `Open activity`, and a `Hide on map` toggle.
 - **Strava-style Activity Names (`backend/src/main/kotlin/com/streetstracker/gpx/`):**
   - Added `ActivityNameGenerator` (used by `TcxParser` and `FitParser`) to generate `Morning/Afternoon/Evening/Night Walk/Hike/Run/Trail Run` when an activity has only a generic name (e.g. `TCX Walking`, `FIT Activity`, blank), while preserving custom user names.
+- **Live App Audit (`PLAN.md`):**
+  - Audited `http://localhost:3000/` in Chrome across all 7 top-level tabs (`Street Check`, `Activities`, `Cities`, `Routes`, `LifeMap`, `Strava`, `Admin`) and recorded prioritized bug, data-quality, performance, and UX findings in `PLAN.md` (Phase 7).
+- **Phase 7 Audit Fixes (`backend/`, `mobile/`):**
+  - Fixed hash routing crash (`onGenerateRoute` / `onUnknownRoute`) and preserved detail deep-link paths (`/activities/<id>`, `/cities/<id>`) in `main.dart`.
+  - Aligned `AppVersionController` defaults to `0.7.0` / `7`; cleared stale `currentRecalcCity` / `currentRecalcSegmentId` in `StreetCoverageService.finally`; added `europe/slovenia` to `GeofabrikPbfService`; updated Overpass mirror health icons based on failure rate.
+  - Added adaptive polling backoff in `HomeShell`, `AdminPage`, and `StravaSyncPage`, and disabled `Strava` `Start`/`Restart` buttons when unconfigured.
+  - Replaced `LifeMap` `ST_DumpPoints` lateral query with single-row `ST_AsGeoJSON(ST_SimplifyPreserveTopology(..., 0.0008))`, eliminated `O(N²)` list spreading, and delayed `FlutterMap` mount until chunk 0 arrives.
+  - Added `GET /api/v1/activities/tracks/batch`, batched `ActivitiesPage` mini-map loads (removing 24 N+1 requests), normalized `activityType`, and fixed `km` unit wrapping.
+  - Saved/restored last `Start` coordinates before mounting `FlutterMap` in `RoutePlannerPage`, bordered the mode dropdown, widened the distance slider, clarified `StreetCheckPage` initial empty state, shortened multi-language country names & added filter avatar/padding in `CitiesPage`, removed duplicate moon icon in `AdminPage`, and added visible `© OpenStreetMap contributors` attribution on `Street Check`, `Routes`, and `LifeMap`.
+- **Release `v0.8.0` (build `8`):**
+  - Bumped version across `mobile/pubspec.yaml`, `mobile/lib/app_config.dart`, `backend/src/main/kotlin/com/streetstracker/api/AppVersionController.kt`, and added `v0.8.0` entry to `mobile/lib/data/release_notes.dart`.

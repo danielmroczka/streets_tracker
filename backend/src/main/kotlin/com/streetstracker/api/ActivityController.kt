@@ -55,6 +55,15 @@ class ActivityController(
     ): List<com.streetstracker.gpx.LifeMapTrackDto> =
         activityService.getLifeMapChunks(limit, offset)
 
+    @GetMapping("/tracks/batch")
+    fun tracksBatch(
+        @RequestParam ids: String,
+        @RequestParam(defaultValue = "0.0002") tolerance: Double
+    ): Map<Long, List<TrackPoint>> {
+        val parsedIds = ids.split(",").mapNotNull { it.trim().toLongOrNull() }
+        return activityService.getActivityTracksBatch(parsedIds, tolerance)
+    }
+
     @GetMapping("/{id}/track")
     fun track(
         @PathVariable id: Long,

@@ -50,3 +50,43 @@
 - [x] Route Optimizer `point_to_point` & `complete_n` modes, Admin `Batch Import` tab with drag & drop, multi-user `activities.user_id` preparation, and multi-user-safe caches.
 - [x] Route Optimizer `Generate` button, `complete_city` (Beta) mode, disabled km limit for `complete_n`/`complete_city`, `End` required for `point_to_point`, automatic coverage recalculation on activity deletion, and cross-format duplicate detection by `started_at`.
 - [x] Refactor `RouteOptimizerService` routing modes into Strategy pattern (`RouteModeStrategy` per mode).
+
+## Phase 7: Live App Audit Findings (`http://localhost:3000/`, 2026-12-20)
+Read-only audit performed via Chrome DevTools against `http://localhost:3000/` (backend `http://inspiron:8080/api/v1/*`, viewport `1440×900`, `5370` activities, `557` cities).
+
+> **Note:** Interactive CanvasKit clicks inside the canvas (`Calculate`, modals, cards, Admin sub-tabs) were limited by Flutter Web CanvasKit semantics/accessibility activation, so findings come from cold loads, hash navigation tests, screenshots, console logs, and full network/JSON inspection.
+
+### Critical & High-Priority Bugs
+- [x] **Fix uncaught exception on in-place URL hash navigation:** Added `onGenerateRoute` and `onUnknownRoute` in `mobile/lib/main.dart` to parse `/activities/<id>`, `/cities/<id>`, and top-level tab slugs safely without throwing.
+- [x] **Verify/fix detail deep-link routes:** `HomeShell.initState` now preserves detail paths (`/activities/<id>`, `/cities/<id>`) instead of overwriting them on startup.
+- [x] **Align frontend & backend version badges:** Aligned `AppVersionController`, `app_config.dart`, `pubspec.yaml`, and `release_notes.dart` to `0.8.0` / `buildNumber: 8`.
+- [x] **Fix Overpass mirror health icons in Admin:** Mirrors with 0 successes + failures now show red `error_outline`; high failure rate or cooldown shows amber `warning_amber_rounded`.
+- [x] **Clear stale recalculation status fields:** `StreetCoverageService.startRecalculateAsync` now clears `currentRecalcCity` and `currentRecalcSegmentId` in `finally`.
+- [x] **Add missing Geofabrik URL for `Slovenija`:** Added `europe/slovenia` (`slovenia`, `slovenija`) mapping to `GeofabrikPbfService`.
+- [x] **Disable `Start` / `Restart` buttons in `Strava` when unconfigured:** Both buttons now check `_canSync` (`_hasToken || (_hasClientCredentials && _hasRefreshToken)`).
+
+### Data Quality & Cleanup
+- [ ] **Deduplicate existing paired activities:** Existing paired records in the live DB still need user review / one-time merge (new imports are checked by `started_at ±2s`).
+- [x] **Normalize `activityType` values:** Added `normalizeActivityType` in `ActivityService` (`walk` → `walking`, `run` → `running`, `hike` → `hiking`, `trailrun` → `trail_run`) and updated `FitParser` default to `"walking"`.
+- [ ] **Backfill missing `cityName` and generic titles:** One-time DB backfill for existing historical rows (new TCX/FIT imports already use `ActivityNameGenerator`).
+- [ ] **Audit anomalous city boundaries / counts:** Review `Bergamo, Italia` (`5852.4 km`) and tiny entries (`Aggsbach`, `Annaberg`) in the live database.
+
+### Performance
+- [x] **Stop aggressive idle polling & duplicate startup fetches:**
+  - `AdminPage` now backs off from `2s` (running) to `15s` (idle).
+  - `StravaSyncPage` polls every `3s` only while `RUNNING`, backs off to `30s` when configured/idle, and stops polling when unconfigured.
+  - `HomeShell` health polling backs off from `5s` (offline) to `30s` (online).
+- [x] **Speed up `LifeMap` loading:** Replaced `CROSS JOIN LATERAL ST_DumpPoints` with single-row-per-activity `ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.0008))` in `ActivityService.getLifeMapChunks`, removed `O(N²)` list spreading, and delayed mounting `FlutterMap` until chunk 0 arrives to avoid wasted zoom-6 Europe tiles.
+- [x] **Eliminate `Activities` N+1 mini-map track calls:** Added `GET /api/v1/activities/tracks/batch` (`ActivityController` / `ActivityService`) and batched visible mini-map loads in `ActivitiesPage`.
+- [x] **Eliminate `Routes` double map tile load (~129 tiles):** Persisted last resolved start coordinates (`route_last_start_lat` / `route_last_start_lon`) and restored them before mounting `FlutterMap`.
+- [ ] **Align `Activities` page size with config:** Frontend currently requests `limit=50` intentionally for faster initial render; `/admin/config` retains `activityListDefaultLimit: 200` as server fallback.
+
+### UX & Visual Polish
+- [x] **`Street Check` initial empty state:** Tracks `_hasChecked` and shows `"Tap Check or tap on the map to inspect nearby streets."` before the first scan.
+- [x] **`Routes` controls:** Added border around the mode dropdown and widened the distance slider (`130` → `190`).
+- [x] **`Activities` cards:** Rendered distance and `km` unit inline (`Row` with `softWrap: false`) so `km` never wraps onto a second line.
+- [x] **`Cities` view:** Added extra bottom padding (`24px`), added filter icon avatar to `In progress` chip, and shortened multi-language country labels (e.g., `Schweiz / Suisse / Svizzera / Svizra` → `Schweiz`).
+- [x] **`Admin` layout:** Removed the duplicate theme-toggle moon icon from `AdminPage` `AppBar`.
+- [x] **Restore visible OpenStreetMap attribution:** Added `SimpleAttributionWidget` (`© OpenStreetMap contributors`) on `Street Check`, `Routes`, and `LifeMap`.
+- [ ] **Clean up known GPS anomaly visible on `LifeMap`:** Use the new `Detect GPS anomalies` button in `LifeMap` to inspect/delete the offending activity in the live DB.
+- [ ] **Minor console cleanup:** Standard Flutter Web warning `Intl.v8BreakIterator is deprecated. Please use Intl.Segmenter instead.` (tracks Flutter SDK upgrade).

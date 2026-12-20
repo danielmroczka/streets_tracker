@@ -49,6 +49,17 @@ class _CityMapPageState extends State<CityMapPage> {
   String _streetCategory = 'all';
   String _inProgressSort = 'pct'; // pct, remaining, name
   bool _recalculating = false;
+  bool _showTimeline = false;
+  bool _timelineLoading = false;
+  List<({String date, int count, int cumCount, double distKm, double cumDistKm})> _timelinePoints = const [];
+  int _timelineIndex = 0;
+  Timer? _timelinePlayTimer;
+
+  @override
+  void dispose() {
+    _timelinePlayTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -312,16 +323,74 @@ class _CityMapPageState extends State<CityMapPage> {
   }
 
   Future<void> _openTimelineSheet() async {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _CityTimelineSheet(
-        cityName: widget.city.cityName,
-        cityId: widget.city.cityId,
-        apiBaseUrl: widget.apiBaseUrl,
-      ),
-    );
+    if (_showTimeline) {
+      _timelinePlayTimer?.cancel();
+      setState(() {
+        _showTimeline = false;
+        _timelinePlayTimer = null;
+      });
+      return;
+    }
+    setState(() {
+      _showTimeline = true;
+      _timelineLoading = _timelinePoints.isEmpty;
+    });
+    if (_timelinePoints.isNotEmpty) return;
+    try {
+      final res = await sharedHttpClient.get(
+        Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/timeline'),
+      );
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final raw = jsonDecode(res.body) as List<dynamic>;
+        final parsed = raw
+            .map((e) {
+              final m = e as Map<String, dynamic>;
+              return (
+                date: m['date'].toString(),
+                count: (m['activitiesCount'] as num?)?.toInt() ?? 0,
+                cumCount: (m['cumulativeActivities'] as num?)?.toInt() ?? 0,
+                distKm: (m['distanceKm'] as num?)?.toDouble() ?? 0.0,
+                cumDistKm: (m['cumulativeDistanceKm'] as num?)?.toDouble() ?? 0.0,
+              );
+            })
+            .toList();
+        setState(() {
+          _timelinePoints = parsed;
+          _timelineIndex = parsed.isEmpty ? 0 : parsed.length - 1;
+          _timelineLoading = false;
+        });
+      } else {
+        setState(() => _timelineLoading = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _timelineLoading = false);
+    }
+  }
+
+  void _toggleTimelinePlay() {
+    if (_timelinePlayTimer != null) {
+      _timelinePlayTimer?.cancel();
+      setState(() => _timelinePlayTimer = null);
+      return;
+    }
+    if (_timelinePoints.length <= 1) return;
+    if (_timelineIndex >= _timelinePoints.length - 1) {
+      setState(() => _timelineIndex = 0);
+    }
+    final timer = Timer.periodic(const Duration(milliseconds: 260), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_timelineIndex >= _timelinePoints.length - 1) {
+        t.cancel();
+        setState(() => _timelinePlayTimer = null);
+      } else {
+        setState(() => _timelineIndex++);
+      }
+    });
+    setState(() => _timelinePlayTimer = timer);
   }
 
   @override
@@ -430,13 +499,23 @@ class _CityMapPageState extends State<CityMapPage> {
                                             ),
                                           ]
                                         : _showCompleted
-                                            ? _tracks
-                                                .map((pts) => Polyline(
-                                                      points: pts,
-                                                      strokeWidth: 3.5,
-                                                      color: Colors.teal,
-                                                    ))
-                                                .toList()
+                                            ? (() {
+                                                final visibleCount = (_showTimeline && _timelinePoints.isNotEmpty)
+                                                    ? ((_timelinePoints[_timelineIndex].cumCount /
+                                                                _timelinePoints.last.cumCount.clamp(1, 1 << 30)) *
+                                                            _tracks.length)
+                                                        .round()
+                                                        .clamp(0, _tracks.length)
+                                                    : _tracks.length;
+                                                return _tracks
+                                                    .take(visibleCount)
+                                                    .map((pts) => Polyline(
+                                                          points: pts,
+                                                          strokeWidth: 3.5,
+                                                          color: Colors.teal,
+                                                        ))
+                                                    .toList();
+                                              })()
                                             : const <Polyline>[]),
                                     ..._highlightedStreetSegments.map((pts) => Polyline(
                                           points: pts,
@@ -506,6 +585,103 @@ class _CityMapPageState extends State<CityMapPage> {
                                         style: const TextStyle(color: Colors.white, fontSize: 11),
                                       ),
                                     ],
+                                  ),
+                                ),
+                              ),
+                            if (_showTimeline)
+                              Positioned(
+                                left: 12,
+                                right: 12,
+                                bottom: 44,
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: 0.82),
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    child: _timelineLoading
+                                        ? const SizedBox(
+                                            height: 36,
+                                            child: Center(
+                                              child: SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                              ),
+                                            ),
+                                          )
+                                        : _timelinePoints.isEmpty
+                                            ? Row(
+                                                children: [
+                                                  const Expanded(
+                                                    child: Text(
+                                                      'No dated activities for timeline.',
+                                                      style: TextStyle(color: Colors.white, fontSize: 12),
+                                                    ),
+                                                  ),
+                                                  IconButton(
+                                                    icon: const Icon(Icons.close, color: Colors.white, size: 18),
+                                                    onPressed: _openTimelineSheet,
+                                                  ),
+                                                ],
+                                              )
+                                            : Row(
+                                                children: [
+                                                  IconButton(
+                                                    icon: Icon(
+                                                      _timelinePlayTimer != null ? Icons.pause : Icons.play_arrow,
+                                                      color: Colors.white,
+                                                    ),
+                                                    tooltip: _timelinePlayTimer != null ? 'Pause' : 'Play',
+                                                    visualDensity: VisualDensity.compact,
+                                                    onPressed: _toggleTimelinePlay,
+                                                  ),
+                                                  Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Text(
+                                                        _timelinePoints[_timelineIndex].date,
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontWeight: FontWeight.bold,
+                                                          fontSize: 12,
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        '${_timelinePoints[_timelineIndex].cumCount}/${_timelinePoints.last.cumCount} act • ${_timelinePoints[_timelineIndex].cumDistKm.toStringAsFixed(1)} km',
+                                                        style: const TextStyle(color: Colors.white70, fontSize: 10),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Slider(
+                                                      min: 0,
+                                                      max: (_timelinePoints.length - 1).toDouble().clamp(1.0, double.infinity),
+                                                      divisions: _timelinePoints.length > 1 ? _timelinePoints.length - 1 : 1,
+                                                      value: _timelineIndex.toDouble().clamp(
+                                                            0.0,
+                                                            (_timelinePoints.length - 1).toDouble().clamp(1.0, double.infinity),
+                                                          ),
+                                                      onChanged: _timelinePoints.length <= 1
+                                                          ? null
+                                                          : (v) {
+                                                              _timelinePlayTimer?.cancel();
+                                                              setState(() {
+                                                                _timelinePlayTimer = null;
+                                                                _timelineIndex = v.round();
+                                                              });
+                                                            },
+                                                    ),
+                                                  ),
+                                                  IconButton(
+                                                    icon: const Icon(Icons.close, color: Colors.white70, size: 18),
+                                                    tooltip: 'Close timeline',
+                                                    visualDensity: VisualDensity.compact,
+                                                    onPressed: _openTimelineSheet,
+                                                  ),
+                                                ],
+                                              ),
                                   ),
                                 ),
                               ),
@@ -586,15 +762,30 @@ class _CityMapPageState extends State<CityMapPage> {
                                       visualDensity: VisualDensity.compact,
                                       onSelected: (_) => setState(() => _showActivitiesTab = true),
                                     ),
-                                    if (_selectedActivityIndex != null)
+                                    if (_showActivitiesTab && _activities.isNotEmpty) ...[
                                       TextButton(
                                         style: TextButton.styleFrom(
                                           visualDensity: VisualDensity.compact,
                                           padding: const EdgeInsets.symmetric(horizontal: 8),
                                         ),
-                                        onPressed: () => setState(() => _selectedActivityIndex = null),
+                                        onPressed: () => setState(() {
+                                          _showCompleted = true;
+                                          _selectedActivityIndex = null;
+                                        }),
+                                        child: const Text('Select All'),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                                        ),
+                                        onPressed: () => setState(() {
+                                          _showCompleted = false;
+                                          _selectedActivityIndex = null;
+                                        }),
                                         child: const Text('Clear All'),
                                       ),
+                                    ],
                                   ],
                                 ),
                               ),

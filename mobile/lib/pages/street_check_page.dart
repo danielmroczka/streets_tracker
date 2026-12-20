@@ -22,6 +22,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
 
   bool _loading = false;
   bool _showSidebar = true;
+  bool _hasChecked = false;
   String? _error;
   StreetCoverage? _currentStreet;
   List<StreetCoverage> _nearbyStreets = const [];
@@ -259,6 +260,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
         ...nearby.map((s) => s.streetId),
       ];
       setState(() {
+        _hasChecked = true;
         _currentStreet = current;
         _nearbyStreets = nearby;
         _selectedStreetIds
@@ -445,6 +447,12 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                           userAgentPackageName: 'com.streetstracker.mobile',
                         ),
+                        SimpleAttributionLayer(
+                          builder: (_) => const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: Colors.black87)),
+                          ),
+                        ),
                         PolylineLayer(
                           polylines: [
                             for (final id in _selectedStreetIds)
@@ -585,13 +593,15 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                       const Divider(height: 1),
                       Expanded(
                         child: _visibleNearbyStreets.isEmpty
-                            ? const Center(
+                            ? Center(
                                 child: Padding(
-                                  padding: EdgeInsets.all(16),
+                                  padding: const EdgeInsets.all(16),
                                   child: Text(
-                                    'No incomplete nearby streets.',
+                                    _hasChecked
+                                        ? 'No incomplete nearby streets.'
+                                        : 'Tap Check or tap on the map to inspect nearby streets.',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 12),
+                                    style: const TextStyle(fontSize: 12),
                                   ),
                                 ),
                               )

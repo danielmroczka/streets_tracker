@@ -8,10 +8,9 @@ import 'batch_upload_page.dart';
 import 'city_map_page.dart';
 import 'data/release_notes.dart';
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
-import 'main.dart' show appBuildTime, appVersion, themeModeNotifier;
+import 'main.dart' show appBuildTime, appVersion;
 import 'models/city_coverage.dart';
 import 'models/map_colors.dart';
-import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.apiBaseUrl});
@@ -68,7 +67,22 @@ class _AdminPageState extends State<AdminPage> {
   void initState() {
     super.initState();
     _loadAll();
-    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) => _loadTasks());
+    _schedulePoll();
+  }
+
+  void _schedulePoll() {
+    _pollTimer?.cancel();
+    final anyRunning = _recalcRunning ||
+        _segRunning ||
+        _cityDiscoveryStatus.toLowerCase() == 'running' ||
+        _apkBuilding ||
+        _pbfCountries.any((c) => c.status == 'DOWNLOADING' || c.status == 'IMPORTING');
+    final interval = anyRunning ? const Duration(seconds: 2) : const Duration(seconds: 15);
+    _pollTimer = Timer(interval, () async {
+      if (!mounted) return;
+      await _loadTasks();
+      if (mounted) _schedulePoll();
+    });
   }
 
   @override
@@ -299,16 +313,6 @@ class _AdminPageState extends State<AdminPage> {
             ],
           ),
           actions: [
-            IconButton(
-              icon: Icon(themeModeNotifier.value == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
-              tooltip: 'Toggle Dark Mode',
-              onPressed: () {
-                final next = themeModeNotifier.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-                themeModeNotifier.value = next;
-                saveThemeMode(next);
-                setState(() {});
-              },
-            ),
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _loadAll,
@@ -592,8 +596,16 @@ class _AdminPageState extends State<AdminPage> {
                               ListTile(
                                 dense: true,
                                 leading: Icon(
-                                  m.inCooldown ? Icons.pause_circle : Icons.check_circle,
-                                  color: m.inCooldown ? Colors.orange : Colors.green,
+                                  (m.successes == 0 && m.failures > 0)
+                                      ? Icons.error_outline
+                                      : (m.inCooldown || (m.failures > 0 && m.failures >= m.successes))
+                                          ? Icons.warning_amber_rounded
+                                          : Icons.check_circle,
+                                  color: (m.successes == 0 && m.failures > 0)
+                                      ? Colors.redAccent
+                                      : (m.inCooldown || (m.failures > 0 && m.failures >= m.successes))
+                                          ? Colors.orange
+                                          : Colors.green,
                                   size: 18,
                                 ),
                                 title: Text(m.url, style: const TextStyle(fontSize: 12)),

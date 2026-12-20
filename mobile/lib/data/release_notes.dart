@@ -14,6 +14,20 @@ class ReleaseNote {
 
 const List<ReleaseNote> appReleaseNotes = [
   ReleaseNote(
+    version: 'v0.8.0',
+    date: '2026-12-20',
+    title: 'Phase 7 Audit Fixes, Batch Previews & Cities Timeline',
+    changes: [
+      'Fixed URL hash routing crash and preserved deep links (#/activities/<id>, #/cities/<id>).',
+      'Optimized LifeMap loading with single-row ST_AsGeoJSON chunks, eliminated O(N²) copying, and added GPS anomaly detection.',
+      'Eliminated Activities N+1 mini-map requests via GET /api/v1/activities/tracks/batch, normalized activity types, and added Strava-style names for generic TCX/FIT imports.',
+      'Added adaptive idle polling backoff across HomeShell, Admin, and Strava; disabled Strava actions when unconfigured; improved Overpass mirror health icons and cleared stale recalculation fields.',
+      'Added Cities pinning, inline City Timeline bar, Fit city / Recalculate buttons, distinct Completed/In progress/To do/Activity colors, color legend, and Almost ≥80% filter with sorting.',
+      'Added Admin Segments search, sort, filters, coverage progress bars, click-to-open city view, and Geofabrik Slovenia support.',
+      'Refactored all 6 Route Optimizer modes with sub-edge tracking (edgeKey), live SSE streaming, parameterized SQL, saved start location, bordered mode dropdown, and visible OSM attribution.',
+    ],
+  ),
+  ReleaseNote(
     version: 'v0.6.0',
     date: '2026-12-13',
     title: 'Autonomous Pipeline, Route Modes & UX Polish',

@@ -79,6 +79,7 @@ class GeofabrikPbfService(
         add("europe/hungary", "hungary", "magyarország")
         add("europe/romania", "romania", "românia")
         add("europe/croatia", "croatia", "hrvatska")
+        add("europe/slovenia", "slovenia", "slovenija")
         add("europe/portugal", "portugal")
         add("europe/ireland-and-northern-ireland", "ireland", "éire / ireland")
         add("europe/greece", "greece", "ελλάδα")

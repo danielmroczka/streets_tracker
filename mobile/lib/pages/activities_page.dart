@@ -38,29 +38,43 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   VoidCallback? _unregisterDrop;
   final Map<int, List<LatLng>> _trackCache = {};
   final Set<int> _loadingTracks = {};
+  bool _batchScheduled = false;
+  final Set<int> _pendingBatchIds = {};
 
-  Future<void> _ensureTrackLoaded(int activityId) async {
-    if (_trackCache.containsKey(activityId) ||
-        _loadingTracks.contains(activityId) ||
-        _loadingTracks.length >= 4) {
-      return;
-    }
-    _loadingTracks.add(activityId);
-    try {
-      final res = await http.get(Uri.parse('$apiBaseUrl/activities/$activityId/track'));
-      if (res.statusCode == 200 && mounted) {
-        final list = jsonDecode(res.body) as List<dynamic>;
-        final pts = list
-            .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
-            .toList();
-        setState(() {
-          _trackCache[activityId] = pts;
-        });
+  void _ensureTrackLoaded(int activityId) {
+    if (_trackCache.containsKey(activityId) || _loadingTracks.contains(activityId)) return;
+    _pendingBatchIds.add(activityId);
+    if (_batchScheduled) return;
+    _batchScheduled = true;
+    Future.microtask(() async {
+      _batchScheduled = false;
+      final ids = _pendingBatchIds.take(100).toList();
+      _pendingBatchIds.removeAll(ids);
+      if (ids.isEmpty || !mounted) return;
+      _loadingTracks.addAll(ids);
+      try {
+        final uri = Uri.parse('$apiBaseUrl/activities/tracks/batch').replace(
+          queryParameters: {'ids': ids.join(','), 'tolerance': '0.0002'},
+        );
+        final res = await http.get(uri);
+        if (res.statusCode == 200 && mounted) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          setState(() {
+            for (final entry in data.entries) {
+              final id = int.tryParse(entry.key);
+              if (id == null) continue;
+              final list = entry.value as List<dynamic>;
+              _trackCache[id] = list
+                  .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                  .toList();
+            }
+          });
+        }
+      } catch (_) {
+      } finally {
+        _loadingTracks.removeAll(ids);
       }
-    } catch (_) {
-    } finally {
-      _loadingTracks.remove(activityId);
-    }
+    });
   }
 
   IconData _activityIcon(String? type) {
@@ -573,19 +587,22 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              Row(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(
                     km,
+                    softWrap: false,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: colorScheme.primary,
                     ),
                   ),
-                  Text('km', style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10)),
+                  const SizedBox(width: 2),
+                  Text('km', softWrap: false, style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10)),
                 ],
               ),
               const SizedBox(width: 4),

@@ -31,9 +31,9 @@ data class ApkBuildStatusDto(
 @RestController
 @RequestMapping("/api/v1/app")
 class AppVersionController(
-    @param:Value("\${streets-tracker.app.version:0.6.0}")
+    @param:Value("\${streets-tracker.app.version:0.8.0}")
     private val appVersion: String,
-    @param:Value("\${streets-tracker.app.build-number:6}")
+    @param:Value("\${streets-tracker.app.build-number:8}")
     private val buildNumber: Int,
     @param:Value("\${streets-tracker.app.releases-dir:./data/releases}")
     private val releasesDir: String

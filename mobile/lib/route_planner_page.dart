@@ -103,6 +103,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   @override
   void initState() {
     super.initState();
+    final savedLat = loadPref('route_last_start_lat');
+    final savedLon = loadPref('route_last_start_lon');
+    if (savedLat != null && savedLon != null) {
+      _startLatController.text = savedLat;
+      _startLonController.text = savedLon;
+      _startDisplayController.text = '$savedLat, $savedLon';
+    }
     _loadFavoriteAddresses();
     widget.targetPlaceNotifier?.addListener(_onTargetPlaceChanged);
     final initialPlace = widget.targetPlaceNotifier?.value;
@@ -131,6 +138,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         _startLonController.text = pos.longitude.toStringAsFixed(5);
         _startDisplayController.text = coords;
       });
+      savePref('route_last_start_lat', _startLatController.text);
+      savePref('route_last_start_lon', _startLonController.text);
       _mapController.move(LatLng(pos.latitude, pos.longitude), 14);
       if (_showWalkedRoads) _loadWalkedSegments();
     } catch (_) {}
@@ -911,10 +920,18 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                           : _optimizeMode == 'complete_city'
                                               ? 'Beta: Closes all remaining streets in the current city, minimizing distance'
                                               : 'Strongly avoids already-walked segments and backtracking',
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _optimizeMode,
-                              isDense: true,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.6),
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _optimizeMode,
+                                isDense: true,
                               items: const [
                                 DropdownMenuItem(
                                   value: 'complete',
@@ -966,6 +983,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   _resetRouteHistory();
                                 });
                               },
+                              ),
                             ),
                           ),
                         ),
@@ -1052,7 +1070,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       ),
                     ),
                     SizedBox(
-                      width: 130,
+                      width: 190,
                       child: Slider(
                         value: _targetKm.clamp(0.5, 50.0),
                         min: 0.5,
@@ -1277,6 +1295,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.streetstracker.mobile',
+                ),
+                SimpleAttributionLayer(
+                  builder: (_) => const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: Colors.black87)),
+                  ),
                 ),
                 if (_showWalkedRoads && _walkedSegments.isNotEmpty)
                   PolylineLayer(

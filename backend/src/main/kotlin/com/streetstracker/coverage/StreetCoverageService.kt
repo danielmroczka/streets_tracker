@@ -294,6 +294,8 @@ class StreetCoverageService(
                     lastRecalcError = ex.message
                     log.error("Async coverage recalculation failed: {}", ex.message, ex)
                 } finally {
+                    currentRecalcCity = null
+                    currentRecalcSegmentId = null
                     recalculating.set(false)
                 }
             }

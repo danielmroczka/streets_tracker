@@ -91,6 +91,7 @@ class _LifeMapPageState extends State<LifeMapPage> {
       const chunkSize = 150;
       int offset = 0;
       bool movedCamera = false;
+      final loaded = <_LifeMapTrack>[];
 
       while (mounted && gen == _loadGen) {
         final uri = Uri.parse('${widget.apiBaseUrl}/activities/lifemap/chunks').replace(
@@ -115,13 +116,16 @@ class _LifeMapPageState extends State<LifeMapPage> {
             .toList();
 
         if (chunk.isNotEmpty) {
+          loaded.addAll(chunk);
+          setState(() {
+            _tracks = List<_LifeMapTrack>.of(loaded);
+          });
           if (!movedCamera) {
             movedCamera = true;
-            _mapController.move(chunk.first.points.first, 11);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _mapController.move(chunk.first.points.first, 11);
+            });
           }
-          setState(() {
-            _tracks = [..._tracks, ...chunk];
-          });
         }
 
         offset += raw.length;
@@ -331,21 +335,39 @@ class _LifeMapPageState extends State<LifeMapPage> {
           ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
           : Stack(
               children: [
-                ValueListenableBuilder<MapColorsConfig>(
-                  valueListenable: mapColorsNotifier,
-                  builder: (context, colors, _) {
-                    return FlutterMap(
-                      mapController: _mapController,
-                      options: MapOptions(
-                        initialCenter: center,
-                        initialZoom: 6,
-                        onTap: (_, latLng) => _onMapTap(latLng),
-                      ),
+                if (_tracks.isEmpty && _loading)
+                  const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.streetstracker.mobile',
+                        CircularProgressIndicator(),
+                        SizedBox(height: 12),
+                        Text('Loading LifeMap tracks...'),
+                      ],
+                    ),
+                  )
+                else
+                  ValueListenableBuilder<MapColorsConfig>(
+                    valueListenable: mapColorsNotifier,
+                    builder: (context, colors, _) {
+                      return FlutterMap(
+                        mapController: _mapController,
+                        options: MapOptions(
+                          initialCenter: center,
+                          initialZoom: 11,
+                          onTap: (_, latLng) => _onMapTap(latLng),
                         ),
+                        children: [
+                          TileLayer(
+                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            userAgentPackageName: 'com.streetstracker.mobile',
+                          ),
+                          SimpleAttributionLayer(
+                            builder: (_) => const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: Colors.black87)),
+                            ),
+                          ),
                         PolylineLayer(
                           polylines: _tracks
                               .where((t) =>

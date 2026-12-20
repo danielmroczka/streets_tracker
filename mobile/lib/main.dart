@@ -79,6 +79,31 @@ class StreetsTrackerApp extends StatelessWidget {
         title: 'Streets Tracker',
         debugShowCheckedModeBanner: false,
         themeMode: mode,
+        onGenerateRoute: (settings) {
+          final name = settings.name ?? '';
+          final segments = name.split('/').where((s) => s.isNotEmpty).toList();
+          if (segments.isNotEmpty) {
+            final idx = _appTabSlugs.indexOf(segments[0]);
+            if (idx != -1) {
+              if (segments[0] == 'activities' && segments.length >= 2) {
+                initialActivityId = int.tryParse(segments[1]);
+              } else if (segments[0] == 'cities' && segments.length >= 2) {
+                initialCityId = int.tryParse(segments[1]);
+              }
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                tabIndexNotifier.value = idx;
+              });
+            }
+          }
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const HomeShell(),
+          );
+        },
+        onUnknownRoute: (settings) => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const HomeShell(),
+        ),
         darkTheme: ThemeData(
           colorScheme: darkScheme,
           brightness: Brightness.dark,
@@ -286,13 +311,24 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     tabIndexNotifier.addListener(_onTabIndexRequested);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      SystemNavigator.routeInformationUpdated(
-        uri: Uri(path: '/${_tabSlugs[_selectedIndex]}'),
-      );
+      final hasDetailRoute =
+          (_tabSlugs[_selectedIndex] == 'activities' && initialActivityId != null) ||
+          (_tabSlugs[_selectedIndex] == 'cities' && initialCityId != null);
+      if (!hasDetailRoute) {
+        SystemNavigator.routeInformationUpdated(
+          uri: Uri(path: '/${_tabSlugs[_selectedIndex]}'),
+        );
+      }
       _checkAppUpdate();
       _pollBackendHealth();
     });
-    _healthTimer = Timer.periodic(const Duration(seconds: 5), (_) => _pollBackendHealth());
+    _scheduleHealthPoll();
+  }
+
+  void _scheduleHealthPoll() {
+    _healthTimer?.cancel();
+    final interval = _backendOnline ? const Duration(seconds: 30) : const Duration(seconds: 5);
+    _healthTimer = Timer.periodic(interval, (_) => _pollBackendHealth());
   }
 
   Future<void> _pollBackendHealth() async {
@@ -305,16 +341,23 @@ class _HomeShellState extends State<HomeShell> {
             _backendOnline = true;
             _reconnectEpoch++;
           });
+          _scheduleHealthPoll();
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
             const SnackBar(content: Text('Backend connected — refreshing...'), duration: Duration(seconds: 2)),
           );
           _checkAppUpdate();
         }
       } else {
-        if (_backendOnline && mounted) setState(() => _backendOnline = false);
+        if (_backendOnline && mounted) {
+          setState(() => _backendOnline = false);
+          _scheduleHealthPoll();
+        }
       }
     } catch (_) {
-      if (_backendOnline && mounted) setState(() => _backendOnline = false);
+      if (_backendOnline && mounted) {
+        setState(() => _backendOnline = false);
+        _scheduleHealthPoll();
+      }
     }
   }
 

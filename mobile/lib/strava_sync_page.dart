@@ -24,6 +24,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
   bool _hasToken = false;
   bool _hasClientCredentials = false;
   bool _hasRefreshToken = false;
+  bool get _canSync => _hasToken || (_hasClientCredentials && _hasRefreshToken);
   String? _savedClientId;
   bool _autoSync = false;
   String _status = 'IDLE';
@@ -37,7 +38,18 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
   void initState() {
     super.initState();
     _fetchStatus();
-    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) => _fetchStatus());
+    _schedulePoll();
+  }
+
+  void _schedulePoll() {
+    _pollTimer?.cancel();
+    if (_status != 'RUNNING' && !_canSync) return;
+    final interval = _status == 'RUNNING' ? const Duration(seconds: 3) : const Duration(seconds: 30);
+    _pollTimer = Timer(interval, () async {
+      if (!mounted) return;
+      await _fetchStatus();
+      if (mounted) _schedulePoll();
+    });
   }
 
   @override
@@ -77,6 +89,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
       _failedCount = (data['failedCount'] as num?)?.toInt() ?? 0;
       _lastError = data['lastError'] as String?;
     });
+    _schedulePoll();
   }
 
   Future<void> _saveConfig({bool? autoSync}) async {
@@ -301,7 +314,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                     runSpacing: 8,
                     children: [
                       ElevatedButton.icon(
-                        onPressed: _status == 'RUNNING' ? null : () => _action('start'),
+                        onPressed: (_status == 'RUNNING' || !_canSync) ? null : () => _action('start'),
                         icon: const Icon(Icons.play_arrow),
                         label: Text(_status == 'PAUSED' ? 'Resume' : 'Start'),
                       ),
@@ -311,7 +324,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                         label: const Text('Pause'),
                       ),
                       OutlinedButton.icon(
-                        onPressed: () => _action('restart'),
+                        onPressed: !_canSync ? null : () => _action('restart'),
                         icon: const Icon(Icons.restart_alt),
                         label: const Text('Restart'),
                       ),
