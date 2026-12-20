@@ -1,7 +1,16 @@
 # RUNBOOK.md — Operations & Deployment Guide
 
 ## 0. One-Command Full-Stack Deployment (Docker / Podman Compose)
-Start PostgreSQL + PostGIS, backend (`gradle:jdk21-alpine` → `eclipse-temurin:21-jre-alpine`), frontend (Flutter Web behind `nginx:alpine` with same-origin `/api/v1` proxy), Valhalla, Prometheus, and Grafana:
+
+### Prerequisites (Clean Machine)
+- **Git** (`git clone git@github.com:danielmroczka/streets_tracker.git && cd streets_tracker && git checkout dev`)
+- **Docker + Docker Compose** (or **Podman + `docker-compose`**; on Linux with rootless Podman run once: `systemctl --user enable --now podman.socket && sudo loginctl enable-linger $USER`)
+- **Free ports:** `3000` (frontend), `8080` (backend), `5432` (PostgreSQL), `8002` (Valhalla), `9090` (Prometheus), `3001` (Grafana)
+- **Internet access** for the first build (base images, Gradle/Maven, Flutter packages)
+- **Resources:** ~4–8 GB RAM and ~5–8 GB free disk space
+- *No local Java, Gradle, Flutter, or PostgreSQL installation is required when deploying via Compose.*
+
+Start PostgreSQL + PostGIS, backend (`gradle:jdk21-alpine` → minimal `jlink` JRE on `alpine:3.20`), frontend (Flutter Web behind `nginx:alpine` with same-origin `/api/v1` proxy), Valhalla, Prometheus, and Grafana:
 ```bash
 docker compose up -d --build
 ```

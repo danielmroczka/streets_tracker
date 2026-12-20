@@ -406,3 +406,4 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Fixed leading typo (`jesli`) in `RUNBOOK.md`, documented one-command `docker compose up -d --build` deployment and `route_learning_profiles` (`V10`) durability, and updated `ARCHITECTURE.md` with Prometheus `p50`/`p95`/`p99` latency histograms, `20MB × 14d` log retention, and `RouteLearningService`.
 - **Docker Build Speed & `jlink` Runtime Optimization (`backend/Dockerfile`):**
   - Added a dedicated `gradle dependencies --no-daemon` cache layer before `COPY src ./src` and built a minimal stripped `jlink` JRE on `alpine:3.20` (replaces full `eclipse-temurin:21-jre-alpine`, cutting final image size significantly).
+  - Added Docker Compose clean-machine prerequisites checklist to `RUNBOOK.md`.
