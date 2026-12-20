@@ -389,3 +389,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Stopped the main routing loop immediately when `shortestPathToNearestUncovered` returns a bridge containing no unvisited uncovered edges (`coveredRatio < 0.9`), preventing routes in `complete_radius`/`complete_city` from bouncing up to the 150 km safety cap (`147.93 km`).
 - **Pre-Public Release Review & Cleanup:**
   - Removed stray unrelated `summary_task1.md` file from the repository root, added MIT `LICENSE`, and updated `README.md` with the 7 routing modes (including `Complete radius` and `Learning Mode`), `Dead-end return` reporting, and one-command `docker compose up -d --build` instructions.
+- **Durable Route Learning Persistence (`V10`, `RouteLearningService.kt`):**
+  - Added atomic `.tmp` → `.json` writes with automatic `.bak` backup recovery and PostgreSQL backup table (`V10__route_learning_profiles.sql`) so learned weights survive accidental file deletion or corruption.
+- **Stop Multi-Step Bridge Cycles (`RouteOptimizerService.kt`):**
+  - Replaced single-previous `lastBridgeKey` check with `seenBridgeKeys` set plus a `stepsSinceNewWork >= 40` circuit breaker so A→B→A→B cycles in `complete_radius`/`complete_city` can never inflate routes to ~150 km.

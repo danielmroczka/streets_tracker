@@ -80,4 +80,28 @@ class RouteLearningServiceTest {
 
         assertTrue(service.computeScore("no_repeat", withDeadEnd) > service.computeScore("no_repeat", withAvoidableRepeat))
     }
+
+    @Test
+    fun `loadFromDisk falls back to backup file when primary json is deleted`() {
+        val path = tempDir.resolve("learning_bak.json")
+        val mapper = ObjectMapper().findAndRegisterModules()
+        val service = RouteLearningService(mapper, path.toString())
+        val route = OptimalRouteDto(
+            totalDistanceKm = 4.0,
+            newCoverageKm = 3.2,
+            repetitionKm = 0.8,
+            newCoverageRatio = 0.8,
+            streetNames = listOf("A"),
+            completedStreets = listOf("A", "B"),
+            points = listOf(TrackPoint(50.0, 19.8), TrackPoint(50.01, 19.81))
+        )
+        service.recordObservation("local", "town:mid", LearnedWeights(1.2, 1.1, 1.0, 1.0), route)
+        // Second write creates .bak from the first write
+        service.recordObservation("local", "town:mid", LearnedWeights(1.3, 1.1, 1.0, 1.0), route)
+        java.nio.file.Files.deleteIfExists(path)
+
+        val recovered = RouteLearningService(mapper, path.toString())
+        recovered.loadFromDisk()
+        assertEquals(1, recovered.getProfiles().size)
+    }
 }

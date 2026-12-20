@@ -381,8 +381,9 @@ class RouteOptimizerService(
         }
         val dStartCache = HashMap<String, Double>()
         val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
-        var lastBridgeKey: String? = null
-        var noProgressBridges = 0
+        val seenBridgeKeys = HashSet<String>()
+        var stepsSinceNewWork = 0
+        var lastTotalUncovered = 0.0
         for (step in 0 until maxSteps) {
             if (isCancelled?.invoke() == true) break
             val candidates = adjacency[currentKey].orEmpty()
@@ -473,21 +474,31 @@ class RouteOptimizerService(
                 )
                 if (bridge.isEmpty()) break
                 val bridgeKey = bridge.joinToString("->") { it.edgeKey }
-                if (bridgeKey == lastBridgeKey) {
-                    noProgressBridges++
-                    if (noProgressBridges >= 2) break
-                } else {
-                    lastBridgeKey = bridgeKey
-                    noProgressBridges = 0
-                }
+                if (!seenBridgeKeys.add(bridgeKey)) break
                 for (edge in bridge) {
                     if (isCancelled?.invoke() == true) break
                     recordEdge(edge, updateLocalRing = true)
+                }
+                val curTotalUncovered = streetWalkedUncovered.values.sum()
+                if (curTotalUncovered > lastTotalUncovered + 0.1) {
+                    lastTotalUncovered = curTotalUncovered
+                    stepsSinceNewWork = 0
+                } else {
+                    stepsSinceNewWork += bridge.size
+                    if (stepsSinceNewWork >= 40) break
                 }
                 continue
             }
 
             recordEdge(bestEdge)
+            val curTotalUncovered = streetWalkedUncovered.values.sum()
+            if (curTotalUncovered > lastTotalUncovered + 0.1) {
+                lastTotalUncovered = curTotalUncovered
+                stepsSinceNewWork = 0
+            } else {
+                stepsSinceNewWork++
+                if (stepsSinceNewWork >= 40) break
+            }
         }
 
         // Phase 2: Route back to targetKey only when explicit end is declared

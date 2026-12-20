@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
@@ -37,7 +39,8 @@ private data class PersistedLearningState(
 class RouteLearningService(
     private val objectMapper: ObjectMapper,
     @param:Value("\${streets-tracker.route-learning.path:./data/route_learning.json}")
-    private val storagePathStr: String
+    private val storagePathStr: String,
+    private val jdbcTemplate: JdbcTemplate? = null
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val profiles = ConcurrentHashMap<String, LearningProfileDto>()
@@ -45,14 +48,61 @@ class RouteLearningService(
     @PostConstruct
     fun loadFromDisk() {
         val path = Path.of(storagePathStr)
-        if (!Files.isRegularFile(path)) return
-        runCatching {
+        val backupPath = Path.of("$storagePathStr.bak")
+        val loadedFromFile = tryLoadFile(path) || tryLoadFile(backupPath)
+        if (!loadedFromFile) {
+            loadFromDatabase()
+        }
+    }
+
+    private fun tryLoadFile(path: Path): Boolean {
+        if (!Files.isRegularFile(path)) return false
+        return runCatching {
             val state = objectMapper.readValue(Files.readString(path), PersistedLearningState::class.java)
             profiles.clear()
             profiles.putAll(state.profiles)
             log.info("Loaded {} route learning profile(s) from {}", profiles.size, path.toAbsolutePath())
-        }.onFailure { ex ->
+            true
+        }.getOrElse { ex ->
             log.warn("Failed to load route learning state from {}: {}", path, ex.message)
+            false
+        }
+    }
+
+    private fun loadFromDatabase() {
+        val jdbc = jdbcTemplate ?: return
+        runCatching {
+            val rows = jdbc.query(
+                """
+                SELECT profile_key, mode, density_bucket, samples, best_score, avg_new_ratio,
+                       new_reward_mult, repetition_mult, completion_bonus_mult, proximity_mult, last_updated
+                FROM route_learning_profiles
+                """.trimIndent()
+            ) { rs, _ ->
+                LearningProfileDto(
+                    key = rs.getString("profile_key"),
+                    mode = rs.getString("mode"),
+                    densityBucket = rs.getString("density_bucket"),
+                    samples = rs.getInt("samples"),
+                    bestScore = rs.getDouble("best_score"),
+                    avgNewRatio = rs.getDouble("avg_new_ratio"),
+                    weights = LearnedWeights(
+                        newRewardMultiplier = rs.getDouble("new_reward_mult"),
+                        repetitionMultiplier = rs.getDouble("repetition_mult"),
+                        completionBonusMultiplier = rs.getDouble("completion_bonus_mult"),
+                        proximityMultiplier = rs.getDouble("proximity_mult")
+                    ),
+                    lastUpdated = rs.getTimestamp("last_updated")?.toInstant()?.toString() ?: Instant.now().toString()
+                )
+            }
+            if (rows.isNotEmpty()) {
+                profiles.clear()
+                rows.forEach { profiles[it.key] = it }
+                log.info("Recovered {} route learning profile(s) from PostgreSQL", rows.size)
+                persistToDisk()
+            }
+        }.onFailure { ex ->
+            log.warn("Failed to load route learning profiles from DB: {}", ex.message)
         }
     }
 
@@ -192,20 +242,77 @@ class RouteLearningService(
         runCatching {
             val path = Path.of(storagePathStr)
             if (Files.exists(path)) Files.delete(path)
+            val bak = Path.of("$storagePathStr.bak")
+            if (Files.exists(bak)) Files.delete(bak)
         }.onFailure { ex ->
-            log.warn("Failed to delete route learning file {}: {}", storagePathStr, ex.message)
+            log.warn("Failed to delete route learning files at {}: {}", storagePathStr, ex.message)
+        }
+        runCatching {
+            jdbcTemplate?.update("DELETE FROM route_learning_profiles")
+        }.onFailure { ex ->
+            log.warn("Failed to clear route_learning_profiles table: {}", ex.message)
         }
     }
 
     private fun persistToDisk() {
         runCatching {
             val path = Path.of(storagePathStr)
+            val bakPath = Path.of("$storagePathStr.bak")
+            val tmpPath = Path.of("$storagePathStr.tmp")
             path.parent?.let { Files.createDirectories(it) }
             val json = objectMapper.writerWithDefaultPrettyPrinter()
                 .writeValueAsString(PersistedLearningState(profiles.toMap()))
-            Files.writeString(path, json)
+            Files.writeString(tmpPath, json)
+            if (Files.isRegularFile(path)) {
+                runCatching {
+                    Files.copy(path, bakPath, StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+            try {
+                Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: Exception) {
+                Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING)
+            }
         }.onFailure { ex ->
             log.warn("Failed to persist route learning state to {}: {}", storagePathStr, ex.message)
+        }
+        persistToDatabase()
+    }
+
+    private fun persistToDatabase() {
+        val jdbc = jdbcTemplate ?: return
+        runCatching {
+            for (p in profiles.values) {
+                jdbc.update(
+                    """
+                    INSERT INTO route_learning_profiles (
+                        profile_key, mode, density_bucket, samples, best_score, avg_new_ratio,
+                        new_reward_mult, repetition_mult, completion_bonus_mult, proximity_mult, last_updated
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+                    ON CONFLICT (profile_key) DO UPDATE SET
+                        samples = EXCLUDED.samples,
+                        best_score = EXCLUDED.best_score,
+                        avg_new_ratio = EXCLUDED.avg_new_ratio,
+                        new_reward_mult = EXCLUDED.new_reward_mult,
+                        repetition_mult = EXCLUDED.repetition_mult,
+                        completion_bonus_mult = EXCLUDED.completion_bonus_mult,
+                        proximity_mult = EXCLUDED.proximity_mult,
+                        last_updated = NOW()
+                    """.trimIndent(),
+                    p.key,
+                    p.mode,
+                    p.densityBucket,
+                    p.samples,
+                    p.bestScore,
+                    p.avgNewRatio,
+                    p.weights.newRewardMultiplier,
+                    p.weights.repetitionMultiplier,
+                    p.weights.completionBonusMultiplier,
+                    p.weights.proximityMultiplier
+                )
+            }
+        }.onFailure { ex ->
+            log.warn("Failed to persist route learning profiles to DB: {}", ex.message)
         }
     }
 
