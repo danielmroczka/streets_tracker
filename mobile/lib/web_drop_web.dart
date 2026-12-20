@@ -58,9 +58,10 @@ VoidCallback registerWebFileDrop({
         if (f == null) continue;
         final lower = f.name.toLowerCase();
         if (!lower.endsWith('.gpx') &&
-            !lower.endsWith('.gpx.gz') &&
             !lower.endsWith('.tcx') &&
-            !lower.endsWith('.tcx.gz')) {
+            !lower.endsWith('.fit') &&
+            !lower.endsWith('.zip') &&
+            !lower.endsWith('.gz')) {
           continue;
         }
         final buf = await f.arrayBuffer().toDart;

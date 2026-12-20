@@ -411,3 +411,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Disabled Grafana analytics, update checks, news feed, and unified/legacy alerting engines (and set `GF_LOG_LEVEL=warn`) to reduce idle CPU, RAM, and thread/PID count.
   - Moved `grafana` to optional Compose profile `monitoring` (`docker compose --profile monitoring up -d grafana`) so default `docker compose up -d` skips it.
   - Added `healthcheck` probes to `backend` (`/actuator/health/readiness`) and `frontend` (`/`), `depends_on: condition: service_healthy`, and `mem_limit` caps (`postgres: 1g`, `backend: 1g`, `frontend: 128m`, `prometheus: 512m`).
+
+## 2026-12-20
+- **Batch Upload Drag-and-Drop (`mobile/lib/web_drop_web.dart`):**
+  - Allowed `.fit`, `.zip`, and `.gz` (including `.fit.gz`, `.gpx.gz`, `.tcx.gz`) in the web drag-and-drop filter so dropped FIT files are no longer silently ignored; aligned with the file picker, drop overlay label, and `BatchUploadWatcherService`.
