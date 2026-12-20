@@ -170,3 +170,4 @@ High-value additions aligned with the local-first PostGIS + Spring Boot + Flutte
 - [x] **Offline Tile & Street Cache (Android):** Added `OfflineStreetCache` (`mobile/lib/services/street_cache.dart`) persisting recently inspected streets in `prefs` from `StreetCheckPage`.
 - [x] **GitHub Actions CI Workflow (`.github/workflows/ci.yml`):** Added automated `gradlew test`, `flutter analyze`, and `flutter test` pipeline for `main`/`dev` pushes and PRs.
 - [x] **ADR 0002 (`docs/adr/0002-route-optimizer-strategies.md`):** Documented the `edgeKey` sub-edge graph model, 6 strategy classes, unified `recordEdge(...)`, and Phase 8 benchmark trade-offs.
+- [ ] **Public Demo Showcase (`README.md` Screenshots & Short Video):** Add clean screenshots of key views (`Routes`, `Cities`, `City Map`, `Activities`, `LifeMap`, `Street Check`, `Admin`) plus an optional short walkthrough GIF/video for the public GitHub repository.

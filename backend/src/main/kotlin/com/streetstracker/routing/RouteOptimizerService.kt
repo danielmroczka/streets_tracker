@@ -489,7 +489,7 @@ class RouteOptimizerService(
                     stepsSinceNewWork = 0
                 } else {
                     stepsSinceNewWork += bridge.size
-                    if (stepsSinceNewWork >= 40) break
+                    if (stepsSinceNewWork >= 120) break
                 }
                 continue
             }
@@ -501,7 +501,7 @@ class RouteOptimizerService(
                 stepsSinceNewWork = 0
             } else {
                 stepsSinceNewWork++
-                if (stepsSinceNewWork >= 40) break
+                if (stepsSinceNewWork >= 120) break
             }
         }
 
