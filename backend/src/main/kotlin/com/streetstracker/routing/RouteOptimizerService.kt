@@ -433,7 +433,8 @@ class RouteOptimizerService(
             startPt = startPt,
             explicitEndPt = explicitEndPt,
             graphStreetTotalM = streetGraphTotalM,
-            graphStreetPreCoveredM = streetGraphPreCoveredM
+            graphStreetPreCoveredM = streetGraphPreCoveredM,
+            adjacency = adjacency
         )
     }
 
@@ -442,7 +443,8 @@ class RouteOptimizerService(
         startPt: TrackPoint? = null,
         explicitEndPt: TrackPoint? = null,
         graphStreetTotalM: Map<String, Double> = emptyMap(),
-        graphStreetPreCoveredM: Map<String, Double> = emptyMap()
+        graphStreetPreCoveredM: Map<String, Double> = emptyMap(),
+        adjacency: Map<String, List<GraphEdge>> = emptyMap()
     ): OptimalRouteDto {
         if (edges.isEmpty()) {
             return OptimalRouteDto(
@@ -469,15 +471,17 @@ class RouteOptimizerService(
         val routeSegments = mutableListOf<RouteSegmentDto>()
         val points = mutableListOf<TrackPoint>()
         val roadTypeMeters = mutableMapOf<String, Double>()
+        val deadEndEdgeKeys = findDeadEndEdgeKeys(adjacency)
 
         for (edge in edges) {
             totalM += edge.lengthM
             val hw = edge.highway?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: "unclassified"
             roadTypeMeters[hw] = (roadTypeMeters[hw] ?: 0.0) + edge.lengthM
             val isFirstVisit = seenEdges.add(edge.edgeKey)
-            val isRepetition = !isFirstVisit || edge.coveredRatio >= 0.9
+            val isDeadEndReturn = !isFirstVisit && edge.coveredRatio < 0.9 && edge.edgeKey in deadEndEdgeKeys
+            val isRepetition = if (isDeadEndReturn) false else (!isFirstVisit || edge.coveredRatio >= 0.9)
             if (edge.points.size >= 2) {
-                routeSegments.add(RouteSegmentDto(edge.points, isRepetition))
+                routeSegments.add(RouteSegmentDto(edge.points, isRepetition, isDeadEndReturn))
             }
 
             if (isFirstVisit) {
@@ -901,6 +905,33 @@ class RouteOptimizerService(
             }
         }
         return bestLocalPath ?: emptyList()
+    }
+
+    private fun findDeadEndEdgeKeys(adjacency: Map<String, List<GraphEdge>>): Set<String> {
+        val remainingNeighbors = mutableMapOf<String, MutableSet<String>>()
+        for ((u, list) in adjacency) {
+            remainingNeighbors[u] = list.mapTo(mutableSetOf()) { it.to }
+        }
+        val queue = ArrayDeque<String>()
+        for ((u, neighbors) in remainingNeighbors) {
+            if (neighbors.size == 1) queue.add(u)
+        }
+        val deadEndEdges = mutableSetOf<String>()
+        while (queue.isNotEmpty()) {
+            val leaf = queue.removeFirst()
+            val neighbors = remainingNeighbors[leaf] ?: continue
+            if (neighbors.isEmpty()) continue
+            val parent = neighbors.first()
+            neighbors.remove(parent)
+            remainingNeighbors[parent]?.remove(leaf)
+            for (e in adjacency[leaf].orEmpty()) {
+                if (e.to == parent) deadEndEdges.add(e.edgeKey)
+            }
+            if ((remainingNeighbors[parent]?.size ?: 0) == 1) {
+                queue.add(parent)
+            }
+        }
+        return deadEndEdges
     }
 
     private fun computeAllShortestDistances(

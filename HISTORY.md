@@ -353,3 +353,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added `AdminControllerTest.kt` covering `/logs`, `/activities/duplicates`, `/activities/duplicates/resolve`, `/activities/backfill-names`, `/cities/anomalies`, and `/stats/overview` (including streak calculation), plus a `buildRoadTypeBreakdown` test in `RouteControllerTest.kt`.
 - **Documentation (`CONTRIBUTING.md`):**
   - Expanded section 3 (`Running Automated Tests & Verification`) with full-suite, backend-only (including single test class, `RouteModesStressTest`, `--no-build-cache --no-daemon`, and stale AOT troubleshooting), frontend-only (`flutter analyze`, `flutter test`), pre-commit hook, and GitHub Actions CI details.
+- **Dead-End Return Segment Distinction (`backend/`, `mobile/`):**
+  - Added `isDeadEndReturn: Boolean = false` to `RouteSegmentDto` and leaf-peeling `findDeadEndEdgeKeys(...)` in `RouteOptimizerService` so unvisited cul-de-sac return paths (including multi-segment dead-ends) are marked `isDeadEndReturn = true` with `isRepetition = false`.
+  - Updated `RoutePlannerPage` to render dead-end return segments in a distinct amber color (`Colors.orangeAccent.shade200`, `3.5px`) and added `Dead-end return` to the map legend.

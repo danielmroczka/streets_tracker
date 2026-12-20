@@ -98,7 +98,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   List<String> _completedStreets = [];
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
-  List<({List<LatLng> points, bool isRepetition})> _routeSegments = [];
+  List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})> _routeSegments = [];
   Map<String, LatLng> _streetCenters = {};
   Map<String, List<List<LatLng>>> _streetPolylines = {};
   String? _selectedStreetName;
@@ -563,7 +563,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _routeSegments = [];
           _routePoints = [];
         });
-        final streamedSegments = <({List<LatLng> points, bool isRepetition})>[];
+        final streamedSegments = <({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})>[];
         final streamedPoints = <LatLng>[];
         var lastFlushMs = 0;
         String currentEvent = '';
@@ -584,7 +584,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
                     .toList();
                 if (pts.length >= 2) {
-                  streamedSegments.add((points: pts, isRepetition: m['isRepetition'] == true));
+                  streamedSegments.add((
+                    points: pts,
+                    isRepetition: m['isRepetition'] == true,
+                    isDeadEndReturn: m['isDeadEndReturn'] == true,
+                  ));
                   streamedPoints.addAll(pts);
                   addedAny = true;
                 }
@@ -700,6 +704,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
                     .toList(),
                 isRepetition: seg['isRepetition'] == true,
+                isDeadEndReturn: seg['isDeadEndReturn'] == true,
               ))
           .where((seg) => seg.points.length >= 2)
           .toList();
@@ -1344,8 +1349,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     polylines: _routeSegments
                         .map((seg) => Polyline(
                               points: seg.points,
-                              strokeWidth: 4.5,
-                              color: seg.isRepetition ? mapColors.repetition : mapColors.newCoverage,
+                              strokeWidth: seg.isDeadEndReturn ? 3.5 : 4.5,
+                              color: seg.isDeadEndReturn
+                                  ? Colors.orangeAccent.shade200
+                                  : (seg.isRepetition ? mapColors.repetition : mapColors.newCoverage),
                             ))
                         .toList(),
                   )
@@ -1659,6 +1666,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   const SizedBox(width: 6),
                                   const Text(
                                     'Repetition',
+                                    style: TextStyle(color: Colors.white, fontSize: 11),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  SizedBox(
+                                    width: 14,
+                                    height: 4,
+                                    child: ColoredBox(color: Colors.orangeAccent.shade200),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Text(
+                                    'Dead-end return',
                                     style: TextStyle(color: Colors.white, fontSize: 11),
                                   ),
                                 ],

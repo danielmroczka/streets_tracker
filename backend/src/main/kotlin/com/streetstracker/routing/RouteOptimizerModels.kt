@@ -10,7 +10,8 @@ data class StreetProgressDto(
 
 data class RouteSegmentDto(
     val points: List<TrackPoint>,
-    val isRepetition: Boolean
+    val isRepetition: Boolean,
+    val isDeadEndReturn: Boolean = false
 )
 
 data class RoadTypeBreakdownDto(
