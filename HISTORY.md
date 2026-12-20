@@ -407,3 +407,5 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Docker Build Speed & `jlink` Runtime Optimization (`backend/Dockerfile`):**
   - Added a dedicated `gradle dependencies --no-daemon` cache layer before `COPY src ./src` and built a minimal stripped `jlink` JRE on `alpine:3.20` (replaces full `eclipse-temurin:21-jre-alpine`, cutting final image size significantly).
   - Added Docker Compose clean-machine prerequisites checklist to `RUNBOOK.md`.
+- **Grafana Idle Optimization (`docker-compose.yml`):**
+  - Disabled Grafana analytics, update checks, news feed, and unified/legacy alerting engines (and set `GF_LOG_LEVEL=warn`) to reduce idle CPU, RAM, and thread/PID count.
