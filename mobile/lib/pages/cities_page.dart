@@ -8,7 +8,8 @@ import '../models/city_coverage.dart';
 import '../theme_prefs_stub.dart' if (dart.library.js_interop) '../theme_prefs_web.dart';
 import '../widgets/empty_state.dart';
 class CitiesPage extends StatefulWidget {
-  const CitiesPage({super.key});
+  final int? initialCityId;
+  const CitiesPage({super.key, this.initialCityId});
 
   @override
   State<CitiesPage> createState() => _CitiesPageState();
@@ -16,6 +17,7 @@ class CitiesPage extends StatefulWidget {
 
 class _CitiesPageState extends State<CitiesPage> {
   bool _loading = false;
+  bool _openedInitialCity = false;
   String? _statusMessage;
   Timer? _retryTimer;
   final bool _isError = false;
@@ -27,6 +29,22 @@ class _CitiesPageState extends State<CitiesPage> {
   String _searchQuery = '';
   String? _selectedCountry;
   bool _onlyInProgress = loadPref('cities_in_progress') == 'true';
+  final Set<int> _pinnedIds = (loadPref('cities_pinned_ids') ?? '')
+      .split(',')
+      .map(int.tryParse)
+      .whereType<int>()
+      .toSet();
+
+  void _togglePin(int cityId) {
+    setState(() {
+      if (_pinnedIds.contains(cityId)) {
+        _pinnedIds.remove(cityId);
+      } else {
+        _pinnedIds.add(cityId);
+      }
+    });
+    savePref('cities_pinned_ids', _pinnedIds.join(','));
+  }
   final _citySearchCtrl = TextEditingController();
   int _pageSize = 20;
   int _currentPage = 0;
@@ -101,6 +119,9 @@ class _CitiesPageState extends State<CitiesPage> {
           (c.country?.toLowerCase().contains(q) ?? false);
     }).toList();
     copy.sort((a, b) {
+      final aPinned = _pinnedIds.contains(a.cityId);
+      final bPinned = _pinnedIds.contains(b.cityId);
+      if (aPinned != bPinned) return aPinned ? -1 : 1;
       int cmp;
       if (_sortBy == 'streets') {
         cmp = a.streetCoverageRatio.compareTo(b.streetCoverageRatio);
@@ -143,6 +164,33 @@ class _CitiesPageState extends State<CitiesPage> {
               .map((e) => CityCoverage.fromJson(e as Map<String, dynamic>))
               .toList();
         });
+        if (!_openedInitialCity && widget.initialCityId != null) {
+          _openedInitialCity = true;
+          final id = widget.initialCityId!;
+          final match = _cities.where((c) => c.cityId == id).firstOrNull;
+          final target = match ??
+              CityCoverage(
+                cityId: id,
+                cityName: 'City #$id',
+                country: null,
+                totalStreets: 0,
+                coveredStreets: 0,
+                totalLengthM: 0,
+                coveredLengthM: 0,
+                coveredRatio: 0,
+              );
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CityMapPage(
+                  city: target,
+                  apiBaseUrl: apiBaseUrl,
+                ),
+              ),
+            );
+          });
+        }
       }
     } catch (e) {
       setState(() => _statusMessage = 'Error loading cities: $e');
@@ -302,6 +350,16 @@ class _CitiesPageState extends State<CitiesPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      _pinnedIds.contains(c.cityId) ? Icons.star : Icons.star_border,
+                      size: 20,
+                      color: _pinnedIds.contains(c.cityId) ? Colors.amber : null,
+                    ),
+                    tooltip: _pinnedIds.contains(c.cityId) ? 'Unpin city' : 'Pin city to top',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _togglePin(c.cityId),
                   ),
                   IconButton(
                     icon: const Icon(Icons.download_for_offline_outlined, size: 20),

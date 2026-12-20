@@ -73,7 +73,8 @@ data class CityStreetProgressDto(
 data class CityActivitySummaryDto(
     val id: Long,
     val name: String?,
-    val startedAt: String?
+    val startedAt: String?,
+    val distanceKm: Double? = null
 )
 
 data class CityDetailsDto(
@@ -88,4 +89,12 @@ data class CityDetailsDto(
 data class CityIncompleteSegmentsDto(
     val inProgress: List<List<TrackPoint>>,
     val unwalked: List<List<TrackPoint>>
+)
+
+data class CityTimelinePointDto(
+    val date: String,
+    val activitiesCount: Int,
+    val cumulativeActivities: Int,
+    val distanceKm: Double,
+    val cumulativeDistanceKm: Double
 )

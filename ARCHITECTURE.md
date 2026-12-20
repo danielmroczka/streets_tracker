@@ -40,11 +40,14 @@
 - **Map Matching:**
   - Phase 1: PostGIS spatial snapping + buffer intersection (`ST_DWithin` + heading/continuity check).
   - Phase 2+: Optional local **Valhalla** or **GraphHopper** instance for HMM-based map matching and turn-by-turn routing.
-- **Optimal Route Planning (Chinese Postman / Orienteering Variant):**
-  - Model street network as a weighted graph where:
-    - Unwalked edges have high reward / low traversal cost, with bonuses for continuing/completing partially walked streets.
-    - Already-walked edges have a strong repetition penalty (10x on return leg).
-  - Solve for a bounded-length path/loop matching target km, start/end points, and variant seed, with custom waypoint re-evaluation and GPX export.
+- **Optimal Route Planning (`RouteOptimizerService` + `RouteModeStrategy`):**
+  - Models the OSM street network as an undirected graph split at intersections into sub-edges uniquely identified by `GraphEdge.edgeKey` (`segmentId:minNode:maxNode`), preventing partial traversals of a long OSM segment from marking its remaining unwalked blocks as repetitions.
+  - Uses the **Strategy** pattern (`RouteModeStrategy.kt`) with 6 implementations: `CompleteStreetsStrategy` (`complete`), `MinRepeatStrategy` (`no_repeat`), `FillLocalAreaStrategy` (`local`), `PointToPointStrategy` (`point_to_point`), `CompleteNStreetsStrategy` (`complete_n`), and `CompleteCityStrategy` (`complete_city`).
+  - Runs in three phases using a unified `recordEdge(...)` helper so street completion accounting matches graph-level totals across all phases:
+    - **Phase 0:** Traverse requested intermediate waypoints in order.
+    - **Phase 1:** Greedy edge selection scored by the active strategy; when no positive-scoring edge is available, Dijkstra bridging (`shortestPathToNearestUncovered`) routes to the next uncovered edge using strategy-specific repetition/start-bias multipliers.
+    - **Phase 2:** Route back to `End` when an explicit destination is provided (with a shortest-path fallback if Phase 1 yielded no edges).
+  - Supports live SSE streaming via `GET /api/v1/routes/optimize/stream` (`onChunk` every 50 segments + cooperative `isCancelled` abort on client disconnect), custom route re-evaluation (`POST /api/v1/routes/evaluate` with parameterized WKT), and mode-aware GPX export (`GET /api/v1/routes/optimize/gpx`).
 
 ### 2.4 Mobile: Dart + Flutter
 - **State Management:** Riverpod (compile-safe, testable, idiomatic Dart).

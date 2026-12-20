@@ -59,6 +59,8 @@ class _LifeMapPageState extends State<LifeMapPage> {
   List<_LifeMapTrack> _tracks = [];
   List<_LifeMapTrack> _matchingTracks = [];
   _LifeMapTrack? _selectedTrack;
+  Set<int> _anomalyIds = {};
+  bool _hideAnomalies = false;
 
   @override
   void initState() {
@@ -75,6 +77,8 @@ class _LifeMapPageState extends State<LifeMapPage> {
       _tracks = [];
       _matchingTracks = [];
       _selectedTrack = null;
+      _anomalyIds = {};
+      _hideAnomalies = false;
     });
 
     try {
@@ -176,6 +180,134 @@ class _LifeMapPageState extends State<LifeMapPage> {
     );
   }
 
+  void _openAnomaliesDetector() {
+    const dist = Distance();
+    const thresholdKm = 20.0;
+    final found = <({_LifeMapTrack track, double maxJumpKm})>[];
+    for (final t in _tracks) {
+      var maxJump = 0.0;
+      for (var i = 1; i < t.points.length; i++) {
+        final km = dist.as(LengthUnit.Kilometer, t.points[i - 1], t.points[i]);
+        if (km > maxJump) maxJump = km;
+      }
+      if (maxJump >= thresholdKm) {
+        found.add((track: t, maxJumpKm: maxJump));
+      }
+    }
+    found.sort((a, b) => b.maxJumpKm.compareTo(a.maxJumpKm));
+    setState(() {
+      _anomalyIds = found.map((e) => e.track.id).toSet();
+    });
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          return SizedBox(
+            height: MediaQuery.of(context).size.height * 0.6,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'GPS Anomalies (${found.length} ≥ ${thresholdKm.toInt()} km jump)',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      if (found.isNotEmpty)
+                        FilterChip(
+                          label: const Text('Hide on map', style: TextStyle(fontSize: 12)),
+                          selected: _hideAnomalies,
+                          onSelected: (v) {
+                            setState(() => _hideAnomalies = v);
+                            setSheetState(() {});
+                          },
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (found.isEmpty)
+                    const Expanded(
+                      child: Center(
+                        child: Text('No GPS jumps ≥ 20 km detected in loaded tracks.'),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: found.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          final item = found[index];
+                          final t = item.track;
+                          final dateStr = t.startedAt?.toLocal().toString().substring(0, 10) ?? '—';
+                          final distStr = t.distanceM != null ? '${(t.distanceM! / 1000).toStringAsFixed(1)} km' : '—';
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              '${t.name ?? 'Activity #${t.id}'} (#${t.id})',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text(
+                              '$dateStr  •  Distance: $distStr  •  Max jump: ${item.maxJumpKm.toStringAsFixed(1)} km',
+                              style: const TextStyle(fontSize: 11, color: Colors.redAccent),
+                            ),
+                            onTap: () {
+                              Navigator.of(sheetCtx).pop();
+                              setState(() => _selectedTrack = t);
+                              if (t.points.length >= 2) {
+                                _mapController.fitCamera(
+                                  CameraFit.bounds(
+                                    bounds: LatLngBounds.fromPoints(t.points),
+                                    padding: const EdgeInsets.all(40),
+                                  ),
+                                );
+                              }
+                            },
+                            trailing: IconButton(
+                              icon: const Icon(Icons.open_in_new, size: 18),
+                              tooltip: 'Open activity',
+                              onPressed: () {
+                                Navigator.of(sheetCtx).pop();
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => ActivityMapPage(
+                                      activity: ActivitySummary(
+                                        id: t.id,
+                                        name: t.name ?? 'Activity #${t.id}',
+                                        activityType: t.activityType ?? 'walking',
+                                        startedAt: t.startedAt,
+                                        distanceM: t.distanceM,
+                                        importedAt: t.startedAt ?? DateTime.now(),
+                                      ),
+                                      apiBaseUrl: widget.apiBaseUrl,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final center = _tracks.isNotEmpty ? _tracks.first.points.first : const LatLng(52.2297, 21.0122);
@@ -184,6 +316,14 @@ class _LifeMapPageState extends State<LifeMapPage> {
       appBar: AppBar(
         title: Text('LifeMap (${_tracks.length}${_totalCount > _tracks.length ? ' / $_totalCount' : ''} tracks)'),
         actions: [
+          IconButton(
+            icon: Icon(
+              Icons.warning_amber_rounded,
+              color: _anomalyIds.isNotEmpty ? Colors.orange : null,
+            ),
+            onPressed: _tracks.isEmpty ? null : _openAnomaliesDetector,
+            tooltip: 'Detect GPS anomalies',
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load, tooltip: 'Refresh'),
         ],
       ),
@@ -208,7 +348,9 @@ class _LifeMapPageState extends State<LifeMapPage> {
                         ),
                         PolylineLayer(
                           polylines: _tracks
-                              .where((t) => t.id != _selectedTrack?.id)
+                              .where((t) =>
+                                  t.id != _selectedTrack?.id &&
+                                  (!_hideAnomalies || !_anomalyIds.contains(t.id)))
                               .map((t) => Polyline(
                                     points: t.points,
                                     strokeWidth: 2.8,

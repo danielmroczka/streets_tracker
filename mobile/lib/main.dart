@@ -30,6 +30,7 @@ const List<String> _appTabSlugs = [
 ];
 
 int? initialActivityId;
+int? initialCityId;
 
 int _resolveInitialTabIndex() {
   final rawUrl = Uri.base.toString();
@@ -38,6 +39,9 @@ int _resolveInitialTabIndex() {
   if (segments.isNotEmpty) {
     if (segments[0] == 'activities' && segments.length >= 2) {
       initialActivityId = int.tryParse(segments[1]);
+    }
+    if (segments[0] == 'cities' && segments.length >= 2) {
+      initialCityId = int.tryParse(segments[1]);
     }
     final urlIdx = _appTabSlugs.indexOf(segments[0]);
     if (urlIdx != -1) return urlIdx;
@@ -360,7 +364,7 @@ class _HomeShellState extends State<HomeShell> {
 
   static final _pages = [
     ActivitiesPage(initialActivityId: initialActivityId),
-    const CitiesPage(),
+    CitiesPage(initialCityId: initialCityId),
     const StreetCheckPage(),
     RoutePlannerPage(
       apiBaseUrl: apiBaseUrl,

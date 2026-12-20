@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'batch_upload_page.dart';
+import 'city_map_page.dart';
 import 'data/release_notes.dart';
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'main.dart' show appBuildTime, appVersion, themeModeNotifier;
+import 'models/city_coverage.dart';
 import 'models/map_colors.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
@@ -1100,6 +1102,11 @@ class _SegmentsTabState extends State<_SegmentsTab> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _rows = const [];
+  String _searchQuery = '';
+  String _sortBy = 'segments'; // segments, streets, coverage, missing, name
+  bool _sortAsc = false;
+  String _filter = 'all'; // all, missing, complete, empty
+  final Set<int> _recalculatingCityIds = {};
 
   @override
   void initState() {
@@ -1136,6 +1143,88 @@ class _SegmentsTabState extends State<_SegmentsTab> {
     }
   }
 
+  Future<void> _recalculateCity(int cityId, String cityName) async {
+    setState(() => _recalculatingCityIds.add(cityId));
+    try {
+      final res = await http.post(
+        Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?cityId=$cityId'),
+      );
+      if (!mounted) return;
+      if (res.statusCode == 200 || res.statusCode == 202) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Started coverage recalculation for $cityName')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to start recalculation (${res.statusCode})')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _recalculatingCityIds.remove(cityId));
+    }
+  }
+
+  List<Map<String, dynamic>> get _filteredRows {
+    final q = _searchQuery.trim().toLowerCase();
+    final filtered = _rows.where((r) {
+      final name = (r['cityName']?.toString() ?? '').toLowerCase();
+      final country = (r['country']?.toString() ?? '').toLowerCase();
+      if (q.isNotEmpty && !name.contains(q) && !country.contains(q)) {
+        return false;
+      }
+      final segs = (r['segmentCount'] as num?)?.toInt() ?? 0;
+      final cov = (r['coveredSegmentCount'] as num?)?.toInt() ?? 0;
+      switch (_filter) {
+        case 'missing':
+          return segs > 0 && cov < segs;
+        case 'complete':
+          return segs > 0 && cov >= segs;
+        case 'empty':
+          return segs == 0;
+        default:
+          return true;
+      }
+    }).toList();
+
+    filtered.sort((a, b) {
+      final aName = (a['cityName']?.toString() ?? '').toLowerCase();
+      final bName = (b['cityName']?.toString() ?? '').toLowerCase();
+      final aStreets = (a['streetCount'] as num?)?.toInt() ?? 0;
+      final bStreets = (b['streetCount'] as num?)?.toInt() ?? 0;
+      final aSegs = (a['segmentCount'] as num?)?.toInt() ?? 0;
+      final bSegs = (b['segmentCount'] as num?)?.toInt() ?? 0;
+      final aCov = (a['coveredSegmentCount'] as num?)?.toInt() ?? 0;
+      final bCov = (b['coveredSegmentCount'] as num?)?.toInt() ?? 0;
+
+      int cmp;
+      switch (_sortBy) {
+        case 'streets':
+          cmp = aStreets.compareTo(bStreets);
+          break;
+        case 'coverage':
+          final aPct = aSegs > 0 ? aCov / aSegs : 0.0;
+          final bPct = bSegs > 0 ? bCov / bSegs : 0.0;
+          cmp = aPct.compareTo(bPct);
+          break;
+        case 'missing':
+          cmp = (aSegs - aCov).compareTo(bSegs - bCov);
+          break;
+        case 'name':
+          cmp = aName.compareTo(bName);
+          break;
+        default:
+          cmp = aSegs.compareTo(bSegs);
+      }
+      return _sortAsc ? cmp : -cmp;
+    });
+    return filtered;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
@@ -1151,49 +1240,179 @@ class _SegmentsTabState extends State<_SegmentsTab> {
         ),
       );
     }
-    final totalSegments = _rows.fold<int>(0, (sum, r) => sum + ((r['segmentCount'] as num?)?.toInt() ?? 0));
+
+    final rows = _filteredRows;
+    final totalSegments = rows.fold<int>(0, (sum, r) => sum + ((r['segmentCount'] as num?)?.toInt() ?? 0));
+    final totalCovered = rows.fold<int>(0, (sum, r) => sum + ((r['coveredSegmentCount'] as num?)?.toInt() ?? 0));
+    final overallPct = totalSegments > 0 ? (totalCovered / totalSegments * 100.0) : 0.0;
+
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Cities: ${_rows.length}  •  Total segments: $totalSegments',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Cities: ${rows.length}/${_rows.length}  •  Segments: $totalSegments  •  Covered: $totalCovered (${overallPct.toStringAsFixed(1)}%)',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.refresh),
+                    tooltip: 'Refresh',
+                    onPressed: _load,
+                  ),
+                ],
               ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                tooltip: 'Refresh',
-                onPressed: _load,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 240,
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        hintText: 'Search city or country...',
+                        prefixIcon: Icon(Icons.search, size: 18),
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      onChanged: (v) => setState(() => _searchQuery = v),
+                    ),
+                  ),
+                  DropdownButton<String>(
+                    value: _sortBy,
+                    isDense: true,
+                    items: const [
+                      DropdownMenuItem(value: 'segments', child: Text('Sort: Segments')),
+                      DropdownMenuItem(value: 'streets', child: Text('Sort: Streets')),
+                      DropdownMenuItem(value: 'coverage', child: Text('Sort: Coverage %')),
+                      DropdownMenuItem(value: 'missing', child: Text('Sort: Missing')),
+                      DropdownMenuItem(value: 'name', child: Text('Sort: Name')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _sortBy = v);
+                    },
+                  ),
+                  IconButton(
+                    icon: Icon(_sortAsc ? Icons.arrow_upward : Icons.arrow_downward, size: 18),
+                    tooltip: _sortAsc ? 'Ascending' : 'Descending',
+                    onPressed: () => setState(() => _sortAsc = !_sortAsc),
+                  ),
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: _filter == 'all',
+                    onSelected: (_) => setState(() => _filter = 'all'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  ChoiceChip(
+                    label: const Text('With missing'),
+                    selected: _filter == 'missing',
+                    onSelected: (_) => setState(() => _filter = 'missing'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  ChoiceChip(
+                    label: const Text('Complete'),
+                    selected: _filter == 'complete',
+                    onSelected: (_) => setState(() => _filter = 'complete'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  ChoiceChip(
+                    label: const Text('Empty'),
+                    selected: _filter == 'empty',
+                    onSelected: (_) => setState(() => _filter = 'empty'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ),
             ],
           ),
         ),
         const Divider(height: 1),
         Expanded(
-          child: ListView.separated(
-            itemCount: _rows.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final r = _rows[index];
-              final name = r['cityName']?.toString() ?? '';
-              final country = r['country']?.toString() ?? '';
-              final streets = (r['streetCount'] as num?)?.toInt() ?? 0;
-              final segments = (r['segmentCount'] as num?)?.toInt() ?? 0;
-              final covered = (r['coveredSegmentCount'] as num?)?.toInt() ?? 0;
-              return ListTile(
-                dense: true,
-                title: Text(country.isNotEmpty ? '$name, $country' : name),
-                subtitle: Text('Streets: $streets  •  Covered segments: $covered / $segments'),
-                trailing: Chip(
-                  label: Text('$segments seg', style: const TextStyle(fontSize: 12)),
-                  visualDensity: VisualDensity.compact,
+          child: rows.isEmpty
+              ? const Center(child: Text('No cities match the current filter.'))
+              : ListView.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final r = rows[index];
+                    final cityId = (r['cityId'] as num?)?.toInt();
+                    final name = r['cityName']?.toString() ?? '';
+                    final country = r['country']?.toString() ?? '';
+                    final streets = (r['streetCount'] as num?)?.toInt() ?? 0;
+                    final segments = (r['segmentCount'] as num?)?.toInt() ?? 0;
+                    final covered = (r['coveredSegmentCount'] as num?)?.toInt() ?? 0;
+                    final missing = (segments - covered).clamp(0, segments);
+                    final ratio = segments > 0 ? (covered / segments).clamp(0.0, 1.0) : 0.0;
+                    final pct = (ratio * 100.0).toStringAsFixed(1);
+                    final isRecalc = cityId != null && _recalculatingCityIds.contains(cityId);
+
+                    return ListTile(
+                      dense: true,
+                      onTap: cityId == null
+                          ? null
+                          : () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => CityMapPage(
+                                    city: CityCoverage(
+                                      cityId: cityId,
+                                      cityName: name,
+                                      country: country.isNotEmpty ? country : null,
+                                      totalStreets: streets,
+                                      coveredStreets: covered,
+                                      totalLengthM: 0,
+                                      coveredLengthM: 0,
+                                      coveredRatio: ratio,
+                                    ),
+                                    apiBaseUrl: widget.apiBaseUrl,
+                                  ),
+                                ),
+                              );
+                            },
+                      title: Text(country.isNotEmpty ? '$name, $country' : name),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Streets: $streets  •  Covered: $covered / $segments  •  Missing: $missing ($pct%)'),
+                          const SizedBox(height: 4),
+                          LinearProgressIndicator(value: ratio, minHeight: 4),
+                        ],
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Chip(
+                            label: Text('$segments seg', style: const TextStyle(fontSize: 12)),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          if (cityId != null && segments > 0) ...[
+                            const SizedBox(width: 4),
+                            IconButton(
+                              icon: isRecalc
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.sync, size: 18),
+                              tooltip: 'Recalculate coverage for $name',
+                              onPressed: isRecalc ? null : () => _recalculateCity(cityId, name),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
     );

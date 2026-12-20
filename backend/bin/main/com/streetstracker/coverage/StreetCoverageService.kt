@@ -687,7 +687,7 @@ class StreetCoverageService(
                      WHERE s.city_id = ?)
                 ) AS geom
             )
-            SELECT act.id, act.name, act.started_at
+            SELECT act.id, act.name, act.started_at, act.distance_m
             FROM activities act, city_box
             WHERE city_box.geom IS NOT NULL
               AND act.geom && city_box.geom
@@ -696,14 +696,56 @@ class StreetCoverageService(
         """.trimIndent()
 
         val activities = jdbcTemplate.query(activitiesSql, { rs, _ ->
+            val distM = (rs.getObject("distance_m") as? Number)?.toDouble()
             CityActivitySummaryDto(
                 id = rs.getLong("id"),
                 name = rs.getString("name"),
-                startedAt = rs.getTimestamp("started_at")?.toInstant()?.toString()
+                startedAt = rs.getTimestamp("started_at")?.toInstant()?.toString(),
+                distanceKm = distM?.let { it / 1000.0 }
             )
         }, cityId, cityId)
 
         return CityDetailsDto(boundary, completed, inProgress, activities, unwalked, completedInfo)
+    }
+
+    fun getCityTimeline(cityId: Long): List<CityTimelinePointDto> {
+        val sql = """
+            WITH city_box AS (
+                SELECT COALESCE(
+                    (SELECT boundary FROM cities WHERE id = ?),
+                    (SELECT ST_SetSRID(ST_Extent(seg.geom), 4326)
+                     FROM street_segments seg
+                     JOIN streets s ON s.id = seg.street_id
+                     WHERE s.city_id = ?)
+                ) AS geom
+            )
+            SELECT
+                TO_CHAR(DATE(act.started_at), 'YYYY-MM-DD') AS day,
+                COUNT(*)::int AS act_count,
+                COALESCE(SUM(COALESCE(act.distance_m, 0.0)), 0.0) / 1000.0 AS dist_km
+            FROM activities act, city_box
+            WHERE city_box.geom IS NOT NULL
+              AND act.geom && city_box.geom
+              AND act.started_at IS NOT NULL
+            GROUP BY DATE(act.started_at)
+            ORDER BY DATE(act.started_at) ASC
+        """.trimIndent()
+
+        var cumActivities = 0
+        var cumDistance = 0.0
+        return jdbcTemplate.query(sql, { rs, _ ->
+            val count = rs.getInt("act_count")
+            val dist = rs.getDouble("dist_km")
+            cumActivities += count
+            cumDistance += dist
+            CityTimelinePointDto(
+                date = rs.getString("day"),
+                activitiesCount = count,
+                cumulativeActivities = cumActivities,
+                distanceKm = Math.round(dist * 100.0) / 100.0,
+                cumulativeDistanceKm = Math.round(cumDistance * 100.0) / 100.0
+            )
+        }, cityId, cityId)
     }
 
     private fun backfillCityBoundaryFromNominatim(cityId: Long) {

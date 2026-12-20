@@ -1171,6 +1171,12 @@
         ]
       },
       {
+        "name": "cityTimeline",
+        "parameterTypes": [
+          "long"
+        ]
+      },
+      {
         "name": "cityTracks",
         "parameterTypes": [
           "long",
@@ -1283,11 +1289,16 @@
         "parameterTypes": [ ]
       },
       {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
         "name": "copy",
         "parameterTypes": [
           "long",
           "java.lang.String",
-          "java.lang.String"
+          "java.lang.String",
+          "java.lang.Double"
         ]
       },
       {
@@ -1297,9 +1308,14 @@
           "long",
           "java.lang.String",
           "java.lang.String",
+          "java.lang.Double",
           "int",
           "java.lang.Object"
         ]
+      },
+      {
+        "name": "getDistanceKm",
+        "parameterTypes": [ ]
       },
       {
         "name": "getId",
@@ -1595,6 +1611,77 @@
       },
       {
         "name": "getTotalKm",
+        "parameterTypes": [ ]
+      }
+    ]
+  },
+  {
+    "name": "com.streetstracker.coverage.CityTimelinePointDto",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "component1",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component2",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component3",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component4",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "component5",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "copy",
+        "parameterTypes": [
+          "java.lang.String",
+          "int",
+          "int",
+          "double",
+          "double"
+        ]
+      },
+      {
+        "name": "copy$default",
+        "parameterTypes": [
+          "com.streetstracker.coverage.CityTimelinePointDto",
+          "java.lang.String",
+          "int",
+          "int",
+          "double",
+          "double",
+          "int",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "getActivitiesCount",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCumulativeActivities",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getCumulativeDistanceKm",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDate",
+        "parameterTypes": [ ]
+      },
+      {
+        "name": "getDistanceKm",
         "parameterTypes": [ ]
       }
     ]

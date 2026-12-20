@@ -294,3 +294,20 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Tests & Docs (`RouteOptimizerServiceTest.kt`, `HISTORY.md`):**
   - Added regression tests covering `local` bounce prevention, `no_repeat` vs `complete` divergence, split OSM segment coverage accounting, pre-partially-covered street completion, live `onChunk` / `isCancelled`, and parameterized `evaluateRoute` SQL.
   - Removed an accidental duplicate history block in `HISTORY.md`.
+- **Admin Segments Tab (`mobile/lib/admin_page.dart`):**
+  - Added search by city/country, sorting (`Segments`, `Streets`, `Coverage %`, `Missing`, `Name` with asc/desc toggle), quick filter chips (`All`, `With missing`, `Complete`, `Empty`), per-city coverage % with progress bar, aggregate summary stats, and per-city async coverage recalculation button.
+- **Documentation (`SPEC.md`, `ARCHITECTURE.md`):**
+  - Documented all 6 Route Optimizer modes (`Calculate` action), `RouteModeStrategy` architecture, `edgeKey` sub-edge tracking, 3-phase routing/bridging flow, and live SSE streaming.
+- **City Map Loading Status (`mobile/lib/city_map_page.dart`):**
+  - Added live loading stage label under the spinner (`_loadingStage`) and a top-right background-task pill showing active background fetches (`Refining tracks`, `Loading incomplete streets`, `Loading city details & streets`).
+  - Added `Completed` toggle chip (`_showCompleted`, enabled by default) next to `In progress` and `To do` so users can hide completed/walked tracks on the city map for clearer analysis.
+  - Distinguished `In progress` (`Colors.amber.shade700`) from `To do` (`Colors.red.shade700`) on the city map and its filter chips.
+  - Auto-fitted the city map camera to the loaded city boundary (`CameraFit.bounds` with `24px` padding) once `/details` completes.
+  - Changed selected activity color in `CityMapPage` to `Colors.purpleAccent`, added `distanceKm` to `CityActivitySummaryDto` and displayed start time (`YYYY-MM-DD HH:mm`) + distance in the `Activities` tab, and renamed the deselect action to `Clear All`.
+  - Added deep-link URL support for `#/cities/<id>` in `main.dart` and `CitiesPage` (matching `#/activities/<id>`).
+  - Added City Timeline (`GET /api/v1/cities/{cityId}/timeline`, `CityTimelinePointDto`, and `_CityTimelineSheet` in `CityMapPage`) with interactive date slider, Play/Pause animation, daily vs cumulative activities/distance, and progress bar.
+  - Added `Fit city`, `Recalculate`, color legend pill, `Almost ≥80%` filter chip, and `In progress` street sorting (`%`, `Left km`, `Name`) in `CityMapPage`, plus pinned favorite cities persisted in `prefs` in `CitiesPage`.
+- **LifeMap GPS Anomaly Detector (`mobile/lib/lifemap_page.dart`):**
+  - Added a `Detect GPS anomalies` action in `LifeMapPage` scanning loaded tracks for consecutive-point jumps `>= 20 km`, listing offending activities sorted by max jump with zoom-to-track, `Open activity`, and a `Hide on map` toggle.
+- **Strava-style Activity Names (`backend/src/main/kotlin/com/streetstracker/gpx/`):**
+  - Added `ActivityNameGenerator` (used by `TcxParser` and `FitParser`) to generate `Morning/Afternoon/Evening/Night Walk/Hike/Run/Trail Run` when an activity has only a generic name (e.g. `TCX Walking`, `FIT Activity`, blank), while preserving custom user names.
