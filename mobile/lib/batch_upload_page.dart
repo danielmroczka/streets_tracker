@@ -28,6 +28,10 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   String? _lastError;
   List<String> _recentErrors = const [];
   int _diskUsageBytes = 0;
+  bool _uploading = false;
+  int _uploadingFileCount = 0;
+  int _uploadingTotalBytes = 0;
+  String? _uploadError;
   bool _isDraggingFiles = false;
   VoidCallback? _unregisterDrop;
 
@@ -109,24 +113,55 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   }
 
   Future<void> _enqueueByteFiles(List<({String name, List<int> bytes})> items) async {
-    if (items.isEmpty) return;
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('${widget.apiBaseUrl}/batch-upload/enqueue'),
-    );
-    for (final item in items) {
-      request.files.add(http.MultipartFile.fromBytes(
-        'files',
-        item.bytes,
-        filename: item.name,
-      ));
+    if (items.isEmpty || _uploading) return;
+    final totalBytes = items.fold<int>(0, (sum, item) => sum + item.bytes.length);
+    if (mounted) {
+      setState(() {
+        _uploading = true;
+        _uploadingFileCount = items.length;
+        _uploadingTotalBytes = totalBytes;
+        _uploadError = null;
+      });
     }
-    final streamed = await request.send();
-    if (streamed.statusCode == 200) {
-      final body = await streamed.stream.bytesToString();
-      _apply(jsonDecode(body) as Map<String, dynamic>);
-      if (!_running) {
-        await _post('trigger');
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${widget.apiBaseUrl}/batch-upload/enqueue'),
+      );
+      for (final item in items) {
+        request.files.add(http.MultipartFile.fromBytes(
+          'files',
+          item.bytes,
+          filename: item.name,
+        ));
+      }
+      final streamed = await request.send();
+      if (streamed.statusCode == 200) {
+        final body = await streamed.stream.bytesToString();
+        _apply(jsonDecode(body) as Map<String, dynamic>);
+        if (!_running) {
+          await _post('trigger');
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _uploadError = 'Upload failed (HTTP ${streamed.statusCode})';
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _uploadError = 'Upload failed: $e';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploading = false;
+          _uploadingFileCount = 0;
+          _uploadingTotalBytes = 0;
+        });
       }
     }
   }
@@ -155,11 +190,62 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                     onChanged: (val) => _post('toggle?enabled=$val'),
                   ),
                   const SizedBox(height: 8),
-                  LinearProgressIndicator(value: _running && total == 0 ? null : progress),
+                  LinearProgressIndicator(
+                    value: _uploading || (_running && total == 0) ? null : progress,
+                  ),
+                  if (_uploading) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Uploading $_uploadingFileCount file(s) '
+                            '(${(_uploadingTotalBytes / (1024 * 1024)).toStringAsFixed(1)} MB)... '
+                            'In progress, please wait.',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else if (_running) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            total > 0
+                                ? 'Processing in progress... ($_completed/$total)'
+                                : 'Processing in progress...',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else if (_pending > 0) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Queued: $_pending file(s) waiting to be processed.',
+                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Text('Pending: $_pending • Completed: $_completed • Errors: $_errorCount'),
                   Text('Disk usage: ${(_diskUsageBytes / (1024 * 1024)).toStringAsFixed(2)} MB'),
                   if (_lastFile != null) Text('Last file: $_lastFile'),
+                  if (_uploadError != null)
+                    Text(_uploadError!, style: const TextStyle(color: Colors.red)),
                   if (_lastError != null)
                     Text(_lastError!, style: const TextStyle(color: Colors.red)),
                   const SizedBox(height: 12),
@@ -168,23 +254,29 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                     runSpacing: 8,
                     children: [
                       ElevatedButton.icon(
-                        onPressed: _enqueueFiles,
-                        icon: const Icon(Icons.upload_file),
-                        label: const Text('Add Files to /upload'),
+                        onPressed: _uploading ? null : _enqueueFiles,
+                        icon: _uploading
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.upload_file),
+                        label: Text(_uploading ? 'Uploading...' : 'Add Files to /upload'),
                       ),
                       ElevatedButton.icon(
-                        onPressed: _running ? null : () => _post('trigger'),
+                        onPressed: _uploading || _running ? null : () => _post('trigger'),
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('Run Now'),
                       ),
                       if (_errorCount > 0)
                         OutlinedButton.icon(
-                          onPressed: () => _post('retry-errors'),
+                          onPressed: _uploading ? null : () => _post('retry-errors'),
                           icon: const Icon(Icons.refresh),
                           label: const Text('Retry Errors'),
                         ),
                       OutlinedButton.icon(
-                        onPressed: _running || _diskUsageBytes == 0 ? null : _clearFiles,
+                        onPressed: _uploading || _running || _diskUsageBytes == 0 ? null : _clearFiles,
                         icon: const Icon(Icons.delete_sweep, color: Colors.red),
                         label: const Text('Clear All Files', style: TextStyle(color: Colors.red)),
                       ),

@@ -419,3 +419,11 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Included exception class name, message, and cause class/message (plus stack trace for auto-discovery failures) instead of bare `ex.message` / `"Unknown error"` when Nominatim or Overpass requests fail.
 - **Backend Container DNS Fix (`backend/Dockerfile`, `docker-compose.yml`):**
   - Switched runtime stage from custom `jlink` on `alpine:3.20` to `eclipse-temurin:21-jre-alpine` (keeping `-Djava.net.preferIPv4Stack=true`) and added explicit upstream DNS servers (`1.1.1.1`, `8.8.8.8`) to the `backend` service after diagnosing 5s timeouts / `No answer` responses on `127.0.0.11` causing `UnresolvedAddressException` for Nominatim/Overpass.
+
+## 2026-12-21 — Batch Upload In-Progress Feedback for Large ZIP Packages
+- **Origin:** User request (uploading a large ~200 MB ZIP file appeared stalled or failed after submission).
+- **Changes (`mobile/lib/batch_upload_page.dart`):**
+  - Added `_uploading`, `_uploadingFileCount`, `_uploadingTotalBytes`, and `_uploadError` state fields.
+  - Switched `LinearProgressIndicator` to indeterminate mode while uploading or running with zero counted items.
+  - Added explicit in-progress status rows with a `CircularProgressIndicator` during upload (showing file count and size in MB), during processing (`Processing in progress...`), and when files are queued (`pending > 0`).
+  - Disabled action buttons (`Add Files to /upload`, `Run Now`, `Retry Errors`, `Clear All Files`) while an upload is active and surfaced HTTP/network upload errors explicitly instead of failing silently.
