@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.io.IOException
@@ -35,6 +37,24 @@ class GlobalExceptionHandler {
     fun handleNotFound(ex: NoSuchElementException, request: HttpServletRequest): ResponseEntity<ApiErrorResponse> {
         log.warn("Resource not found on {} {}: {}", request.method, request.requestURI, ex.message)
         return build(HttpStatus.NOT_FOUND, ex.message ?: "Resource not found", request)
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
+    fun handleMethodNotAllowed(
+        ex: HttpRequestMethodNotSupportedException,
+        request: HttpServletRequest
+    ): ResponseEntity<ApiErrorResponse> {
+        log.warn("Method not allowed on {} {}: {}", request.method, request.requestURI, ex.message)
+        return build(HttpStatus.METHOD_NOT_ALLOWED, ex.message ?: "Method not allowed", request)
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun handleUnreadableMessage(
+        ex: HttpMessageNotReadableException,
+        request: HttpServletRequest
+    ): ResponseEntity<ApiErrorResponse> {
+        log.warn("Malformed request body on {} {}: {}", request.method, request.requestURI, ex.message)
+        return build(HttpStatus.BAD_REQUEST, "Malformed JSON request body", request)
     }
 
     @ExceptionHandler(IOException::class)

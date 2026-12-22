@@ -101,4 +101,11 @@ class McpControllerTest {
         val body = response.body as JsonRpcResponse
         assertEquals(-32601, body.error?.code)
     }
+
+    @Test
+    fun `get mcp returns 405 with usage hint`() {
+        val response = controller.info()
+        assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.statusCode)
+        assertEquals("streets-tracker-mcp", response.body?.get("name"))
+    }
 }

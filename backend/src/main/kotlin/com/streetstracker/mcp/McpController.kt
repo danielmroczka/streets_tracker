@@ -1,6 +1,8 @@
 package com.streetstracker.mcp
 
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
@@ -28,6 +30,16 @@ data class JsonRpcResponse(
 class McpController(
     private val mcpToolService: McpToolService
 ) {
+    @GetMapping("/mcp")
+    fun info(): ResponseEntity<Map<String, Any>> =
+        ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(
+            mapOf(
+                "name" to "streets-tracker-mcp",
+                "transport" to "streamable-http",
+                "message" to "Use POST /mcp with a JSON-RPC 2.0 body (e.g. method: initialize, tools/list, tools/call)."
+            )
+        )
+
     @PostMapping("/mcp")
     fun handle(@RequestBody request: JsonRpcRequest): ResponseEntity<Any> = when (request.method) {
         "initialize" -> ResponseEntity.ok(

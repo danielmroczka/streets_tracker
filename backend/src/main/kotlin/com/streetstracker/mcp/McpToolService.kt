@@ -36,7 +36,7 @@ class McpToolService(
         ),
         McpToolDefinition(
             name = "count_activities",
-            description = "Returns the total number of imported activities.",
+            description = "Returns the exact total number of imported activities in one call. Always use this tool when asked how many activities exist (do NOT paginate list_recent_activities).",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to emptyMap<String, Any>()
@@ -44,7 +44,7 @@ class McpToolService(
         ),
         McpToolDefinition(
             name = "list_recent_activities",
-            description = "Lists recently imported activities with optional pagination and date filters.",
+            description = "Lists recently imported activities with optional pagination and date filters. For counting total activities, use count_activities instead of paginating.",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
