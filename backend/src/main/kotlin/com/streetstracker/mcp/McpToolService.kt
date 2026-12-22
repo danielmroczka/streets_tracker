@@ -57,31 +57,33 @@ class McpToolService(
         ),
         McpToolDefinition(
             name = "get_activity_streets",
-            description = "Returns completed and partially covered streets for a specific activity ID.",
+            description = "Returns completed and partially covered streets for a specific activity ID (capped to limit to keep responses compact).",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
-                    "activityId" to mapOf("type" to "integer", "description" to "The activity ID.")
+                    "activityId" to mapOf("type" to "integer", "description" to "The activity ID."),
+                    "limit" to mapOf("type" to "integer", "description" to "Max streets to return (1-200, default 50).")
                 ),
                 "required" to listOf("activityId")
             )
         ),
         McpToolDefinition(
             name = "get_nearby_streets",
-            description = "Returns street coverage around the given latitude and longitude within radiusMeters.",
+            description = "Returns street coverage around the given latitude and longitude within radiusMeters (capped to limit to keep responses compact).",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "lat" to mapOf("type" to "number", "description" to "Latitude in WGS84 degrees."),
                     "lon" to mapOf("type" to "number", "description" to "Longitude in WGS84 degrees."),
-                    "radiusMeters" to mapOf("type" to "number", "description" to "Search radius in meters (default 300).")
+                    "radiusMeters" to mapOf("type" to "number", "description" to "Search radius in meters (10-2000, default 300)."),
+                    "limit" to mapOf("type" to "integer", "description" to "Max streets to return (1-200, default 50).")
                 ),
                 "required" to listOf("lat", "lon")
             )
         ),
         McpToolDefinition(
             name = "get_batch_upload_status",
-            description = "Returns the current status of the batch upload watcher queue and recent errors.",
+            description = "Returns the current status of the batch upload watcher queue and up to 20 most recent errors.",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to emptyMap<String, Any>()
@@ -102,17 +104,41 @@ class McpToolService(
         "get_activity_streets" -> {
             val activityId = (arguments["activityId"] as? Number)?.toLong()
                 ?: return McpToolResult.Error("Missing or invalid required parameter: activityId")
-            toJsonResult(activityService.getActivityStreets(activityId))
+            val limit = ((arguments["limit"] as? Number)?.toInt() ?: 50).coerceIn(1, 200)
+            val streets = activityService.getActivityStreets(activityId)
+            toJsonResult(
+                mapOf(
+                    "total" to streets.size,
+                    "returned" to streets.take(limit).size,
+                    "truncated" to (streets.size > limit),
+                    "streets" to streets.take(limit)
+                )
+            )
         }
         "get_nearby_streets" -> {
             val lat = (arguments["lat"] as? Number)?.toDouble()
                 ?: return McpToolResult.Error("Missing or invalid required parameter: lat")
             val lon = (arguments["lon"] as? Number)?.toDouble()
                 ?: return McpToolResult.Error("Missing or invalid required parameter: lon")
-            val radius = ((arguments["radiusMeters"] as? Number)?.toDouble() ?: 300.0).coerceIn(10.0, 5000.0)
-            toJsonResult(streetCoverageService.getNearbyStreets(lat, lon, radius))
+            val radius = ((arguments["radiusMeters"] as? Number)?.toDouble() ?: 300.0).coerceIn(10.0, 2000.0)
+            val limit = ((arguments["limit"] as? Number)?.toInt() ?: 50).coerceIn(1, 200)
+            val streets = streetCoverageService.getNearbyStreets(lat, lon, radius)
+            toJsonResult(
+                mapOf(
+                    "total" to streets.size,
+                    "returned" to streets.take(limit).size,
+                    "truncated" to (streets.size > limit),
+                    "streets" to streets.take(limit)
+                )
+            )
         }
-        "get_batch_upload_status" -> toJsonResult(batchUploadWatcherService.getStatus())
+        "get_batch_upload_status" -> {
+            val status = batchUploadWatcherService.getStatus()
+            val trimmedErrors = status.recentErrors.takeLast(20)
+            toJsonResult(
+                status.copy(recentErrors = trimmedErrors)
+            )
+        }
         else -> McpToolResult.Error("Unknown tool: $name")
     }
 
