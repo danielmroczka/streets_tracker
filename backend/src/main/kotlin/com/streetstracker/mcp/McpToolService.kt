@@ -94,6 +94,47 @@ class McpToolService(
             )
         ),
         McpToolDefinition(
+            name = "get_almost_finished_streets",
+            description = "Returns streets that are nearly completed so you can prioritize finishing them (capped to limit).",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "limit" to mapOf("type" to "integer", "description" to "Max streets to return (1-100, default 30).")
+                )
+            )
+        ),
+        McpToolDefinition(
+            name = "get_current_street",
+            description = "Returns the closest street and its coverage status at the given WGS84 coordinates.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "lat" to mapOf("type" to "number", "description" to "Latitude in WGS84 degrees."),
+                    "lon" to mapOf("type" to "number", "description" to "Longitude in WGS84 degrees.")
+                ),
+                "required" to listOf("lat", "lon")
+            )
+        ),
+        McpToolDefinition(
+            name = "geocode_address",
+            description = "Geocodes an address or place name into latitude/longitude coordinates. Useful before calling get_nearby_streets or get_current_street.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "query" to mapOf("type" to "string", "description" to "Address, street, or place name to geocode.")
+                ),
+                "required" to listOf("query")
+            )
+        ),
+        McpToolDefinition(
+            name = "get_recalculate_status",
+            description = "Returns the current status of the async street coverage recalculation job.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to emptyMap<String, Any>()
+            )
+        ),
+        McpToolDefinition(
             name = "get_batch_upload_status",
             description = "Returns the current status of the batch upload watcher queue and up to 20 most recent errors.",
             inputSchema = mapOf(
@@ -165,6 +206,37 @@ class McpToolService(
                 )
             )
         }
+        "get_almost_finished_streets" -> {
+            val limit = ((arguments["limit"] as? Number)?.toInt() ?: 30).coerceIn(1, 100)
+            val streets = streetCoverageService.getAlmostFinishedStreets()
+            toJsonResult(
+                mapOf(
+                    "total" to streets.size,
+                    "returned" to streets.take(limit).size,
+                    "truncated" to (streets.size > limit),
+                    "streets" to streets.take(limit)
+                )
+            )
+        }
+        "get_current_street" -> {
+            val lat = (arguments["lat"] as? Number)?.toDouble()
+                ?: return McpToolResult.Error("Missing or invalid required parameter: lat")
+            val lon = (arguments["lon"] as? Number)?.toDouble()
+                ?: return McpToolResult.Error("Missing or invalid required parameter: lon")
+            val street = streetCoverageService.getCurrentStreet(lat, lon)
+                ?: return McpToolResult.Error("No street found near ($lat, $lon)")
+            toJsonResult(street)
+        }
+        "geocode_address" -> {
+            val query = (arguments["query"] as? String)?.trim().orEmpty()
+            if (query.isEmpty()) {
+                return McpToolResult.Error("Missing or invalid required parameter: query")
+            }
+            val result = streetCoverageService.geocodeAddress(query)
+                ?: return McpToolResult.Error("Address not found: $query")
+            toJsonResult(result)
+        }
+        "get_recalculate_status" -> toJsonResult(streetCoverageService.getRecalculateStatus())
         "get_batch_upload_status" -> {
             val status = batchUploadWatcherService.getStatus()
             val trimmedErrors = status.recentErrors.takeLast(20)

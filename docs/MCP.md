@@ -96,6 +96,31 @@ It was designed to have:
   - `year` (integer, optional, e.g. `2026`)
 - **Backend call:** `StreetCoverageService.getCityYearlyStats(cityId, year)` (also exposed as `GET /api/v1/cities/{cityId}/yearly-stats?year=...`).
 
+### 8. `get_almost_finished_streets`
+- **Description:** Returns streets that are nearly completed so you can prioritize finishing them (capped to keep payloads compact).
+- **Parameters:**
+  - `limit` (integer, optional, default `30`, clamped `1..100`)
+- **Backend call:** `StreetCoverageService.getAlmostFinishedStreets()`.
+- **Output:** `{ "total", "returned", "truncated", "streets": [...] }`.
+
+### 9. `get_current_street`
+- **Description:** Returns the closest street and its coverage status at the given WGS84 coordinates.
+- **Parameters:**
+  - `lat` (number, **required**)
+  - `lon` (number, **required**)
+- **Backend call:** `StreetCoverageService.getCurrentStreet(lat, lon)`.
+
+### 10. `geocode_address`
+- **Description:** Geocodes an address, street, or place name into latitude/longitude coordinates. Useful before calling `get_nearby_streets` or `get_current_street`.
+- **Parameters:**
+  - `query` (string, **required**)
+- **Backend call:** `StreetCoverageService.geocodeAddress(query)`.
+
+### 11. `get_recalculate_status`
+- **Description:** Returns the current status of the async street coverage recalculation job.
+- **Parameters:** None.
+- **Backend call:** `StreetCoverageService.getRecalculateStatus()`.
+
 ---
 
 ## Performance & Design Notes

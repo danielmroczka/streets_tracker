@@ -49,7 +49,10 @@ class McpControllerTest {
         assertTrue(tools.any { it.name == "get_batch_upload_status" })
         assertTrue(tools.any { it.name == "get_nearby_streets" })
         assertTrue(tools.any { it.name == "get_city_yearly_stats" })
-        assertEquals(7, tools.size)
+        assertTrue(tools.any { it.name == "get_almost_finished_streets" })
+        assertTrue(tools.any { it.name == "geocode_address" })
+        assertTrue(tools.any { it.name == "get_recalculate_status" })
+        assertEquals(11, tools.size)
     }
 
     @Test
