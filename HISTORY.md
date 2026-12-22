@@ -427,3 +427,11 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Switched `LinearProgressIndicator` to indeterminate mode while uploading or running with zero counted items.
   - Added explicit in-progress status rows with a `CircularProgressIndicator` during upload (showing file count and size in MB), during processing (`Processing in progress...`), and when files are queued (`pending > 0`).
   - Disabled action buttons (`Add Files to /upload`, `Run Now`, `Retry Errors`, `Clear All Files`) while an upload is active and surfaced HTTP/network upload errors explicitly instead of failing silently.
+
+## 2026-12-22 — Built-in Spring Boot MCP Endpoint (MVP)
+- **Origin:** User request to implement an MCP MVP inside the Spring Boot backend (Option B).
+- **Changes:**
+  - Added `backend/src/main/kotlin/com/streetstracker/mcp/McpController.kt` exposing a lightweight, GraalVM-friendly JSON-RPC 2.0 Streamable HTTP endpoint at `POST /mcp` (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`).
+  - Added `backend/src/main/kotlin/com/streetstracker/mcp/McpToolService.kt` with 6 read-only MVP tools: `get_city_coverage`, `count_activities`, `list_recent_activities`, `get_activity_streets`, `get_nearby_streets`, and `get_batch_upload_status`.
+  - Added unit tests in `backend/src/test/kotlin/com/streetstracker/mcp/McpControllerTest.kt`.
+  - Zero new external dependencies required (uses existing Spring Web + Jackson).
