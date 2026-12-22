@@ -435,3 +435,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Added `backend/src/main/kotlin/com/streetstracker/mcp/McpToolService.kt` with 6 read-only MVP tools: `get_city_coverage`, `count_activities`, `list_recent_activities`, `get_activity_streets`, `get_nearby_streets`, and `get_batch_upload_status`.
   - Added unit tests in `backend/src/test/kotlin/com/streetstracker/mcp/McpControllerTest.kt`.
   - Zero new external dependencies required (uses existing Spring Web + Jackson).
+
+## 2026-12-22 — MCP Documentation
+- Added [docs/MCP.md](docs/MCP.md) documenting the built-in Spring Boot MCP endpoint (`POST /mcp`), all 6 read-only tools, payload caps/performance notes, Antigravity `mcp_config.json` setup, and PowerShell verification examples.

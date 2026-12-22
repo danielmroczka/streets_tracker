@@ -3,6 +3,7 @@ package com.streetstracker.api
 import com.streetstracker.coverage.CityCoverageDto
 import com.streetstracker.coverage.CityDetailsDto
 import com.streetstracker.coverage.CityTimelinePointDto
+import com.streetstracker.coverage.CityYearlyStatsDto
 import com.streetstracker.coverage.GeocodeResultDto
 import com.streetstracker.coverage.RecalculateStatusDto
 import com.streetstracker.coverage.StreetCoverageDto
@@ -88,6 +89,13 @@ class StreetController(
     @GetMapping("/cities/{cityId}/timeline")
     fun cityTimeline(@PathVariable cityId: Long): List<CityTimelinePointDto> =
         streetCoverageService.getCityTimeline(cityId)
+
+    @GetMapping("/cities/{cityId}/yearly-stats")
+    fun cityYearlyStats(
+        @PathVariable cityId: Long,
+        @RequestParam(required = false) year: Int?
+    ): List<CityYearlyStatsDto> =
+        streetCoverageService.getCityYearlyStats(cityId, year)
 
     @GetMapping("/cities/{cityId}/incomplete-segments")
     fun cityIncompleteSegments(@PathVariable cityId: Long) =

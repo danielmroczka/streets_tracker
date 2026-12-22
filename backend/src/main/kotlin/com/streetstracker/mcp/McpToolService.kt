@@ -82,6 +82,18 @@ class McpToolService(
             )
         ),
         McpToolDefinition(
+            name = "get_city_yearly_stats",
+            description = "Returns per-year activity count and total distance (km) for a city. Provide cityId or cityName, and optionally year (e.g. 2026). Note: street completion is stored cumulatively, so this reports activity volume per year.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "cityId" to mapOf("type" to "integer", "description" to "Optional city ID."),
+                    "cityName" to mapOf("type" to "string", "description" to "Optional city name (case-insensitive match)."),
+                    "year" to mapOf("type" to "integer", "description" to "Optional year filter (e.g. 2026).")
+                )
+            )
+        ),
+        McpToolDefinition(
             name = "get_batch_upload_status",
             description = "Returns the current status of the batch upload watcher queue and up to 20 most recent errors.",
             inputSchema = mapOf(
@@ -129,6 +141,27 @@ class McpToolService(
                     "returned" to streets.take(limit).size,
                     "truncated" to (streets.size > limit),
                     "streets" to streets.take(limit)
+                )
+            )
+        }
+        "get_city_yearly_stats" -> {
+            val year = (arguments["year"] as? Number)?.toInt()
+            val explicitCityId = (arguments["cityId"] as? Number)?.toLong()
+            val cityName = arguments["cityName"] as? String
+            val resolvedCity = when {
+                explicitCityId != null -> streetCoverageService.getCityCoverageSummaries().firstOrNull { it.cityId == explicitCityId }
+                !cityName.isNullOrBlank() -> streetCoverageService.getCityCoverageSummaries().firstOrNull {
+                    it.cityName.equals(cityName.trim(), ignoreCase = true)
+                }
+                else -> return McpToolResult.Error("Provide either cityId or cityName")
+            } ?: return McpToolResult.Error("City not found")
+            val stats = streetCoverageService.getCityYearlyStats(resolvedCity.cityId, year)
+            toJsonResult(
+                mapOf(
+                    "cityId" to resolvedCity.cityId,
+                    "cityName" to resolvedCity.cityName,
+                    "yearFilter" to year,
+                    "yearlyStats" to stats
                 )
             )
         }

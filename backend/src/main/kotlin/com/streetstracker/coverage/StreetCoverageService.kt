@@ -764,6 +764,41 @@ class StreetCoverageService(
         }, cityId, cityId)
     }
 
+    fun getCityYearlyStats(cityId: Long, year: Int? = null): List<CityYearlyStatsDto> {
+        val yearFilter = if (year != null) "AND EXTRACT(YEAR FROM act.started_at)::int = ?" else ""
+        val sql = """
+            WITH city_box AS (
+                SELECT COALESCE(
+                    (SELECT boundary FROM cities WHERE id = ?),
+                    (SELECT ST_SetSRID(ST_Extent(seg.geom), 4326)
+                     FROM street_segments seg
+                     JOIN streets s ON s.id = seg.street_id
+                     WHERE s.city_id = ?)
+                ) AS geom
+            )
+            SELECT
+                EXTRACT(YEAR FROM act.started_at)::int AS yr,
+                COUNT(*)::int AS act_count,
+                COALESCE(SUM(COALESCE(act.distance_m, 0.0)), 0.0) / 1000.0 AS dist_km
+            FROM activities act, city_box
+            WHERE city_box.geom IS NOT NULL
+              AND act.geom && city_box.geom
+              AND act.started_at IS NOT NULL
+              $yearFilter
+            GROUP BY EXTRACT(YEAR FROM act.started_at)::int
+            ORDER BY yr ASC
+        """.trimIndent()
+
+        val args = if (year != null) arrayOf<Any>(cityId, cityId, year) else arrayOf<Any>(cityId, cityId)
+        return jdbcTemplate.query(sql, { rs, _ ->
+            CityYearlyStatsDto(
+                year = rs.getInt("yr"),
+                activitiesCount = rs.getInt("act_count"),
+                distanceKm = Math.round(rs.getDouble("dist_km") * 100.0) / 100.0
+            )
+        }, *args)
+    }
+
     private fun backfillCityBoundaryFromNominatim(cityId: Long) {
         runCatching {
             val row = jdbcTemplate.query(

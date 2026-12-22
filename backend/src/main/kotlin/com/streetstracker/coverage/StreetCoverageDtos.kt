@@ -82,3 +82,9 @@ data class CityTimelinePointDto(
     val distanceKm: Double,
     val cumulativeDistanceKm: Double
 )
+
+data class CityYearlyStatsDto(
+    val year: Int,
+    val activitiesCount: Int,
+    val distanceKm: Double
+)
