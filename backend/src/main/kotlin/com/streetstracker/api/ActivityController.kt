@@ -94,4 +94,8 @@ class ActivityController(
     @DeleteMapping
     fun deleteBatch(@RequestBody request: BatchDeleteRequest): Map<String, Int> =
         mapOf("deleted" to activityService.deleteActivities(request.ids))
+
+    @DeleteMapping("/all")
+    fun deleteAll(): Map<String, Int> =
+        mapOf("deleted" to activityService.deleteAllActivities())
 }

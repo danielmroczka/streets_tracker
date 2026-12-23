@@ -274,7 +274,7 @@ class AdminController(
               ON a1.id < a2.id
              AND a1.started_at IS NOT NULL
              AND a2.started_at IS NOT NULL
-             AND ABS(EXTRACT(EPOCH FROM (a1.started_at - a2.started_at))) <= 15
+             AND a2.started_at BETWEEN a1.started_at - INTERVAL '15 seconds' AND a1.started_at + INTERVAL '15 seconds'
              AND (
                  a1.distance_m IS NULL OR a2.distance_m IS NULL OR a1.distance_m = 0 OR a2.distance_m = 0
                  OR ABS(a1.distance_m - a2.distance_m) / GREATEST(a1.distance_m, a2.distance_m) <= 0.05

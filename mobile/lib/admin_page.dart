@@ -593,6 +593,11 @@ class _AdminPageState extends State<AdminPage> {
                       label: const Text('Find Duplicate Activities'),
                     ),
                     OutlinedButton.icon(
+                      onPressed: _confirmDeleteAllActivities,
+                      icon: const Icon(Icons.delete_forever, color: Colors.red),
+                      label: const Text('Delete All Activities', style: TextStyle(color: Colors.red)),
+                    ),
+                    OutlinedButton.icon(
                       onPressed: () async {
                         final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/activities/backfill-names'));
                         if (res.statusCode == 200 && mounted) {
@@ -1157,22 +1162,81 @@ class _AdminPageState extends State<AdminPage> {
     );
   }
 
-  Future<void> _openDuplicateActivitiesDialog() async {
+  Future<void> _confirmDeleteAllActivities() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete All Activities?'),
+        content: const Text(
+          'This will permanently delete ALL imported activities and reset street coverage to 0%. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete All'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _statusMessage = 'Deleting all activities... Please wait.');
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/activities/duplicates'));
-      if (!mounted || res.statusCode != 200) return;
-      var pairs = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
-      bool resolving = false;
-      String? status;
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setDialogState) {
+      final res = await http.delete(Uri.parse('${widget.apiBaseUrl}/activities/all'));
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        setState(() => _statusMessage = 'Deleted ${data['deleted'] ?? 0} activity(ies) and reset street coverage.');
+      } else {
+        setState(() => _statusMessage = 'Failed to delete all activities (HTTP ${res.statusCode}).');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _statusMessage = 'Error deleting all activities: $e');
+      }
+    }
+  }
+
+  Future<void> _openDuplicateActivitiesDialog() async {
+    var pairs = <Map<String, dynamic>>[];
+    bool loading = true;
+    bool startedLoad = false;
+    bool resolving = false;
+    String? status = 'Searching for duplicate activity pairs... Please wait.';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          if (!startedLoad) {
+            startedLoad = true;
+            http.get(Uri.parse('${widget.apiBaseUrl}/admin/activities/duplicates')).then((res) {
+              if (!ctx.mounted) return;
+              if (res.statusCode == 200) {
+                setDialogState(() {
+                  pairs = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
+                  loading = false;
+                  status = null;
+                });
+              } else {
+                setDialogState(() {
+                  loading = false;
+                  status = 'Failed to load duplicates (HTTP ${res.statusCode}).';
+                });
+              }
+            }).catchError((e) {
+              if (!ctx.mounted) return;
+              setDialogState(() {
+                loading = false;
+                status = 'Error loading duplicates: $e';
+              });
+            });
+          }
             Future<void> resolvePair(int keepId, int deleteId) async {
               if (resolving) return;
               setDialogState(() {
                 resolving = true;
-                status = null;
+                status = 'Deleting #$deleteId... Please wait.';
               });
               try {
                 final resolveRes = await http.post(
@@ -1216,7 +1280,7 @@ class _AdminPageState extends State<AdminPage> {
               }
               setDialogState(() {
                 resolving = true;
-                status = null;
+                status = 'Deleting ${toDelete.length} activity(ies) ($mode)... Please wait.';
               });
               try {
                 final delRes = await http.delete(
@@ -1251,15 +1315,22 @@ class _AdminPageState extends State<AdminPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (loading || resolving)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: LinearProgressIndicator(),
+                      ),
                     if (status != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text(status!, style: const TextStyle(fontSize: 12, color: Colors.amber)),
                       ),
                     Expanded(
-                      child: pairs.isEmpty
-                          ? const Center(child: Text('No duplicate activity pairs found.'))
-                          : ListView.separated(
+                      child: loading
+                          ? const Center(child: Text('Searching for duplicate activities...'))
+                          : pairs.isEmpty
+                              ? const Center(child: Text('No duplicate activity pairs found.'))
+                              : ListView.separated(
                               itemCount: pairs.length,
                               separatorBuilder: (_, _) => const Divider(height: 1),
                               itemBuilder: (_, i) {
@@ -1314,7 +1385,6 @@ class _AdminPageState extends State<AdminPage> {
           },
         ),
       );
-    } catch (_) {}
   }
 
   Future<void> _openCityAnomaliesDialog() async {

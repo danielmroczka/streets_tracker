@@ -264,7 +264,7 @@ class BatchUploadWatcherService(
                             SELECT COUNT(*) FROM activities
                             WHERE started_at IS NOT NULL
                               AND geom IS NOT NULL
-                              AND ABS(EXTRACT(EPOCH FROM (started_at - ?))) <= 15
+                              AND started_at BETWEEN (?::timestamptz - INTERVAL '15 seconds') AND (?::timestamptz + INTERVAL '15 seconds')
                               AND (
                                   distance_m IS NULL OR distance_m = 0
                                   OR ABS(distance_m - ST_Length(ST_GeomFromText(?, 4326)::geography))
@@ -274,6 +274,7 @@ class BatchUploadWatcherService(
                               AND ST_HausdorffDistance(geom, ST_GeomFromText(?, 4326)) <= 0.001
                             """.trimIndent(),
                             Int::class.java,
+                            Timestamp.from(parsed.startedAt),
                             Timestamp.from(parsed.startedAt),
                             wkt,
                             wkt,

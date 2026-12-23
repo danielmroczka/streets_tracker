@@ -1086,26 +1086,48 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             ),
                           ),
                         if (_optimizeMode == 'complete_radius')
-                          SizedBox(
-                            width: 84,
-                            child: TextField(
-                              controller: _radiusMetersController,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(fontSize: 13),
-                              decoration: const InputDecoration(
-                                labelText: 'Radius',
-                                suffixText: 'm',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 84,
+                                child: TextField(
+                                  controller: _radiusMetersController,
+                                  keyboardType: TextInputType.number,
+                                  style: const TextStyle(fontSize: 13),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Radius',
+                                    suffixText: 'm',
+                                    border: OutlineInputBorder(),
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                  ),
+                                  onChanged: (v) {
+                                    final parsed = int.tryParse(v.trim());
+                                    if (parsed != null && parsed >= 100) {
+                                      setState(() => _radiusMeters = parsed.clamp(100, 5000));
+                                    }
+                                  },
+                                ),
                               ),
-                              onChanged: (v) {
-                                final parsed = int.tryParse(v.trim());
-                                if (parsed != null && parsed >= 100) {
-                                  setState(() => _radiusMeters = parsed.clamp(100, 5000));
-                                }
-                              },
-                            ),
+                              SizedBox(
+                                width: 150,
+                                child: Slider(
+                                  min: 100,
+                                  max: 5000,
+                                  divisions: 49,
+                                  value: _radiusMeters.clamp(100, 5000).toDouble(),
+                                  label: '$_radiusMeters m',
+                                  onChanged: (value) {
+                                    final rounded = value.round();
+                                    setState(() {
+                                      _radiusMeters = rounded;
+                                      _radiusMetersController.text = '$rounded';
+                                    });
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                         ChoiceChip(
                           label: Text(_waypoints.isEmpty ? 'Waypoint' : 'Waypoint (${_waypoints.length})'),
