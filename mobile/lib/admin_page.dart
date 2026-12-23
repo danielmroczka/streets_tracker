@@ -1443,10 +1443,47 @@ class _AdminPageState extends State<AdminPage> {
                     separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (_, i) {
                       final r = rows[i];
+                      final cityId = (r['cityId'] as num?)?.toInt();
+                      final cityName = r['cityName']?.toString() ?? 'Unknown';
+                      final country = r['country']?.toString();
+                      final totalStreets = (r['totalStreets'] as num?)?.toInt() ?? 0;
+                      final coveredStreets = (r['coveredStreets'] as num?)?.toInt() ?? 0;
+                      final totalKm = (r['totalKm'] as num?)?.toDouble() ?? 0.0;
+                      final ratio = totalStreets > 0 ? coveredStreets / totalStreets : 0.0;
+                      void openCity() {
+                        if (cityId == null) return;
+                        Navigator.pop(ctx);
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => CityMapPage(
+                              city: CityCoverage(
+                                cityId: cityId,
+                                cityName: cityName,
+                                country: (country != null && country.isNotEmpty) ? country : null,
+                                totalStreets: totalStreets,
+                                coveredStreets: coveredStreets,
+                                totalLengthM: totalKm * 1000.0,
+                                coveredLengthM: 0,
+                                coveredRatio: ratio,
+                              ),
+                              apiBaseUrl: widget.apiBaseUrl,
+                            ),
+                          ),
+                        );
+                      }
+
                       return ListTile(
                         dense: true,
-                        title: Text('${r['cityName']}, ${r['country'] ?? ''} (${r['totalKm']} km)'),
-                        subtitle: Text('${r['reason']} • ${r['coveredStreets']}/${r['totalStreets']} streets'),
+                        onTap: cityId == null ? null : openCity,
+                        title: Text('$cityName, ${country ?? ''} (${r['totalKm']} km)'),
+                        subtitle: Text('${r['reason']} • $coveredStreets/$totalStreets streets'),
+                        trailing: cityId == null
+                            ? null
+                            : IconButton(
+                                tooltip: 'Open city map',
+                                icon: const Icon(Icons.open_in_new, size: 18),
+                                onPressed: openCity,
+                              ),
                       );
                     },
                   ),
