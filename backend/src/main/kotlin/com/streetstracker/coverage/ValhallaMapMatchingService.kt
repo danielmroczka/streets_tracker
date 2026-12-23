@@ -43,9 +43,17 @@ class ValhallaMapMatchingService(
      */
     fun routePedestrian(waypoints: List<TrackPoint>): List<TrackPoint>? {
         if (waypoints.size < 2) return null
+        return requestPedestrianRoute(waypoints, radiusMeters = 1000)
+            ?: requestPedestrianRoute(waypoints, radiusMeters = 2000)
+    }
+
+    private fun requestPedestrianRoute(
+        waypoints: List<TrackPoint>,
+        radiusMeters: Int
+    ): List<TrackPoint>? {
         val locations = waypoints.mapIndexed { idx, pt ->
             val type = if (idx == 0 || idx == waypoints.lastIndex) "break" else "through"
-            mapOf("lat" to pt.lat, "lon" to pt.lon, "type" to type, "radius" to 400)
+            mapOf("lat" to pt.lat, "lon" to pt.lon, "type" to type, "radius" to radiusMeters)
         }
         val payload = mapOf(
             "locations" to locations,
@@ -87,7 +95,7 @@ class ValhallaMapMatchingService(
             }
             allPoints.takeIf { it.size >= 2 }
         }.onFailure { ex ->
-            log.warn("Valhalla pedestrian /route failed ({}): {}", valhallaUrl, ex.message)
+            log.warn("Valhalla pedestrian /route failed (radius={}m, {}): {}", radiusMeters, valhallaUrl, ex.message)
         }.getOrNull()
     }
 

@@ -36,7 +36,8 @@ class RouteController(
         @RequestParam(defaultValue = "complete") mode: String,
         @RequestParam(required = false) targetStreets: Int?,
         @RequestParam(required = false) radiusMeters: Double?,
-        @RequestParam(defaultValue = "false") learningMode: Boolean
+        @RequestParam(defaultValue = "false") learningMode: Boolean,
+        @RequestParam(required = false) cityId: Long?
     ): OptimalRouteDto =
         routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -49,8 +50,17 @@ class RouteController(
             mode = mode,
             targetStreets = targetStreets,
             radiusMeters = radiusMeters,
-            learningMode = learningMode
+            learningMode = learningMode,
+            cityId = cityId
         )
+
+    @GetMapping("/cities-near")
+    fun citiesNear(
+        @RequestParam lat: Double,
+        @RequestParam lon: Double,
+        @RequestParam(defaultValue = "300") radiusM: Double
+    ): List<RouteOptimizerService.CityCandidateDto> =
+        routeOptimizerService.findCitiesNearBorder(lat, lon, radiusM)
 
     @GetMapping("/learning/stats")
     fun getLearningStats(): List<com.streetstracker.routing.LearningProfileDto> =
@@ -109,7 +119,8 @@ class RouteController(
         @RequestParam(defaultValue = "complete") mode: String,
         @RequestParam(required = false) targetStreets: Int?,
         @RequestParam(required = false) radiusMeters: Double?,
-        @RequestParam(defaultValue = "false") learningMode: Boolean
+        @RequestParam(defaultValue = "false") learningMode: Boolean,
+        @RequestParam(required = false) cityId: Long?
     ): SseEmitter {
         val emitter = SseEmitter(120_000L)
         val cancelled = AtomicBoolean(false)
@@ -148,6 +159,7 @@ class RouteController(
                     targetStreets = targetStreets,
                     radiusMeters = radiusMeters,
                     learningMode = learningMode,
+                    cityId = cityId,
                     onChunk = { chunk ->
                         sendSafe("chunk", mapOf("routeSegments" to chunk))
                     },
@@ -179,7 +191,8 @@ class RouteController(
         @RequestParam(defaultValue = "complete") mode: String,
         @RequestParam(required = false) targetStreets: Int?,
         @RequestParam(required = false) radiusMeters: Double?,
-        @RequestParam(defaultValue = "false") learningMode: Boolean
+        @RequestParam(defaultValue = "false") learningMode: Boolean,
+        @RequestParam(required = false) cityId: Long?
     ): ResponseEntity<String> {
         val route = routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -192,7 +205,8 @@ class RouteController(
             mode = mode,
             targetStreets = targetStreets,
             radiusMeters = radiusMeters,
-            learningMode = learningMode
+            learningMode = learningMode,
+            cityId = cityId
         )
         val gpx = routeOptimizerService.toGpx(route)
         val rawCity = routeOptimizerService.findNearestCityName(startLat, startLon) ?: "route"

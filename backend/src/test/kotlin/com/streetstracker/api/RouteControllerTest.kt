@@ -20,6 +20,7 @@ class RouteControllerTest {
     private var lastVariant: Int? = null
     private var lastTargetStreets: Int? = null
     private var lastRadiusMeters: Double? = null
+    private var lastCityId: Long? = null
     private var lastWaypoints: List<TrackPoint> = emptyList()
 
     private val stubService = object : RouteOptimizerService(JdbcTemplate(), ObjectMapper()) {
@@ -35,6 +36,7 @@ class RouteControllerTest {
             targetStreets: Int?,
             radiusMeters: Double?,
             learningMode: Boolean,
+            cityId: Long?,
             onChunk: ((List<RouteSegmentDto>) -> Unit)?,
             isCancelled: (() -> Boolean)?
         ): OptimalRouteDto {
@@ -42,6 +44,7 @@ class RouteControllerTest {
             lastVariant = variant
             lastTargetStreets = targetStreets
             lastRadiusMeters = radiusMeters
+            lastCityId = cityId
             lastWaypoints = waypoints
             return OptimalRouteDto(
                 totalDistanceKm = 4.8,
@@ -54,6 +57,12 @@ class RouteControllerTest {
         }
 
         override fun findNearestCityName(lat: Double, lon: Double): String? = "Warsaw"
+
+        override fun findCitiesNearBorder(lat: Double, lon: Double, radiusMeters: Double): List<CityCandidateDto> =
+            listOf(
+                CityCandidateDto(id = 1L, name = "Kraków", distanceMeters = 12.5),
+                CityCandidateDto(id = 2L, name = "Skawina", distanceMeters = 45.0)
+            )
     }
 
     private val mockMvc = MockMvcBuilders.standaloneSetup(RouteController(stubService)).build()
@@ -127,5 +136,27 @@ class RouteControllerTest {
             }
         assertEquals("complete_radius", lastMode)
         assertEquals(650.0, lastRadiusMeters)
+    }
+
+    @Test
+    fun `GET cities-near returns candidate cities near border`() {
+        mockMvc.get("/api/v1/routes/cities-near?lat=50.01&lon=19.82&radiusM=300")
+            .andExpect {
+                status { isOk() }
+                jsonPath("$[0].id") { value(1) }
+                jsonPath("$[0].name") { value("Kraków") }
+                jsonPath("$[1].id") { value(2) }
+                jsonPath("$[1].name") { value("Skawina") }
+            }
+    }
+
+    @Test
+    fun `GET optimize forwards cityId for city_border`() {
+        mockMvc.get("/api/v1/routes/optimize?startLat=50.01&startLon=19.82&mode=city_border&cityId=2")
+            .andExpect {
+                status { isOk() }
+            }
+        assertEquals("city_border", lastMode)
+        assertEquals(2L, lastCityId)
     }
 }

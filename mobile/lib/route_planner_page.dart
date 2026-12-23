@@ -475,7 +475,73 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     });
   }
 
-  Future<void> _optimizeRoute() async {
+  Future<int?> _pickCityForBorder(
+    double startLat,
+    double startLon,
+    http.Client client,
+  ) async {
+    try {
+      final uri = Uri.parse('${widget.apiBaseUrl}/routes/cities-near').replace(
+        queryParameters: {
+          'lat': startLat.toString(),
+          'lon': startLon.toString(),
+          'radiusM': '300',
+        },
+      );
+      final res = await client.get(uri).timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200 || !mounted) return null;
+      final raw = jsonDecode(res.body) as List<dynamic>;
+      final candidates = raw
+          .whereType<Map<String, dynamic>>()
+          .map((m) => (
+                id: (m['id'] as num).toInt(),
+                name: m['name']?.toString() ?? 'Unknown',
+                distanceMeters: (m['distanceMeters'] as num?)?.toDouble() ?? 0.0,
+              ))
+          .toList();
+      if (candidates.length == 1) return candidates.first.id;
+      if (candidates.length < 2) return null;
+
+      return await showDialog<int>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Select city for border route'),
+          content: SizedBox(
+            width: 320,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'The start point is near the border of multiple cities. Choose which city boundary to trace:',
+                ),
+                const SizedBox(height: 12),
+                for (final city in candidates)
+                  ListTile(
+                    leading: const Icon(Icons.location_city),
+                    title: Text(city.name),
+                    subtitle: Text(
+                      '${city.distanceMeters.round()} m from boundary',
+                    ),
+                    onTap: () => Navigator.of(ctx).pop(city.id),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(-1),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _optimizeRoute({int? cityId}) async {
     final startLat = double.tryParse(_startLatController.text.trim());
     final startLon = double.tryParse(_startLonController.text.trim());
     if (startLat == null || startLon == null) {
@@ -506,6 +572,17 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     });
 
     try {
+      int? selectedCityId = cityId;
+      if (_optimizeMode == 'city_border' && selectedCityId == null) {
+        final picked = await _pickCityForBorder(startLat, startLon, client);
+        if (requestId != _optimizeRequestId || !mounted) return;
+        if (picked == -1) {
+          setState(() => _loading = false);
+          return;
+        }
+        selectedCityId = picked;
+      }
+
       final queryParams = <String, String>{
         'startLat': startLat.toString(),
         'startLon': startLon.toString(),
@@ -514,6 +591,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         'mode': _optimizeMode,
         if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
         if (_optimizeMode == 'complete_radius') 'radiusMeters': '$_radiusMeters',
+        if (selectedCityId != null) 'cityId': '$selectedCityId',
         if (_learningMode) 'learningMode': 'true',
         if (_waypoints.isNotEmpty)
           'waypoints': _waypoints

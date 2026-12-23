@@ -48,6 +48,7 @@ class RouteOptimizerService(
         targetStreets: Int? = null,
         radiusMeters: Double? = null,
         learningMode: Boolean = false,
+        cityId: Long? = null,
         onChunk: ((List<RouteSegmentDto>) -> Unit)? = null,
         isCancelled: (() -> Boolean)? = null
     ): OptimalRouteDto {
@@ -59,7 +60,7 @@ class RouteOptimizerService(
         val isCompleteCity = normalizedInputMode == "complete_city"
         val isCompleteN = normalizedInputMode == "complete_n" || isCompleteCity || isCompleteRadius
         if (isCityBorder) {
-            return buildCityBorderRoute(startLat, startLon, onChunk)
+            return buildCityBorderRoute(startLat, startLon, cityId, onChunk)
         }
         val effectiveEndLat = endLat
         val effectiveEndLon = endLon
@@ -262,12 +263,44 @@ class RouteOptimizerService(
         ).filter { it.size >= 2 }
     }
 
+    data class CityCandidateDto(val id: Long, val name: String, val distanceMeters: Double)
+
+    open fun findCitiesNearBorder(
+        lat: Double,
+        lon: Double,
+        radiusMeters: Double = 300.0
+    ): List<CityCandidateDto> {
+        val clampedRadius = radiusMeters.coerceIn(10.0, 2000.0)
+        return runCatching {
+            jdbcTemplate.query(
+                """
+                SELECT id, name,
+                       ST_Distance(boundary::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS dist_m
+                FROM cities
+                WHERE boundary IS NOT NULL
+                  AND ST_DWithin(boundary::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+                ORDER BY dist_m ASC
+                LIMIT 5
+                """.trimIndent(),
+                { rs, _ ->
+                    CityCandidateDto(
+                        id = rs.getLong("id"),
+                        name = rs.getString("name"),
+                        distanceMeters = rs.getDouble("dist_m")
+                    )
+                },
+                lon, lat, lon, lat, clampedRadius
+            )
+        }.getOrDefault(emptyList())
+    }
+
     private fun buildCityBorderRoute(
         startLat: Double,
         startLon: Double,
+        explicitCityId: Long?,
         onChunk: ((List<RouteSegmentDto>) -> Unit)?
     ): OptimalRouteDto {
-        val cityId = runCatching {
+        val cityId = explicitCityId ?: runCatching {
             jdbcTemplate.query(
                 "SELECT s.city_id FROM street_segments seg JOIN streets s ON s.id = seg.street_id ORDER BY seg.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326) LIMIT 1",
                 { rs, _ -> rs.getLong("city_id") },
