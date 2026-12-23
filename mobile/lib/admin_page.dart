@@ -684,9 +684,39 @@ class _AdminPageState extends State<AdminPage> {
                 ],
                 if (_pbfCountries.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Text(
-                    'Geofabrik PBF Manager',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  Row(
+                    children: [
+                      const Text(
+                        'Geofabrik PBF Manager',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(width: 12),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.update, size: 16),
+                        label: const Text('Check Updates'),
+                        onPressed: () async {
+                          setState(() => _statusMessage = 'Checking Geofabrik for PBF updates...');
+                          try {
+                            final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/check-updates'));
+                            if (!mounted) return;
+                            if (res.statusCode == 200) {
+                              final list = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
+                              final outdated = list.where((e) => e['updateAvailable'] == true).map((e) => e['country']).toList();
+                              setState(() {
+                                _statusMessage = outdated.isEmpty
+                                    ? 'All downloaded PBF files are up to date.'
+                                    : 'PBF update available for: ${outdated.join(", ")}';
+                              });
+                              await _loadTasks();
+                            } else {
+                              setState(() => _statusMessage = 'PBF update check failed (HTTP ${res.statusCode}).');
+                            }
+                          } catch (e) {
+                            if (mounted) setState(() => _statusMessage = 'Error checking PBF updates: $e');
+                          }
+                        },
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Align(
@@ -759,6 +789,28 @@ class _AdminPageState extends State<AdminPage> {
                                               onPressed: () async {
                                                 await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/import?country=${Uri.encodeQueryComponent(p.country)}'));
                                                 await _loadTasks();
+                                              },
+                                            ),
+                                          if (p.geofabrikUrl != null)
+                                            IconButton(
+                                              tooltip: 'Add / rebuild in Valhalla',
+                                              icon: const Icon(Icons.alt_route, size: 20, color: Colors.lightBlueAccent),
+                                              onPressed: () async {
+                                                setState(() => _statusMessage = 'Queueing Valhalla rebuild for ${p.country}...');
+                                                try {
+                                                  final res = await http.post(
+                                                    Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-rebuild?country=${Uri.encodeQueryComponent(p.country)}'),
+                                                  );
+                                                  if (!mounted) return;
+                                                  if (res.statusCode == 200) {
+                                                    final data = jsonDecode(res.body) as Map<String, dynamic>;
+                                                    setState(() => _statusMessage = 'Queued Valhalla rebuild for ${p.country}. Run on host: ${data['command'] ?? ''}');
+                                                  } else {
+                                                    setState(() => _statusMessage = 'Valhalla rebuild request failed (HTTP ${res.statusCode}).');
+                                                  }
+                                                } catch (e) {
+                                                  if (mounted) setState(() => _statusMessage = 'Error requesting Valhalla rebuild: $e');
+                                                }
                                               },
                                             ),
                                           if (p.downloaded && p.status != 'downloading' && p.status != 'importing' && p.status != 'queued')
