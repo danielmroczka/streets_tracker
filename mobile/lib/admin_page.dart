@@ -791,7 +791,7 @@ class _AdminPageState extends State<AdminPage> {
                                                 await _loadTasks();
                                               },
                                             ),
-                                          if (p.geofabrikUrl != null)
+                                          if (p.downloaded && p.geofabrikUrl != null)
                                             IconButton(
                                               tooltip: 'Add / rebuild in Valhalla',
                                               icon: const Icon(Icons.alt_route, size: 20, color: Colors.lightBlueAccent),
