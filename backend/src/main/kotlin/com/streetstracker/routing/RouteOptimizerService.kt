@@ -325,7 +325,7 @@ class RouteOptimizerService(
         } else {
             emptyList()
         }
-        val valhallaStep = max(1, rotated.size / 20)
+        val valhallaStep = max(1, rotated.size / 60)
         val valhallaWaypoints = rotated.filterIndexed { idx, _ -> idx % valhallaStep == 0 || idx == rotated.lastIndex }
         val valhallaPoints = if (valhallaHasTiles) valhallaMapMatchingService?.routePedestrian(valhallaWaypoints) else null
         if (valhallaPoints != null && valhallaPoints.size >= 2) {
