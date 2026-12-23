@@ -290,7 +290,60 @@ class RouteOptimizerService(
         } ?: 0
         val rotated = ringNoDup.drop(closestIdx) + ringNoDup.take(closestIdx) + ringNoDup[closestIdx]
 
-        // Downsample to keep payloads compact for large cities
+        // Load city street segments so the perimeter snaps to real roads and bridges across rivers
+        val citySegments = loadSegmentsNear(
+            lat = startLat,
+            lon = startLon,
+            radiusMeters = 25000.0,
+            orderLat = startLat,
+            orderLon = startLon,
+            cityId = cityId
+        )
+        if (citySegments.isNotEmpty()) {
+            val (nodes, adjacency) = buildGraph(citySegments)
+            if (adjacency.isNotEmpty() && nodes.isNotEmpty()) {
+                val wpStep = max(1, rotated.size / 48)
+                val waypoints = rotated.filterIndexed { idx, _ -> idx % wpStep == 0 || idx == rotated.lastIndex }
+                val snappedNodes = waypoints
+                    .mapNotNull { wp -> findNearestNode(nodes, adjacency, wp.lat, wp.lon) }
+                    .fold(mutableListOf<String>()) { acc, node ->
+                        if (acc.isEmpty() || acc.last() != node) acc.add(node)
+                        acc
+                    }
+                val traversedEdges = mutableListOf<GraphEdge>()
+                val visitedKeys = mutableSetOf<String>()
+                for (i in 0 until snappedNodes.size - 1) {
+                    val path = shortestPathEdges(adjacency, snappedNodes[i], snappedNodes[i + 1], visitedKeys)
+                    for (edge in path) {
+                        traversedEdges.add(edge)
+                        visitedKeys.add(edge.edgeKey)
+                    }
+                }
+                if (traversedEdges.isNotEmpty()) {
+                    val graphStreetTotalM = citySegments
+                        .filter { it.streetName.isNotBlank() }
+                        .groupBy { it.streetName }
+                        .mapValues { (_, segs) -> segs.sumOf { it.lengthM } }
+                    val graphStreetPreCoveredM = citySegments
+                        .filter { it.streetName.isNotBlank() }
+                        .groupBy { it.streetName }
+                        .mapValues { (_, segs) -> segs.sumOf { it.lengthM * it.coveredRatio.coerceIn(0.0, 1.0) } }
+                    val lastNode = nodes[snappedNodes.last()]
+                    val result = buildResult(
+                        edges = traversedEdges,
+                        startPt = TrackPoint(startLat, startLon),
+                        explicitEndPt = lastNode?.let { TrackPoint(it.lat, it.lon) },
+                        graphStreetTotalM = graphStreetTotalM,
+                        graphStreetPreCoveredM = graphStreetPreCoveredM,
+                        adjacency = adjacency
+                    )
+                    onChunk?.invoke(result.segments)
+                    return result
+                }
+            }
+        }
+
+        // Fallback: raw boundary ring when no connected street graph is available
         val step = max(1, rotated.size / 400)
         val sampled = rotated.filterIndexed { idx, _ -> idx % step == 0 || idx == rotated.lastIndex }
         var totalM = 0.0

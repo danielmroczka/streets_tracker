@@ -171,3 +171,12 @@ High-value additions aligned with the local-first PostGIS + Spring Boot + Flutte
 - [x] **GitHub Actions CI Workflow (`.github/workflows/ci.yml`):** Added automated `gradlew test`, `flutter analyze`, and `flutter test` pipeline for `main`/`dev` pushes and PRs.
 - [x] **ADR 0002 (`docs/adr/0002-route-optimizer-strategies.md`):** Documented the `edgeKey` sub-edge graph model, 6 strategy classes, unified `recordEdge(...)`, and Phase 8 benchmark trade-offs.
 - [ ] **Public Demo Showcase (`README.md` Screenshots & Short Video):** Add clean screenshots of key views (`Routes`, `Cities`, `City Map`, `Activities`, `LifeMap`, `Street Check`, `Admin`) plus an optional short walkthrough GIF/video for the public GitHub repository.
+
+## Planned Enhancements — City Border & Route Surface / Elevation Analysis
+- **City Border (`city_border`, Beta) street-completion tracking:**
+  - Verify `buildCityBorderRoute` passes `graphStreetTotalM` and `graphStreetPreCoveredM` into `buildResult(...)` so `completedStreets` and `progressedStreets` are computed identically to other modes.
+- **Road / surface breakdown (sidewalk, street, footpaths):**
+  - Extend `streets` / `street_segments` OSM import to preserve `highway` subtypes (`footway`, `path`, `pedestrian`, `residential`, `service`, `track`, etc.) and optional `sidewalk` / `surface` tags.
+  - Display a detailed breakdown in the Route Planner panel (e.g. % sidewalk, % footpath, % street).
+- **Elevation gain & profile:**
+  - Add local-first elevation lookup (e.g. SRTM / HGT tiles or Valhalla `/height`) to compute total ascent/descent (m) and show an elevation profile chart for planned routes.
