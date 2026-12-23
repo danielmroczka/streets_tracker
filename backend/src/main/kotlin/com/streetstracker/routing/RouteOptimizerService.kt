@@ -601,7 +601,7 @@ class RouteOptimizerService(
         }
         val dStartCache = HashMap<String, Double>()
         val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
-        val maxStepsSinceNewWork = if (isCompleteNMode) 300 else 120
+        val maxStepsSinceNewWork = if (isCompleteNMode) 1000 else 120
         val seenBridgeKeys = HashSet<String>()
         var stepsSinceNewWork = 0
         var lastTotalUncovered = 0.0
