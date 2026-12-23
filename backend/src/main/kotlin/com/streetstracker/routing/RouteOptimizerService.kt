@@ -113,15 +113,18 @@ class RouteOptimizerService(
         val centerLat = if (effectiveEndLat != null) (startLat + effectiveEndLat) / 2.0 else startLat
         val centerLon = if (effectiveEndLon != null) (startLon + effectiveEndLon) / 2.0 else startLon
 
-        val rawSegments = loadSegmentsNear(
-            lat = centerLat,
-            lon = centerLon,
-            radiusMeters = searchRadiusM,
-            orderLat = centerLat,
-            orderLon = centerLon,
-            cityId = targetCityId,
-            maxSegments = if (isCompleteCity) 50000 else null
-        )
+        val rawSegments = if (isCompleteCity && targetCityId != null) {
+            loadAllSegmentsForCity(targetCityId)
+        } else {
+            loadSegmentsNear(
+                lat = centerLat,
+                lon = centerLon,
+                radiusMeters = searchRadiusM,
+                orderLat = centerLat,
+                orderLon = centerLon,
+                cityId = targetCityId
+            )
+        }
         val segments = if (isCompleteRadius && clampedAreaRadiusM != null) {
             // Include border segments where any point touches the circle (+25m grace) AND
             // at least 50% of points lie inside the circle (+50m grace), avoiding long
@@ -1370,6 +1373,48 @@ class RouteOptimizerService(
     @EventListener
     fun onCoverageUpdated(@Suppress("UNUSED_PARAMETER") event: CoverageUpdatedEvent) {
         segmentCache.clear()
+    }
+
+    private fun loadAllSegmentsForCity(cityId: Long): List<GraphSegment> {
+        val cacheKey = "city:$cityId"
+        val now = System.currentTimeMillis()
+        segmentCache[cacheKey]?.let { cached ->
+            if (cached.expiresAtMs > now) return cached.segments
+        }
+
+        val sql = """
+            SELECT
+                ss.id,
+                s.name,
+                s.highway,
+                ss.length_m,
+                COALESCE(sc.covered_ratio, 0.0) AS covered_ratio,
+                ST_AsGeoJSON(ss.geom) AS geojson
+            FROM street_segments ss
+            JOIN streets s ON s.id = ss.street_id
+            LEFT JOIN street_coverage sc ON sc.segment_id = ss.id
+            WHERE s.city_id = ?
+        """.trimIndent()
+
+        val segments = jdbcTemplate.query(sql, { rs, _ ->
+            val id = rs.getLong("id")
+            val name = rs.getString("name") ?: ""
+            val highway = rs.getString("highway")
+            val lengthM = rs.getDouble("length_m")
+            val coveredRatio = rs.getDouble("covered_ratio")
+            val geoJson = rs.getString("geojson")
+            val points = synchronized(segmentGeometryCache) {
+                segmentGeometryCache[id]
+            } ?: parseLineStringGeoJson(geoJson).also { parsed ->
+                synchronized(segmentGeometryCache) {
+                    segmentGeometryCache[id] = parsed
+                }
+            }
+            GraphSegment(id, name, lengthM, coveredRatio, points, highway)
+        }, cityId)
+
+        segmentCache[cacheKey] = CachedSegments(segments, now + 60_000L)
+        return segments
     }
 
     private fun loadSegmentsNear(
