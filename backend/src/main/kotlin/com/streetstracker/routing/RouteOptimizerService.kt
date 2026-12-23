@@ -60,14 +60,18 @@ class RouteOptimizerService(
         val hasExplicitEnd = effectiveEndLat != null && effectiveEndLon != null
         val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, effectiveEndLat, effectiveEndLon) else 0.0
         val clampedAreaRadiusM = if (isCompleteRadius) (radiusMeters ?: 500.0).coerceIn(100.0, 5000.0) else null
-        val cityIncompleteCount = if (isCompleteCity) {
+        val targetCityId = if (isCompleteCity) {
             runCatching {
-                val cityId = jdbcTemplate.query(
+                jdbcTemplate.query(
                     "SELECT s.city_id FROM street_segments seg JOIN streets s ON s.id = seg.street_id ORDER BY seg.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326) LIMIT 1",
                     { rs, _ -> rs.getLong("city_id") },
                     startLon, startLat
                 ).firstOrNull()
-                if (cityId != null) {
+            }.getOrNull()
+        } else null
+        val cityIncompleteCount = if (isCompleteCity) {
+            runCatching {
+                if (targetCityId != null) {
                     jdbcTemplate.queryForObject(
                         """
                         SELECT COUNT(DISTINCT s.id)
@@ -75,10 +79,10 @@ class RouteOptimizerService(
                         JOIN street_segments seg ON seg.street_id = s.id
                         LEFT JOIN street_coverage sc ON sc.segment_id = seg.id
                         WHERE s.city_id = ?
-                          AND COALESCE(sc.covered_ratio, 0.0) < 0.9
+                          AND COALESCE(sc.covered_ratio, 0.0) < 0.99
                         """.trimIndent(),
                         Int::class.java,
-                        cityId
+                        targetCityId
                     ) ?: 50
                 } else 50
             }.getOrDefault(50)
@@ -108,7 +112,8 @@ class RouteOptimizerService(
             lon = centerLon,
             radiusMeters = searchRadiusM,
             orderLat = centerLat,
-            orderLon = centerLon
+            orderLon = centerLon,
+            cityId = targetCityId
         )
         val segments = if (isCompleteRadius && clampedAreaRadiusM != null) {
             // Include border segments where any point touches the circle (+25m grace) AND
@@ -1166,15 +1171,17 @@ class RouteOptimizerService(
         lon: Double,
         radiusMeters: Double,
         orderLat: Double = lat,
-        orderLon: Double = lon
+        orderLon: Double = lon,
+        cityId: Long? = null
     ): List<GraphSegment> {
-        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()}"
+        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()},${cityId ?: "all"}"
         val now = System.currentTimeMillis()
         segmentCache[cacheKey]?.let { cached ->
             if (cached.expiresAtMs > now) return cached.segments
         }
 
         val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
+        val cityFilter = if (cityId != null) "AND s.city_id = ?" else ""
         val sql = """
             SELECT
                 ss.id,
@@ -1191,10 +1198,16 @@ class RouteOptimizerService(
                 ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
                 ?
             )
+            $cityFilter
             ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
             LIMIT $segLimit
         """.trimIndent()
 
+        val queryArgs = if (cityId != null) {
+            arrayOf<Any>(lon, lat, radiusMeters, cityId, orderLon, orderLat)
+        } else {
+            arrayOf<Any>(lon, lat, radiusMeters, orderLon, orderLat)
+        }
         val segments = jdbcTemplate.query(sql, { rs, _ ->
             val id = rs.getLong("id")
             val name = rs.getString("name") ?: ""
@@ -1210,7 +1223,7 @@ class RouteOptimizerService(
                 }
             }
             GraphSegment(id, name, lengthM, coveredRatio, points, highway)
-        }, lon, lat, radiusMeters, orderLon, orderLat)
+        }, *queryArgs)
 
         segmentCache[cacheKey] = CachedSegments(segments, now + 60_000L)
         return segments
