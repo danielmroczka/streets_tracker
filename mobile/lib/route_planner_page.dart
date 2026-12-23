@@ -103,6 +103,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   List<String> _completedStreets = [];
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
+  List<LatLng> _cityBoundary = [];
   List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})> _routeSegments = [];
   Map<String, LatLng> _streetCenters = {};
   Map<String, List<List<LatLng>>> _streetPolylines = {};
@@ -664,6 +665,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _roadTypeBreakdown = (data['roadTypeBreakdown'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
           .toList();
+      _cityBoundary = (data['cityBoundary'] as List<dynamic>? ?? [])
+          .map((pt) => LatLng((pt['lat'] as num).toDouble(), (pt['lon'] as num).toDouble()))
+          .toList();
       _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList();
@@ -806,7 +810,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _roadTypeBreakdown = (data['roadTypeBreakdown'] as List<dynamic>? ?? [])
               .whereType<Map<String, dynamic>>()
               .toList();
-          _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
+          _cityBoundary = (data['cityBoundary'] as List<dynamic>? ?? [])
+          .map((pt) => LatLng((pt['lat'] as num).toDouble(), (pt['lon'] as num).toDouble()))
+          .toList();
+      _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
               .map((e) => e.toString())
               .toList();
           _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
@@ -1547,6 +1554,16 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       ],
                     );
                   }),
+                if (_cityBoundary.length >= 2)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: _cityBoundary,
+                        strokeWidth: 2.5,
+                        color: Colors.purpleAccent.withValues(alpha: 0.85),
+                      ),
+                    ],
+                  ),
                 if (_routeSegments.isNotEmpty)
                   PolylineLayer(
                     polylines: _routeSegments

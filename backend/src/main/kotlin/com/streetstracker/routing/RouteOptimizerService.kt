@@ -290,6 +290,8 @@ class RouteOptimizerService(
         } ?: 0
         val rotated = ringNoDup.drop(closestIdx) + ringNoDup.take(closestIdx) + ringNoDup[closestIdx]
 
+        val boundaryStep = max(1, rotated.size / 300)
+        val sampledBoundary = rotated.filterIndexed { idx, _ -> idx % boundaryStep == 0 || idx == rotated.lastIndex }
         // Center segment loading on the boundary centroid so large cities don't clip the far edge
         val centerLat = ringNoDup.map { it.lat }.average()
         val centerLon = ringNoDup.map { it.lon }.average()
@@ -349,7 +351,7 @@ class RouteOptimizerService(
                         graphStreetTotalM = graphStreetTotalM,
                         graphStreetPreCoveredM = graphStreetPreCoveredM,
                         adjacency = adjacency
-                    )
+                    ).copy(cityBoundary = sampledBoundary)
                     onChunk?.invoke(result.segments)
                     return result
                 }
