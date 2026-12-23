@@ -43,3 +43,7 @@ Thumbs.db
 /backend/data/
 gpx_imports/
 batch/
+
+# Lock files
+*.lock
+*.lockfile
