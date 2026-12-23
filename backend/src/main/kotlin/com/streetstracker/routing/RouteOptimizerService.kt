@@ -2,6 +2,7 @@ package com.streetstracker.routing
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.admin.RuntimeConfigService
+import com.streetstracker.coverage.ValhallaMapMatchingService
 import com.streetstracker.events.CoverageUpdatedEvent
 import com.streetstracker.gpx.TrackPoint
 import org.springframework.context.event.EventListener
@@ -23,7 +24,8 @@ class RouteOptimizerService(
     private val jdbcTemplate: JdbcTemplate,
     private val objectMapper: ObjectMapper,
     private val runtimeConfigService: RuntimeConfigService? = null,
-    private val routeLearningService: RouteLearningService? = null
+    private val routeLearningService: RouteLearningService? = null,
+    private val valhallaMapMatchingService: ValhallaMapMatchingService? = null
 ) {
 
     private val segmentGeometryCache: MutableMap<Long, List<TrackPoint>> =
@@ -292,6 +294,32 @@ class RouteOptimizerService(
 
         val boundaryStep = max(1, rotated.size / 300)
         val sampledBoundary = rotated.filterIndexed { idx, _ -> idx % boundaryStep == 0 || idx == rotated.lastIndex }
+        // Try Valhalla pedestrian routing first so footpaths, forest trails, levees, and footbridges are used
+        val valhallaStep = max(1, rotated.size / 20)
+        val valhallaWaypoints = rotated.filterIndexed { idx, _ -> idx % valhallaStep == 0 || idx == rotated.lastIndex }
+        val valhallaPoints = valhallaMapMatchingService?.routePedestrian(valhallaWaypoints)
+        if (valhallaPoints != null && valhallaPoints.size >= 2) {
+            var totalM = 0.0
+            for (i in 1 until valhallaPoints.size) {
+                totalM += haversineMeters(
+                    valhallaPoints[i - 1].lat, valhallaPoints[i - 1].lon,
+                    valhallaPoints[i].lat, valhallaPoints[i].lon
+                )
+            }
+            val segment = RouteSegmentDto(points = valhallaPoints, isRepetition = false, isDeadEndReturn = false)
+            onChunk?.invoke(listOf(segment))
+            val totalKm = (totalM / 1000.0 * 100.0).roundToLong() / 100.0
+            return OptimalRouteDto(
+                totalDistanceKm = totalKm,
+                newCoverageKm = totalKm,
+                repetitionKm = 0.0,
+                newCoverageRatio = 1.0,
+                streetNames = listOf("City border (Valhalla Pedestrian)"),
+                cityBoundary = sampledBoundary,
+                points = valhallaPoints,
+                segments = listOf(segment)
+            )
+        }
         // Center segment loading on the boundary centroid so large cities don't clip the far edge
         val centerLat = ringNoDup.map { it.lat }.average()
         val centerLon = ringNoDup.map { it.lon }.average()

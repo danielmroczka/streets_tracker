@@ -16,6 +16,89 @@ class ValhallaMapMatchingService(
     private val log = LoggerFactory.getLogger(javaClass)
 
     /**
+     * Routes through the given waypoints using Valhalla's `/route` endpoint with
+     * `pedestrian` costing tuned to prefer footpaths, forest trails, tracks, and bridges.
+     * Returns null if Valhalla is unavailable or fails to compute a route.
+     */
+    fun routePedestrian(waypoints: List<TrackPoint>): List<TrackPoint>? {
+        if (waypoints.size < 2) return null
+        val locations = waypoints.map { mapOf("lat" to it.lat, "lon" to it.lon, "type" to "through") }
+        val payload = mapOf(
+            "locations" to locations,
+            "costing" to "pedestrian",
+            "costing_options" to mapOf(
+                "pedestrian" to mapOf(
+                    "use_tracks" to 0.95,
+                    "use_paths" to 0.95,
+                    "walkway_factor" to 0.7,
+                    "sidewalk_factor" to 0.8,
+                    "use_roads" to 0.2
+                )
+            ),
+            "directions_options" to mapOf("units" to "kilometers")
+        )
+
+        return runCatching {
+            val response = RestClient.create(valhallaUrl)
+                .post()
+                .uri("/route")
+                .body(payload)
+                .retrieve()
+                .body(String::class.java) ?: return null
+
+            val root = objectMapper.readTree(response)
+            val legs = root.path("trip").path("legs")
+            if (!legs.isArray || legs.isEmpty) return null
+            val allPoints = mutableListOf<TrackPoint>()
+            for (leg in legs) {
+                val shape = leg.path("shape").asText("")
+                if (shape.isNotBlank()) {
+                    val decoded = decodePolyline6(shape)
+                    if (allPoints.isNotEmpty() && decoded.isNotEmpty() && allPoints.last() == decoded.first()) {
+                        allPoints.addAll(decoded.drop(1))
+                    } else {
+                        allPoints.addAll(decoded)
+                    }
+                }
+            }
+            allPoints.takeIf { it.size >= 2 }
+        }.onFailure { ex ->
+            log.debug("Valhalla pedestrian /route unavailable ({}): {}", valhallaUrl, ex.message)
+        }.getOrNull()
+    }
+
+    private fun decodePolyline6(encoded: String): List<TrackPoint> {
+        val points = mutableListOf<TrackPoint>()
+        var index = 0
+        var lat = 0
+        var lon = 0
+        val factor = 1e6
+        while (index < encoded.length) {
+            var b: Int
+            var shift = 0
+            var result = 0
+            do {
+                b = encoded[index++].code - 63
+                result = result or ((b and 0x1f) shl shift)
+                shift += 5
+            } while (b >= 0x20 && index < encoded.length)
+            lat += if (result and 1 != 0) (result shr 1).inv() else result shr 1
+
+            shift = 0
+            result = 0
+            do {
+                b = encoded[index++].code - 63
+                result = result or ((b and 0x1f) shl shift)
+                shift += 5
+            } while (b >= 0x20 && index < encoded.length)
+            lon += if (result and 1 != 0) (result shr 1).inv() else result shr 1
+
+            points.add(TrackPoint(lat / factor, lon / factor))
+        }
+        return points
+    }
+
+    /**
      * Sends a GPS track to Valhalla's `/trace_attributes` HMM map-matching endpoint
      * and returns the matched OpenStreetMap way IDs.
      * Returns null if Valhalla is unavailable.
