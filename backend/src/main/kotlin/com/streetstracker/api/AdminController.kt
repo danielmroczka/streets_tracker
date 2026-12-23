@@ -98,6 +98,33 @@ class AdminController(
     @PostMapping("/pbf/check-updates")
     fun checkPbfUpdates(): List<PbfCountryStatusDto> = geofabrikPbfService.checkForUpdates()
 
+    @PostMapping("/pbf/valhalla-rebuild")
+    fun requestValhallaRebuild(@RequestParam country: String): ResponseEntity<Map<String, Any>> {
+        val entry = geofabrikPbfService.listCountries()
+            .firstOrNull { it.country.equals(country.trim(), ignoreCase = true) }
+            ?: return ResponseEntity.badRequest().body(mapOf("error" to "Unknown country: $country"))
+        val url = entry.geofabrikUrl
+            ?: return ResponseEntity.badRequest().body(mapOf("error" to "No Geofabrik URL configured for $country"))
+        val flagFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_request.json")
+        runCatching {
+            java.nio.file.Files.createDirectories(flagFile.parent)
+            val payload = """{"country":"${entry.country}","url":"$url","requestedAt":"${java.time.Instant.now()}"}"""
+            java.nio.file.Files.writeString(flagFile, payload)
+        }.onFailure { ex ->
+            return ResponseEntity.internalServerError()
+                .body(mapOf("error" to "Failed to write rebuild request: ${ex.message}"))
+        }
+        return ResponseEntity.ok(
+            mapOf(
+                "status" to "queued",
+                "country" to entry.country,
+                "url" to url,
+                "command" to "./scripts/add_valhalla_country.sh $url",
+                "requestFile" to flagFile.toAbsolutePath().normalize().toString()
+            )
+        )
+    }
+
     @PostMapping("/pbf/download")
     fun downloadPbf(@RequestParam country: String): PbfCountryStatusDto =
         geofabrikPbfService.startDownload(country)
