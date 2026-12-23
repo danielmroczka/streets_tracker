@@ -349,16 +349,19 @@ class RouteOptimizerService(
             radiusMeters = 25000.0,
             orderLat = centerLat,
             orderLon = centerLon,
-            cityId = null,
+            cityId = cityId,
             maxSegments = 30000
         )
         if (citySegments.isNotEmpty()) {
             val (nodes, adjacency) = buildGraph(citySegments)
             if (adjacency.isNotEmpty() && nodes.isNotEmpty()) {
+                // Exclude dead-end nodes (degree < 2) so waypoints snap only to through-roads
+                val throughAdjacency = adjacency.filterValues { it.size >= 2 }
+                val snapAdjacency = if (throughAdjacency.isNotEmpty()) throughAdjacency else adjacency
                 val wpStep = max(1, rotated.size / 40)
                 val waypoints = rotated.filterIndexed { idx, _ -> idx % wpStep == 0 || idx == rotated.lastIndex }
                 val snappedNodes = waypoints
-                    .mapNotNull { wp -> findNearestNode(nodes, adjacency, wp.lat, wp.lon) }
+                    .mapNotNull { wp -> findNearestNode(nodes, snapAdjacency, wp.lat, wp.lon) }
                     .fold(mutableListOf<String>()) { acc, node ->
                         if (acc.isEmpty() || acc.last() != node) acc.add(node)
                         acc
