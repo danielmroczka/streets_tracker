@@ -438,3 +438,12 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 
 ## 2026-12-22 — MCP Documentation
 - Added [docs/MCP.md](docs/MCP.md) documenting the built-in Spring Boot MCP endpoint (`POST /mcp`), all 6 read-only tools, payload caps/performance notes, Antigravity `mcp_config.json` setup, and PowerShell verification examples.
+
+## 2026-12-23 — Post-Import Pipeline, Alerts, Duplicate Detection, Map Tiles & Complete-Radius Routing
+- Added sequential debounced `ImportPipelineService` and bounded `AppAlertService` ring buffer (`GET /api/v1/admin/alerts`, `GET /api/v1/admin/pipeline/status`, plus MCP tools `get_recent_alerts` and `get_pipeline_status`).
+- Expanded MCP server (`docs/MCP.md`) to 13 read-only tools with bounded payloads and payload-size metadata.
+- Switched shared map tile layer to CartoDB Voyager with OpenStreetMap fallback (`mobile/lib/widgets/osm_tile_layer.dart`).
+- Improved duplicate activity detection (`<= 15s` sargable `BETWEEN` range, `<= 5%` distance, `ST_StartPoint <= 100 m`, `ST_HausdorffDistance <= 0.001`), added bulk delete actions (`Delete All Old` / `Delete All New` / `Delete All`) with immediate progress bars, added `DELETE /api/v1/activities/all`, and ignored `*.lock` / `*.lockfile`.
+- Fixed `BatchUploadWatcherService` format-aware parse errors and per-entry ZIP/GZ extraction error logging.
+- Fixed `RouteOptimizerService` bridge ping-pong loop (appending the target uncovered edge to returned bridges), tightened `complete_radius` border margins (`+25 m` / `+50 m` with `>= 50%` points inside and `< 0.99` completion threshold), reduced bridge start-bias (`minStartDist * 0.25 + d * 3.0`) to cut repetition at large radii, added draggable radius resize handle + slider, and hid unused distance controls in unlimited modes.
+- Added clickable city map links in `City Boundary Anomalies`, color-coded `Server Logs`, and explicit progress/error feedback for `Merge Duplicate Cities` and `Backfill Activity Names`.

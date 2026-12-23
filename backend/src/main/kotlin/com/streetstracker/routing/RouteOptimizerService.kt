@@ -975,7 +975,7 @@ class RouteOptimizerService(
                         val pt = if (e.points.isNotEmpty()) e.points[e.points.size / 2] else TrackPoint(startLat, startLon)
                         haversineMeters(startLat, startLon, pt.lat, pt.lon)
                     }
-                    val combinedScore = minStartDist * 1.5 + d * 2.0
+                    val combinedScore = minStartDist * 0.25 + d * 3.0
                     if (combinedScore < bestLocalScore) {
                         bestLocalScore = combinedScore
                         bestLocalPath = fullPath

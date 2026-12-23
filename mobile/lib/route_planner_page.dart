@@ -1197,57 +1197,54 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                               _evaluateCustomRoute();
                             },
                           ),
-                    SizedBox(
-                      width: 82,
-                      child: Focus(
-                        onFocusChange: (hasFocus) {
-                          if (!hasFocus) _applyTargetKmText();
-                        },
-                        child: TextField(
-                          controller: _targetKmController,
-                          enabled: _optimizeMode != 'complete_n' &&
-                              _optimizeMode != 'complete_city' &&
-                              _optimizeMode != 'complete_radius',
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                            suffixText: 'km',
-                            border: OutlineInputBorder(),
-                          ),
-                          onChanged: (v) {
-                            final parsed = double.tryParse(v.replaceAll(',', '.').trim());
-                            if (parsed != null && parsed >= 0.5 && parsed <= 50.0) {
-                              setState(() {
-                                _targetKm = parsed;
-                                _resetRouteHistory();
-                              });
-                            }
+                    if (_optimizeMode != 'complete_n' &&
+                        _optimizeMode != 'complete_city' &&
+                        _optimizeMode != 'complete_radius') ...[
+                      SizedBox(
+                        width: 82,
+                        child: Focus(
+                          onFocusChange: (hasFocus) {
+                            if (!hasFocus) _applyTargetKmText();
                           },
-                          onSubmitted: (_) => _applyTargetKmText(),
+                          child: TextField(
+                            controller: _targetKmController,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                              suffixText: 'km',
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (v) {
+                              final parsed = double.tryParse(v.replaceAll(',', '.').trim());
+                              if (parsed != null && parsed >= 0.5 && parsed <= 50.0) {
+                                setState(() {
+                                  _targetKm = parsed;
+                                  _resetRouteHistory();
+                                });
+                              }
+                            },
+                            onSubmitted: (_) => _applyTargetKmText(),
+                          ),
                         ),
                       ),
-                    ),
-                    SizedBox(
-                      width: 140,
-                      child: Slider(
-                        value: _targetKm.clamp(0.5, 50.0),
-                        min: 0.5,
-                        max: 50.0,
-                        divisions: 99,
-                        label: '${_targetKm.toStringAsFixed(1)} km',
-                        onChanged: (_optimizeMode == 'complete_n' ||
-                                _optimizeMode == 'complete_city' ||
-                                _optimizeMode == 'complete_radius')
-                            ? null
-                            : (v) => setState(() {
-                                  _targetKm = v;
-                                  _targetKmController.text = v.toStringAsFixed(1);
-                                  _resetRouteHistory();
-                                }),
+                      SizedBox(
+                        width: 140,
+                        child: Slider(
+                          value: _targetKm.clamp(0.5, 50.0),
+                          min: 0.5,
+                          max: 50.0,
+                          divisions: 99,
+                          label: '${_targetKm.toStringAsFixed(1)} km',
+                          onChanged: (v) => setState(() {
+                            _targetKm = v;
+                            _targetKmController.text = v.toStringAsFixed(1);
+                            _resetRouteHistory();
+                          }),
+                        ),
                       ),
-                    ),
+                    ],
                     if (_routeHistory.length > 1) ...[
                       IconButton(
                         icon: const Icon(Icons.arrow_back, size: 18),
