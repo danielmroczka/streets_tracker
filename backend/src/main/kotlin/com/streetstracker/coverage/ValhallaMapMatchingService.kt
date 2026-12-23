@@ -24,7 +24,7 @@ class ValhallaMapMatchingService(
         if (waypoints.size < 2) return null
         val locations = waypoints.mapIndexed { idx, pt ->
             val type = if (idx == 0 || idx == waypoints.lastIndex) "break" else "through"
-            mapOf("lat" to pt.lat, "lon" to pt.lon, "type" to type)
+            mapOf("lat" to pt.lat, "lon" to pt.lon, "type" to type, "radius" to 500)
         }
         val payload = mapOf(
             "locations" to locations,
@@ -66,7 +66,7 @@ class ValhallaMapMatchingService(
             }
             allPoints.takeIf { it.size >= 2 }
         }.onFailure { ex ->
-            log.debug("Valhalla pedestrian /route unavailable ({}): {}", valhallaUrl, ex.message)
+            log.warn("Valhalla pedestrian /route failed ({}): {}", valhallaUrl, ex.message)
         }.getOrNull()
     }
 
