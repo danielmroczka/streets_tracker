@@ -43,8 +43,29 @@ class ValhallaMapMatchingService(
      */
     fun routePedestrian(waypoints: List<TrackPoint>): List<TrackPoint>? {
         if (waypoints.size < 2) return null
-        return requestPedestrianRoute(waypoints, radiusMeters = 1000)
-            ?: requestPedestrianRoute(waypoints, radiusMeters = 2000)
+        val maxChunkSize = 18
+        if (waypoints.size <= maxChunkSize) {
+            return requestPedestrianRoute(waypoints, radiusMeters = 1000)
+                ?: requestPedestrianRoute(waypoints, radiusMeters = 2000)
+        }
+
+        val combined = mutableListOf<TrackPoint>()
+        var start = 0
+        while (start < waypoints.size - 1) {
+            val end = minOf(waypoints.size, start + maxChunkSize)
+            val chunk = waypoints.subList(start, end)
+            val legPoints = requestPedestrianRoute(chunk, radiusMeters = 1000)
+                ?: requestPedestrianRoute(chunk, radiusMeters = 2000)
+                ?: return null
+            if (combined.isNotEmpty() && legPoints.isNotEmpty() && combined.last() == legPoints.first()) {
+                combined.addAll(legPoints.drop(1))
+            } else {
+                combined.addAll(legPoints)
+            }
+            if (end == waypoints.size) break
+            start = end - 1
+        }
+        return combined.takeIf { it.size >= 2 }
     }
 
     private fun requestPedestrianRoute(
