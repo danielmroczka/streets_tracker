@@ -218,10 +218,26 @@ class BatchUploadWatcherService(
             val file = candidate.path
             val parsed = candidate.parsed
             if (parsed == null || parsed.points.size < 2) {
-                val reason = if (parsed == null) "Failed to parse GPX/TCX XML" else "Less than 2 trackpoints (${parsed.points.size})"
-                log.warn("Batch upload error ({}): {}", reason, file.fileName)
+                val fileName = file.fileName.toString()
+                val lower = fileName.lowercase()
+                val formatLabel = when {
+                    lower.endsWith(".fit.gz") -> "FIT (gzip)"
+                    lower.endsWith(".tcx.gz") -> "TCX (gzip)"
+                    lower.endsWith(".gpx.gz") -> "GPX (gzip)"
+                    lower.endsWith(".fit") -> "FIT"
+                    lower.endsWith(".tcx") -> "TCX"
+                    lower.endsWith(".gpx") -> "GPX"
+                    lower.endsWith(".gz") -> "GZ archive"
+                    else -> "GPX/TCX/FIT"
+                }
+                val reason = if (parsed == null) {
+                    "Failed to parse $formatLabel file ($fileName)"
+                } else {
+                    "Less than 2 trackpoints (${parsed.points.size}) in $formatLabel file"
+                }
+                log.warn("Batch upload error ({}): {}", reason, fileName)
                 batchErrors.incrementAndGet()
-                recordError(file.fileName.toString(), reason)
+                recordError(fileName, reason)
                 Files.move(file, errorDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
                 continue
             }
@@ -303,24 +319,56 @@ class BatchUploadWatcherService(
                 .toList()
         }
         for (zipPath in zips) {
+            val zipName = zipPath.fileName.toString()
             runCatching {
+                var extractedCount = 0
+                var skippedEntries = 0
+                var entryErrors = 0
                 ZipInputStream(Files.newInputStream(zipPath)).use { zis ->
                     var entry = zis.nextEntry
                     while (entry != null) {
+                        val rawEntryName = entry.name
                         if (!entry.isDirectory) {
-                            val entryName = Path.of(entry.name).fileName.toString()
+                            val entryName = Path.of(rawEntryName).fileName.toString()
                             val lower = entryName.lowercase()
                             if (lower.endsWith(".gpx") || lower.endsWith(".tcx") || lower.endsWith(".fit") || lower.endsWith(".gz")) {
-                                Files.copy(zis, uploadDir.resolve(entryName), StandardCopyOption.REPLACE_EXISTING)
+                                try {
+                                    Files.copy(zis, uploadDir.resolve(entryName), StandardCopyOption.REPLACE_EXISTING)
+                                    extractedCount++
+                                } catch (entryEx: Exception) {
+                                    entryErrors++
+                                    batchErrors.incrementAndGet()
+                                    val msg = "Failed to extract $zipName!$rawEntryName: ${entryEx.message ?: entryEx.javaClass.simpleName}"
+                                    log.error("Batch upload zip entry error: {}", msg, entryEx)
+                                    recordError("$zipName!$entryName", entryEx.message ?: "Extraction failed")
+                                }
+                            } else {
+                                skippedEntries++
                             }
                         }
                         zis.closeEntry()
                         entry = zis.nextEntry
                     }
                 }
+                if (extractedCount == 0) {
+                    val msg = "No supported activity files (.gpx/.tcx/.fit/.gz) found in archive ($skippedEntries skipped, $entryErrors errors)"
+                    log.warn("Batch upload zip warning ({}): {}", zipName, msg)
+                    recordError(zipName, msg)
+                } else {
+                    log.info(
+                        "Extracted {} activity file(s) from {} ({} skipped, {} entry error(s))",
+                        extractedCount,
+                        zipName,
+                        skippedEntries,
+                        entryErrors
+                    )
+                }
                 Files.move(zipPath, completedDir.resolve(zipPath.fileName), StandardCopyOption.REPLACE_EXISTING)
             }.onFailure { ex ->
-                lastError = "${zipPath.fileName}: ${ex.message}"
+                val msg = "Failed to extract ZIP archive: ${ex.message ?: ex.javaClass.simpleName}"
+                batchErrors.incrementAndGet()
+                recordError(zipName, msg)
+                log.error("Batch upload zip extraction failed for {}: {}", zipName, msg, ex)
                 runCatching { Files.move(zipPath, errorDir.resolve(zipPath.fileName), StandardCopyOption.REPLACE_EXISTING) }
             }
         }

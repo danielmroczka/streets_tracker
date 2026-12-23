@@ -1197,6 +1197,52 @@ class _AdminPageState extends State<AdminPage> {
               }
             }
 
+            Future<void> bulkDelete(String mode) async {
+              if (resolving || pairs.isEmpty) return;
+              final toDelete = <int>{};
+              for (final p in pairs) {
+                final id1 = (p['id1'] as num).toInt();
+                final id2 = (p['id2'] as num).toInt();
+                final oldId = id1 < id2 ? id1 : id2;
+                final newId = id1 < id2 ? id2 : id1;
+                if (mode == 'old') {
+                  toDelete.add(oldId);
+                } else if (mode == 'new') {
+                  toDelete.add(newId);
+                } else {
+                  toDelete.add(oldId);
+                  toDelete.add(newId);
+                }
+              }
+              setDialogState(() {
+                resolving = true;
+                status = null;
+              });
+              try {
+                final delRes = await http.delete(
+                  Uri.parse('${widget.apiBaseUrl}/activities'),
+                  headers: {'Content-Type': 'application/json'},
+                  body: jsonEncode({'ids': toDelete.toList()}),
+                );
+                if (delRes.statusCode == 200) {
+                  final data = jsonDecode(delRes.body) as Map<String, dynamic>;
+                  final deleted = data['deleted'] ?? toDelete.length;
+                  setDialogState(() {
+                    pairs = pairs
+                        .where((p) => !toDelete.contains((p['id1'] as num).toInt()) && !toDelete.contains((p['id2'] as num).toInt()))
+                        .toList();
+                    status = 'Deleted $deleted activity(ies) ($mode).';
+                  });
+                } else {
+                  setDialogState(() => status = 'Bulk delete failed (${delRes.statusCode}).');
+                }
+              } catch (e) {
+                setDialogState(() => status = 'Error: $e');
+              } finally {
+                setDialogState(() => resolving = false);
+              }
+            }
+
             return AlertDialog(
               title: Text('Duplicate Activity Candidates (${pairs.length})'),
               content: SizedBox(
@@ -1247,6 +1293,21 @@ class _AdminPageState extends State<AdminPage> {
                 ),
               ),
               actions: [
+                if (pairs.isNotEmpty) ...[
+                  TextButton(
+                    onPressed: resolving ? null : () => bulkDelete('old'),
+                    child: const Text('Delete All Old'),
+                  ),
+                  TextButton(
+                    onPressed: resolving ? null : () => bulkDelete('new'),
+                    child: const Text('Delete All New'),
+                  ),
+                  TextButton(
+                    onPressed: resolving ? null : () => bulkDelete('all'),
+                    style: TextButton.styleFrom(foregroundColor: Colors.red),
+                    child: const Text('Delete All'),
+                  ),
+                ],
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
               ],
             );
