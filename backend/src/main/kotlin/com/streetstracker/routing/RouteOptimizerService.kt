@@ -68,7 +68,7 @@ class RouteOptimizerService(
         val directDistM = if (hasExplicitEnd) haversineMeters(startLat, startLon, effectiveEndLat, effectiveEndLon) else 0.0
         val clampedAreaRadiusM = if (isCompleteRadius) (radiusMeters ?: 500.0).coerceIn(100.0, 5000.0) else null
         val targetCityId = if (isCompleteCity) {
-            runCatching {
+            cityId ?: runCatching {
                 jdbcTemplate.query(
                     "SELECT s.city_id FROM street_segments seg JOIN streets s ON s.id = seg.street_id ORDER BY seg.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326) LIMIT 1",
                     { rs, _ -> rs.getLong("city_id") },
@@ -358,7 +358,7 @@ class RouteOptimizerService(
         } else {
             emptyList()
         }
-        val valhallaStep = max(1, rotated.size / 60)
+        val valhallaStep = max(1, rotated.size / 20)
         val valhallaWaypoints = rotated.filterIndexed { idx, _ -> idx % valhallaStep == 0 || idx == rotated.lastIndex }
         val valhallaPoints = if (valhallaHasTiles) valhallaMapMatchingService?.routePedestrian(valhallaWaypoints) else null
         if (valhallaPoints != null && valhallaPoints.size >= 2) {

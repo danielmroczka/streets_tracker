@@ -505,7 +505,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       return await showDialog<int>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Select city for border route'),
+          title: const Text('Select city'),
           content: SizedBox(
             width: 320,
             child: Column(
@@ -513,7 +513,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'The start point is near the border of multiple cities. Choose which city boundary to trace:',
+                  'The start point is near the border of multiple cities. Choose which city to use:',
                 ),
                 const SizedBox(height: 12),
                 for (final city in candidates)
@@ -573,7 +573,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
 
     try {
       int? selectedCityId = cityId;
-      if (_optimizeMode == 'city_border' && selectedCityId == null) {
+      if ((_optimizeMode == 'city_border' || _optimizeMode == 'complete_city') && selectedCityId == null) {
         final picked = await _pickCityForBorder(startLat, startLon, client);
         if (requestId != _optimizeRequestId || !mounted) return;
         if (picked == -1) {
