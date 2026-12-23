@@ -1479,15 +1479,65 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     final sLat = double.tryParse(_startLatController.text.trim());
                     final sLon = double.tryParse(_startLonController.text.trim());
                     if (sLat == null || sLon == null) return const SizedBox.shrink();
-                    return CircleLayer(
-                      circles: [
-                        CircleMarker(
-                          point: LatLng(sLat, sLon),
-                          radius: _radiusMeters.toDouble(),
-                          useRadiusInMeter: true,
-                          color: Colors.lightBlueAccent.withValues(alpha: 0.12),
-                          borderColor: Colors.lightBlueAccent,
-                          borderStrokeWidth: 2,
+                    final center = LatLng(sLat, sLon);
+                    final edgePoint = const Distance().offset(center, _radiusMeters.toDouble(), 90);
+                    return Stack(
+                      children: [
+                        CircleLayer(
+                          circles: [
+                            CircleMarker(
+                              point: center,
+                              radius: _radiusMeters.toDouble(),
+                              useRadiusInMeter: true,
+                              color: Colors.lightBlueAccent.withValues(alpha: 0.12),
+                              borderColor: Colors.lightBlueAccent,
+                              borderStrokeWidth: 2,
+                            ),
+                          ],
+                        ),
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: edgePoint,
+                              width: 28,
+                              height: 28,
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.resizeLeftRight,
+                                child: GestureDetector(
+                                  onPanUpdate: (details) {
+                                    final zoom = _mapController.camera.zoom;
+                                    final metersPerPx = 156543.03392 / (1 << zoom.floor().clamp(0, 22));
+                                    final deltaM = details.delta.dx * metersPerPx;
+                                    final next = (_radiusMeters + deltaM).round().clamp(100, 5000);
+                                    if (next != _radiusMeters) {
+                                      setState(() {
+                                        _radiusMeters = next;
+                                        _radiusMetersController.text = '$next';
+                                      });
+                                    }
+                                  },
+                                  child: Tooltip(
+                                    message: 'Drag to resize radius ($_radiusMeters m)',
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.lightBlueAccent,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: Colors.white, width: 2),
+                                        boxShadow: const [
+                                          BoxShadow(color: Colors.black38, blurRadius: 4),
+                                        ],
+                                      ),
+                                      child: const Icon(
+                                        Icons.open_in_full,
+                                        size: 14,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     );
