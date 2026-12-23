@@ -253,16 +253,35 @@ class ActivityService(
                 continue
             }
             if (parsed.startedAt != null) {
+                val wktForLength = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
+                    "${it.lon} ${it.lat}"
+                }
                 val duplicateByTime = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM activities WHERE started_at IS NOT NULL AND ABS(EXTRACT(EPOCH FROM (started_at - ?))) < 2",
+                    """
+                    SELECT COUNT(*) FROM activities
+                    WHERE started_at IS NOT NULL
+                      AND geom IS NOT NULL
+                      AND ABS(EXTRACT(EPOCH FROM (started_at - ?))) <= 15
+                      AND (
+                          distance_m IS NULL OR distance_m = 0
+                          OR ABS(distance_m - ST_Length(ST_GeomFromText(?, 4326)::geography))
+                             / GREATEST(distance_m, ST_Length(ST_GeomFromText(?, 4326)::geography)) <= 0.05
+                      )
+                      AND ST_DWithin(ST_StartPoint(geom)::geography, ST_StartPoint(ST_GeomFromText(?, 4326))::geography, 100)
+                      AND ST_HausdorffDistance(geom, ST_GeomFromText(?, 4326)) <= 0.001
+                    """.trimIndent(),
                     Int::class.java,
-                    Timestamp.from(parsed.startedAt)
+                    Timestamp.from(parsed.startedAt),
+                    wktForLength,
+                    wktForLength,
+                    wktForLength,
+                    wktForLength
                 ) ?: 0
                 if (duplicateByTime > 0) {
                     org.slf4j.LoggerFactory.getLogger(ActivityService::class.java)
-                        .info("Upload skipped (duplicate timestamp {}): {}", parsed.startedAt, fileName)
+                        .info("Upload skipped (fuzzy duplicate near {}): {}", parsed.startedAt, fileName)
                     duplicates++
-                    recordIgnored(fileName, "Duplicate activity timestamp (${parsed.startedAt})", bytes)
+                    recordIgnored(fileName, "Duplicate activity within 15s & matching route (${parsed.startedAt})", bytes)
                     continue
                 }
             }

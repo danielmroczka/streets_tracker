@@ -255,20 +255,36 @@ class BatchUploadWatcherService(
                     log.warn("Batch upload skipped ({}): {}", reason, file.fileName)
                     recordError(file.fileName.toString(), reason)
                 } else if (exists == 0) {
-                    val duplicateByTime = if (parsed.startedAt != null) {
-                        jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM activities WHERE started_at IS NOT NULL AND ABS(EXTRACT(EPOCH FROM (started_at - ?))) < 2",
-                            Int::class.java,
-                            Timestamp.from(parsed.startedAt)
-                        ) ?: 0
-                    } else 0
-                    if (duplicateByTime > 0) {
-                        log.info("Batch upload skipped (duplicate timestamp {}): {}", parsed.startedAt, file.fileName)
-                    } else {
-                        jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
                     val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
                         "${it.lon} ${it.lat}"
                     }
+                    val duplicateByTime = if (parsed.startedAt != null) {
+                        jdbcTemplate.queryForObject(
+                            """
+                            SELECT COUNT(*) FROM activities
+                            WHERE started_at IS NOT NULL
+                              AND geom IS NOT NULL
+                              AND ABS(EXTRACT(EPOCH FROM (started_at - ?))) <= 15
+                              AND (
+                                  distance_m IS NULL OR distance_m = 0
+                                  OR ABS(distance_m - ST_Length(ST_GeomFromText(?, 4326)::geography))
+                                     / GREATEST(distance_m, ST_Length(ST_GeomFromText(?, 4326)::geography)) <= 0.05
+                              )
+                              AND ST_DWithin(ST_StartPoint(geom)::geography, ST_StartPoint(ST_GeomFromText(?, 4326))::geography, 100)
+                              AND ST_HausdorffDistance(geom, ST_GeomFromText(?, 4326)) <= 0.001
+                            """.trimIndent(),
+                            Int::class.java,
+                            Timestamp.from(parsed.startedAt),
+                            wkt,
+                            wkt,
+                            wkt,
+                            wkt
+                        ) ?: 0
+                    } else 0
+                    if (duplicateByTime > 0) {
+                        log.info("Batch upload skipped (fuzzy duplicate near {}): {}", parsed.startedAt, file.fileName)
+                    } else {
+                        jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
                     val insertedId = jdbcTemplate.queryForObject(
                         """
                         INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom)

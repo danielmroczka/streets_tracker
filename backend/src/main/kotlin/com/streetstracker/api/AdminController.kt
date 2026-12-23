@@ -274,13 +274,17 @@ class AdminController(
               ON a1.id < a2.id
              AND a1.started_at IS NOT NULL
              AND a2.started_at IS NOT NULL
-             AND ABS(EXTRACT(EPOCH FROM (a1.started_at - a2.started_at))) <= 60
+             AND ABS(EXTRACT(EPOCH FROM (a1.started_at - a2.started_at))) <= 15
              AND (
                  a1.distance_m IS NULL OR a2.distance_m IS NULL OR a1.distance_m = 0 OR a2.distance_m = 0
-                 OR ABS(a1.distance_m - a2.distance_m) / GREATEST(a1.distance_m, a2.distance_m) <= 0.15
+                 OR ABS(a1.distance_m - a2.distance_m) / GREATEST(a1.distance_m, a2.distance_m) <= 0.05
              )
+             AND a1.geom IS NOT NULL
+             AND a2.geom IS NOT NULL
+             AND ST_DWithin(ST_StartPoint(a1.geom)::geography, ST_StartPoint(a2.geom)::geography, 100)
+             AND ST_HausdorffDistance(a1.geom, a2.geom) <= 0.001
             ORDER BY a1.started_at DESC
-            LIMIT 200
+            LIMIT 500
             """.trimIndent()
         ) { rs, _ ->
             mapOf(
