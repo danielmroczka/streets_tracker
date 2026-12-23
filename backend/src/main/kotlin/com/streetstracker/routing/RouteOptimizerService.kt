@@ -350,7 +350,8 @@ class RouteOptimizerService(
             orderLat = centerLat,
             orderLon = centerLon,
             cityId = cityId,
-            maxSegments = 30000
+            maxSegments = 30000,
+            borderBufferMeters = 250.0
         )
         if (citySegments.isNotEmpty()) {
             val (nodes, adjacency) = buildGraph(citySegments)
@@ -1371,16 +1372,23 @@ class RouteOptimizerService(
         orderLat: Double = lat,
         orderLon: Double = lon,
         cityId: Long? = null,
-        maxSegments: Int? = null
+        maxSegments: Int? = null,
+        borderBufferMeters: Double? = null
     ): List<GraphSegment> {
         val segLimit = maxSegments ?: (runtimeConfigService?.getRouteSegmentLimit() ?: 12000)
-        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()},${cityId ?: "all"},$segLimit"
+        val bufferTag = borderBufferMeters?.roundToLong()?.toString() ?: "0"
+        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()},${cityId ?: "all"},$segLimit,$bufferTag"
         val now = System.currentTimeMillis()
         segmentCache[cacheKey]?.let { cached ->
             if (cached.expiresAtMs > now) return cached.segments
         }
 
-        val cityFilter = if (cityId != null) "AND s.city_id = ?" else ""
+        val cityFilter = when {
+            cityId != null && borderBufferMeters != null ->
+                "AND (s.city_id = ? OR ST_DWithin(ss.geom::geography, (SELECT boundary::geography FROM cities WHERE id = ?), ?))"
+            cityId != null -> "AND s.city_id = ?"
+            else -> ""
+        }
         val sql = """
             SELECT
                 ss.id,
@@ -1402,10 +1410,13 @@ class RouteOptimizerService(
             LIMIT $segLimit
         """.trimIndent()
 
-        val queryArgs = if (cityId != null) {
-            arrayOf<Any>(lon, lat, radiusMeters, cityId, orderLon, orderLat)
-        } else {
-            arrayOf<Any>(lon, lat, radiusMeters, orderLon, orderLat)
+        val queryArgs = when {
+            cityId != null && borderBufferMeters != null ->
+                arrayOf<Any>(lon, lat, radiusMeters, cityId, cityId, borderBufferMeters, orderLon, orderLat)
+            cityId != null ->
+                arrayOf<Any>(lon, lat, radiusMeters, cityId, orderLon, orderLat)
+            else ->
+                arrayOf<Any>(lon, lat, radiusMeters, orderLon, orderLat)
         }
         val segments = jdbcTemplate.query(sql, { rs, _ ->
             val id = rs.getLong("id")
