@@ -119,7 +119,8 @@ class RouteOptimizerService(
             radiusMeters = searchRadiusM,
             orderLat = centerLat,
             orderLon = centerLon,
-            cityId = targetCityId
+            cityId = targetCityId,
+            maxSegments = if (isCompleteCity) 50000 else null
         )
         val segments = if (isCompleteRadius && clampedAreaRadiusM != null) {
             // Include border segments where any point touches the circle (+25m grace) AND
