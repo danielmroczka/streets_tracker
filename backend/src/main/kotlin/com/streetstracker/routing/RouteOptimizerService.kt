@@ -315,9 +315,15 @@ class RouteOptimizerService(
         val boundaryStep = max(1, rotated.size / 300)
         val sampledBoundary = rotated.filterIndexed { idx, _ -> idx % boundaryStep == 0 || idx == rotated.lastIndex }
         // Try Valhalla pedestrian routing first so footpaths, forest trails, levees, and footbridges are used
+        val valhallaHasTiles = valhallaMapMatchingService?.hasTilesAt(startLat, startLon) ?: false
+        val valhallaWarning = if (!valhallaHasTiles) {
+            listOf("Valhalla routing tiles are not loaded for this region. Using street-graph fallback — footpaths, forest trails, and pedestrian bridges may be skipped.")
+        } else {
+            emptyList()
+        }
         val valhallaStep = max(1, rotated.size / 20)
         val valhallaWaypoints = rotated.filterIndexed { idx, _ -> idx % valhallaStep == 0 || idx == rotated.lastIndex }
-        val valhallaPoints = valhallaMapMatchingService?.routePedestrian(valhallaWaypoints)
+        val valhallaPoints = if (valhallaHasTiles) valhallaMapMatchingService?.routePedestrian(valhallaWaypoints) else null
         if (valhallaPoints != null && valhallaPoints.size >= 2) {
             var totalM = 0.0
             for (i in 1 until valhallaPoints.size) {
@@ -403,7 +409,7 @@ class RouteOptimizerService(
                         graphStreetTotalM = graphStreetTotalM,
                         graphStreetPreCoveredM = graphStreetPreCoveredM,
                         adjacency = adjacency
-                    ).copy(cityBoundary = sampledBoundary)
+                    ).copy(cityBoundary = sampledBoundary, warnings = valhallaWarning)
                     onChunk?.invoke(result.segments)
                     return result
                 }

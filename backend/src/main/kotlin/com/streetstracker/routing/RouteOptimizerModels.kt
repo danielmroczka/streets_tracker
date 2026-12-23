@@ -38,6 +38,7 @@ data class OptimalRouteDto(
     val elevationLossM: Double? = null,
     val learningBucket: String? = null,
     val cityBoundary: List<TrackPoint> = emptyList(),
+    val warnings: List<String> = emptyList(),
     val points: List<TrackPoint>
 )
 

@@ -16,6 +16,27 @@ class ValhallaMapMatchingService(
     private val log = LoggerFactory.getLogger(javaClass)
 
     /**
+     * Checks whether Valhalla has routing tiles covering the given coordinates
+     * via the lightweight `/locate` endpoint.
+     */
+    fun hasTilesAt(lat: Double, lon: Double): Boolean = runCatching {
+        val payload = mapOf(
+            "locations" to listOf(mapOf("lat" to lat, "lon" to lon)),
+            "costing" to "pedestrian"
+        )
+        val response = RestClient.create(valhallaUrl)
+            .post()
+            .uri("/locate")
+            .body(payload)
+            .retrieve()
+            .body(String::class.java) ?: return false
+        val root = objectMapper.readTree(response)
+        val first = if (root.isArray && !root.isEmpty) root[0] else root
+        val edges = first.path("edges")
+        edges.isArray && !edges.isEmpty
+    }.getOrDefault(false)
+
+    /**
      * Routes through the given waypoints using Valhalla's `/route` endpoint with
      * `pedestrian` costing tuned to prefer footpaths, forest trails, tracks, and bridges.
      * Returns null if Valhalla is unavailable or fails to compute a route.
