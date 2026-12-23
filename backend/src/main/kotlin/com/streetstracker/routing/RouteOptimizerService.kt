@@ -481,7 +481,7 @@ class RouteOptimizerService(
                 )
                 if (bridge.isEmpty()) break
                 val bridgeKey = bridge.joinToString("->") { it.edgeKey }
-                if (!isCompleteNMode && !seenBridgeKeys.add(bridgeKey)) break
+                if (!seenBridgeKeys.add(bridgeKey)) break
                 for (edge in bridge) {
                     if (isCancelled?.invoke() == true) break
                     recordEdge(edge, updateLocalRing = true)
@@ -967,7 +967,9 @@ class RouteOptimizerService(
                         cur = edge.from
                     }
                     path.reverse()
-                    if (!preferCloseToStart) return path
+                    val firstUncovered = uncoveredEdges.maxByOrNull { it.uncoveredLengthM } ?: uncoveredEdges.first()
+                    val fullPath = path + firstUncovered
+                    if (!preferCloseToStart) return fullPath
 
                     val minStartDist = uncoveredEdges.minOf { e ->
                         val pt = if (e.points.isNotEmpty()) e.points[e.points.size / 2] else TrackPoint(startLat, startLon)
@@ -976,7 +978,7 @@ class RouteOptimizerService(
                     val combinedScore = minStartDist * 1.5 + d * 2.0
                     if (combinedScore < bestLocalScore) {
                         bestLocalScore = combinedScore
-                        bestLocalPath = path
+                        bestLocalPath = fullPath
                     }
                     candidatesEvaluated++
                     if (candidatesEvaluated >= 80) {
