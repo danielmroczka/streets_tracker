@@ -447,3 +447,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Fixed `BatchUploadWatcherService` format-aware parse errors and per-entry ZIP/GZ extraction error logging.
 - Fixed `RouteOptimizerService` bridge ping-pong loop (appending the target uncovered edge to returned bridges), tightened `complete_radius` border margins (`+25 m` / `+50 m` with `>= 50%` points inside and `< 0.99` completion threshold), reduced bridge start-bias (`minStartDist * 0.25 + d * 3.0`) to cut repetition at large radii, added draggable radius resize handle + slider, and hid unused distance controls in unlimited modes.
 - Added clickable city map links in `City Boundary Anomalies`, color-coded `Server Logs`, and explicit progress/error feedback for `Merge Duplicate Cities` and `Backfill Activity Names`.
+
+## 2026-12-23 — City Boundary Enforcement, Mode Goal Tests & City Border (Beta) Mode
+- Enforced `s.city_id = ?` inside `RouteOptimizerService.loadSegmentsNear` for `complete_city` so routes stay inside the start point's city instead of leaking into neighboring cities.
+- Added `RouteOptimizerModesGoalTest` covering `complete_n`, `complete_radius`, `complete_city`, `complete`, `nearest`, `max_new`, and `city_border`.
+- Added the `city_border` (**City border (Beta)**) MVP route mode at the end of the Routes dropdown, rotating the city's exterior boundary ring (`ST_ExteriorRing`) to start near the selected Start point.

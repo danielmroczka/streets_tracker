@@ -135,4 +135,16 @@ class RouteOptimizerModesGoalTest {
         assertTrue(result.completedStreets.size >= 6, "Expected all 6 uncovered streets completed in complete_city, got ${result.completedStreets}")
         assertTrue(result.newCoverageKm > 0.8, "Expected substantial new coverage in complete_city, got ${result.newCoverageKm} km")
     }
+
+    @Test
+    fun `city_border returns empty route safely when no city boundary exists`() {
+        val result = optimizer.optimizeRoute(
+            startLat = 50.000,
+            startLon = 19.000,
+            targetKm = 5.0,
+            mode = "city_border"
+        )
+        assertTrue(result.points.isEmpty(), "Expected empty route when no city boundary is found")
+        assertTrue(result.totalDistanceKm == 0.0, "Expected 0.0 km when no city boundary is found")
+    }
 }
