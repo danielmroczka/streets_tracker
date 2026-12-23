@@ -101,6 +101,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   double? _elevationLossM;
   List<Map<String, dynamic>> _roadTypeBreakdown = [];
   List<String> _completedStreets = [];
+  List<String> _routeWarnings = [];
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
   List<LatLng> _cityBoundary = [];
@@ -668,6 +669,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _cityBoundary = (data['cityBoundary'] as List<dynamic>? ?? [])
           .map((pt) => LatLng((pt['lat'] as num).toDouble(), (pt['lon'] as num).toDouble()))
           .toList();
+      _routeWarnings = (data['warnings'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList();
       _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList();
@@ -812,6 +816,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
               .toList();
           _cityBoundary = (data['cityBoundary'] as List<dynamic>? ?? [])
           .map((pt) => LatLng((pt['lat'] as num).toDouble(), (pt['lon'] as num).toDouble()))
+          .toList();
+      _routeWarnings = (data['warnings'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
           .toList();
       _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
               .map((e) => e.toString())
@@ -2092,6 +2099,23 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             child: ListView(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               children: [
+                                if (_routeWarnings.isNotEmpty) ...[
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.amber.withValues(alpha: 0.15),
+                                      border: Border.all(color: Colors.amber),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: _routeWarnings
+                                          .map((w) => Text(w, style: const TextStyle(fontSize: 11, color: Colors.amber)))
+                                          .toList(),
+                                    ),
+                                  ),
+                                ],
                                 Text(
                                   'Completed streets: ${_completedStreets.length}',
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
