@@ -335,7 +335,7 @@ class RouteOptimizerService(
         if (citySegments.isNotEmpty()) {
             val (nodes, adjacency) = buildGraph(citySegments)
             if (adjacency.isNotEmpty() && nodes.isNotEmpty()) {
-                val wpStep = max(1, rotated.size / 120)
+                val wpStep = max(1, rotated.size / 40)
                 val waypoints = rotated.filterIndexed { idx, _ -> idx % wpStep == 0 || idx == rotated.lastIndex }
                 val snappedNodes = waypoints
                     .mapNotNull { wp -> findNearestNode(nodes, adjacency, wp.lat, wp.lon) }
@@ -351,7 +351,7 @@ class RouteOptimizerService(
                     var activeNode: String = currentNode
                     for (nextNode in snappedNodes.drop(1)) {
                         if (nextNode == activeNode) continue
-                        val path = shortestPathEdges(adjacency, activeNode, nextNode, visitedKeys)
+                        val path = shortestPathEdges(adjacency, activeNode, nextNode, emptySet())
                         if (path.isNotEmpty()) {
                             for (edge in path) {
                                 traversedEdges.add(edge)
