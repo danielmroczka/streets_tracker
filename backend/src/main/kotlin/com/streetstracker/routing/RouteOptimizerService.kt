@@ -387,6 +387,7 @@ class RouteOptimizerService(
         }
         val dStartCache = HashMap<String, Double>()
         val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
+        val maxStepsSinceNewWork = if (isCompleteNMode) 300 else 120
         val seenBridgeKeys = HashSet<String>()
         var stepsSinceNewWork = 0
         var lastTotalUncovered = 0.0
@@ -480,7 +481,7 @@ class RouteOptimizerService(
                 )
                 if (bridge.isEmpty()) break
                 val bridgeKey = bridge.joinToString("->") { it.edgeKey }
-                if (!seenBridgeKeys.add(bridgeKey)) break
+                if (!isCompleteNMode && !seenBridgeKeys.add(bridgeKey)) break
                 for (edge in bridge) {
                     if (isCancelled?.invoke() == true) break
                     recordEdge(edge, updateLocalRing = true)
@@ -491,7 +492,7 @@ class RouteOptimizerService(
                     stepsSinceNewWork = 0
                 } else {
                     stepsSinceNewWork += bridge.size
-                    if (stepsSinceNewWork >= 120) break
+                    if (stepsSinceNewWork >= maxStepsSinceNewWork) break
                 }
                 continue
             }
@@ -503,7 +504,7 @@ class RouteOptimizerService(
                 stepsSinceNewWork = 0
             } else {
                 stepsSinceNewWork++
-                if (stepsSinceNewWork >= 120) break
+                if (stepsSinceNewWork >= maxStepsSinceNewWork) break
             }
         }
 
