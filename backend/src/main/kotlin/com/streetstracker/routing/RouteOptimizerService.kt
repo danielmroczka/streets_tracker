@@ -265,6 +265,32 @@ class RouteOptimizerService(
 
     data class CityCandidateDto(val id: Long, val name: String, val distanceMeters: Double)
 
+    private fun sampleByDistance(
+        points: List<TrackPoint>,
+        stepMeters: Double,
+        maxPoints: Int
+    ): List<TrackPoint> {
+        if (points.size <= 2) return points
+        val totalLen = (1 until points.size).sumOf { i ->
+            haversineMeters(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon)
+        }
+        val effectiveStep = max(stepMeters, totalLen / max(1, maxPoints - 1))
+        val result = mutableListOf(points.first())
+        var accumulated = 0.0
+        for (i in 1 until points.size) {
+            val d = haversineMeters(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon)
+            accumulated += d
+            if (accumulated >= effectiveStep && result.size < maxPoints - 1) {
+                result.add(points[i])
+                accumulated = 0.0
+            }
+        }
+        if (result.last() != points.last()) {
+            result.add(points.last())
+        }
+        return result
+    }
+
     open fun findCitiesNearBorder(
         lat: Double,
         lon: Double,
@@ -358,8 +384,7 @@ class RouteOptimizerService(
         } else {
             emptyList()
         }
-        val valhallaStep = max(1, rotated.size / 20)
-        val valhallaWaypoints = rotated.filterIndexed { idx, _ -> idx % valhallaStep == 0 || idx == rotated.lastIndex }
+        val valhallaWaypoints = sampleByDistance(rotated, stepMeters = 2000.0, maxPoints = 55)
         val valhallaPoints = if (valhallaHasTiles) valhallaMapMatchingService?.routePedestrian(valhallaWaypoints) else null
         if (valhallaPoints != null && valhallaPoints.size >= 2) {
             var totalM = 0.0
