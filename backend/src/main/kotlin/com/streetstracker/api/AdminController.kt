@@ -1,6 +1,10 @@
 package com.streetstracker.api
 
 import com.streetstracker.admin.RuntimeConfigDto
+import com.streetstracker.admin.AppAlertDto
+import com.streetstracker.admin.AppAlertService
+import com.streetstracker.admin.ImportPipelineService
+import com.streetstracker.admin.ImportPipelineStatusDto
 import com.streetstracker.admin.RuntimeConfigService
 import com.streetstracker.coverage.RecalculateStatusDto
 import com.streetstracker.coverage.StreetCoverageService
@@ -55,8 +59,18 @@ class AdminController(
     private val activityService: ActivityService,
     private val jdbcTemplate: JdbcTemplate,
     private val osmImportService: OsmImportService,
-    private val geofabrikPbfService: GeofabrikPbfService
+    private val geofabrikPbfService: GeofabrikPbfService,
+    private val appAlertService: AppAlertService,
+    private val importPipelineService: ImportPipelineService
 ) {
+
+    @GetMapping("/alerts")
+    fun getAlerts(@RequestParam(defaultValue = "50") limit: Int): List<AppAlertDto> =
+        appAlertService.listRecent(limit)
+
+    @GetMapping("/pipeline/status")
+    fun getPipelineStatus(): ImportPipelineStatusDto =
+        importPipelineService.getStatus()
 
     @GetMapping("/config")
     fun getConfig(): RuntimeConfigDto = runtimeConfigService.getConfig()

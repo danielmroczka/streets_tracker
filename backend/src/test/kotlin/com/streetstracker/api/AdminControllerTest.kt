@@ -46,6 +46,8 @@ class AdminControllerTest {
     private val jdbcTemplate = mock(JdbcTemplate::class.java)
     private val osmImportService = mock(OsmImportService::class.java)
     private val geofabrikPbfService = mock(GeofabrikPbfService::class.java)
+    private val appAlertService = com.streetstracker.admin.AppAlertService()
+    private val importPipelineService = mock(com.streetstracker.admin.ImportPipelineService::class.java)
 
     private val controller = AdminController(
         runtimeConfigService = runtimeConfigService,
@@ -56,7 +58,9 @@ class AdminControllerTest {
         activityService = activityService,
         jdbcTemplate = jdbcTemplate,
         osmImportService = osmImportService,
-        geofabrikPbfService = geofabrikPbfService
+        geofabrikPbfService = geofabrikPbfService,
+        appAlertService = appAlertService,
+        importPipelineService = importPipelineService
     )
 
     private val mockMvc = MockMvcBuilders.standaloneSetup(controller).build()

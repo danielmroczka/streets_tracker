@@ -449,12 +449,6 @@ class StreetCoverageService(
     }
 
     @EventListener
-    fun onActivitiesImported(event: ActivitiesImportedEvent) {
-        if (event.activityIds.isEmpty()) return
-        recalculateForActivityIdsAsync(event.activityIds)
-    }
-
-    @EventListener
     fun onActivitiesDeleted(event: ActivitiesDeletedEvent) {
         if (event.affectedSegmentIds.isEmpty()) return
         Thread.startVirtualThread {

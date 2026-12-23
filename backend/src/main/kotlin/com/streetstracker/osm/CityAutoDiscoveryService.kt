@@ -90,16 +90,10 @@ class CityAutoDiscoveryService(
         currentCity = currentCity
     )
 
-    @EventListener
-    fun onActivitiesImported(event: ActivitiesImportedEvent) {
-        if (event.activityIds.isEmpty()) return
-        Thread.startVirtualThread { discoverAndImportMissingCities() }
-    }
-
     /**
      * Periodically checks for imported activities whose area has no OSM streets yet,
-     * reverse-geocodes distinct ~11km grid cells via Nominatim, imports their street
-     * networks, and triggers coverage recalculation automatically.
+     * reverse-geocodes distinct ~11km grid cells via Nominatim, and imports their street
+     * networks. Post-import recalculation is coordinated by ImportPipelineService.
      */
     @Scheduled(fixedDelay = 60_000)
     fun discoverAndImportMissingCities() {
@@ -210,10 +204,6 @@ class CityAutoDiscoveryService(
             retryFutures.forEach { runCatching { it.get() } }
             retryExecutor.shutdownNow()
             currentCity = null
-
-            if (importedAny) {
-                streetCoverageService.startRecalculateAsync(null)
-            }
         } catch (ex: Exception) {
             log.warn("City auto-discovery skipped/failed: {}", ex.message)
         } finally {

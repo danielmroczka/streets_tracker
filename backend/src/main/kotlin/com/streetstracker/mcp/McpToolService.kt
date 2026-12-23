@@ -1,6 +1,8 @@
 package com.streetstracker.mcp
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.admin.AppAlertService
+import com.streetstracker.admin.ImportPipelineService
 import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.gpx.ActivityService
 import com.streetstracker.gpx.BatchUploadWatcherService
@@ -22,6 +24,8 @@ class McpToolService(
     private val streetCoverageService: StreetCoverageService,
     private val activityService: ActivityService,
     private val batchUploadWatcherService: BatchUploadWatcherService,
+    private val appAlertService: AppAlertService,
+    private val importPipelineService: ImportPipelineService,
     private val objectMapper: ObjectMapper
 ) {
 
@@ -135,6 +139,24 @@ class McpToolService(
             )
         ),
         McpToolDefinition(
+            name = "get_pipeline_status",
+            description = "Returns the current status of the post-import sequential pipeline, including suggestedPbfCountries to download for faster imports.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to emptyMap<String, Any>()
+            )
+        ),
+        McpToolDefinition(
+            name = "get_recent_alerts",
+            description = "Returns recent backend WARN/ERROR/INFO alerts from the bounded in-memory ring buffer.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "limit" to mapOf("type" to "integer", "description" to "Max alerts to return (1-50, default 20).")
+                )
+            )
+        ),
+        McpToolDefinition(
             name = "get_batch_upload_status",
             description = "Returns the current status of the batch upload watcher queue and up to 20 most recent errors.",
             inputSchema = mapOf(
@@ -237,6 +259,11 @@ class McpToolService(
             toJsonResult(result)
         }
         "get_recalculate_status" -> toJsonResult(streetCoverageService.getRecalculateStatus())
+        "get_pipeline_status" -> toJsonResult(importPipelineService.getStatus())
+        "get_recent_alerts" -> {
+            val limit = ((arguments["limit"] as? Number)?.toInt() ?: 20).coerceIn(1, 50)
+            toJsonResult(appAlertService.listRecent(limit))
+        }
         "get_batch_upload_status" -> {
             val status = batchUploadWatcherService.getStatus()
             val trimmedErrors = status.recentErrors.takeLast(20)

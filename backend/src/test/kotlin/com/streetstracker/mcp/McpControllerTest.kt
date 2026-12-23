@@ -1,6 +1,8 @@
 package com.streetstracker.mcp
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.streetstracker.admin.AppAlertService
+import com.streetstracker.admin.ImportPipelineService
 import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.gpx.ActivityService
 import com.streetstracker.gpx.BatchUploadStatusDto
@@ -19,10 +21,14 @@ class McpControllerTest {
     private val streetCoverageService: StreetCoverageService = mock(StreetCoverageService::class.java)
     private val activityService: ActivityService = mock(ActivityService::class.java)
     private val batchUploadWatcherService: BatchUploadWatcherService = mock(BatchUploadWatcherService::class.java)
+    private val appAlertService: AppAlertService = AppAlertService()
+    private val importPipelineService: ImportPipelineService = mock(ImportPipelineService::class.java)
     private val toolService = McpToolService(
         streetCoverageService = streetCoverageService,
         activityService = activityService,
         batchUploadWatcherService = batchUploadWatcherService,
+        appAlertService = appAlertService,
+        importPipelineService = importPipelineService,
         objectMapper = jacksonObjectMapper()
     )
     private val controller = McpController(toolService)
@@ -52,7 +58,9 @@ class McpControllerTest {
         assertTrue(tools.any { it.name == "get_almost_finished_streets" })
         assertTrue(tools.any { it.name == "geocode_address" })
         assertTrue(tools.any { it.name == "get_recalculate_status" })
-        assertEquals(11, tools.size)
+        assertTrue(tools.any { it.name == "get_pipeline_status" })
+        assertTrue(tools.any { it.name == "get_recent_alerts" })
+        assertEquals(13, tools.size)
     }
 
     @Test
