@@ -290,13 +290,15 @@ class RouteOptimizerService(
         } ?: 0
         val rotated = ringNoDup.drop(closestIdx) + ringNoDup.take(closestIdx) + ringNoDup[closestIdx]
 
-        // Load city street segments so the perimeter snaps to real roads and bridges across rivers
+        // Center segment loading on the boundary centroid so large cities don't clip the far edge
+        val centerLat = ringNoDup.map { it.lat }.average()
+        val centerLon = ringNoDup.map { it.lon }.average()
         val citySegments = loadSegmentsNear(
-            lat = startLat,
-            lon = startLon,
+            lat = centerLat,
+            lon = centerLon,
             radiusMeters = 25000.0,
-            orderLat = startLat,
-            orderLon = startLon,
+            orderLat = centerLat,
+            orderLon = centerLon,
             cityId = cityId
         )
         if (citySegments.isNotEmpty()) {
@@ -312,12 +314,22 @@ class RouteOptimizerService(
                     }
                 val traversedEdges = mutableListOf<GraphEdge>()
                 val visitedKeys = mutableSetOf<String>()
-                for (i in 0 until snappedNodes.size - 1) {
-                    val path = shortestPathEdges(adjacency, snappedNodes[i], snappedNodes[i + 1], visitedKeys)
-                    for (edge in path) {
-                        traversedEdges.add(edge)
-                        visitedKeys.add(edge.edgeKey)
+                // Advance currentNode only when a connected path is found so the route never has gaps
+                var currentNode: String? = snappedNodes.firstOrNull()
+                if (currentNode != null) {
+                    var activeNode: String = currentNode
+                    for (nextNode in snappedNodes.drop(1)) {
+                        if (nextNode == activeNode) continue
+                        val path = shortestPathEdges(adjacency, activeNode, nextNode, visitedKeys)
+                        if (path.isNotEmpty()) {
+                            for (edge in path) {
+                                traversedEdges.add(edge)
+                                visitedKeys.add(edge.edgeKey)
+                            }
+                            activeNode = nextNode
+                        }
                     }
+                    currentNode = activeNode
                 }
                 if (traversedEdges.isNotEmpty()) {
                     val graphStreetTotalM = citySegments
@@ -328,7 +340,7 @@ class RouteOptimizerService(
                         .filter { it.streetName.isNotBlank() }
                         .groupBy { it.streetName }
                         .mapValues { (_, segs) -> segs.sumOf { it.lengthM * it.coveredRatio.coerceIn(0.0, 1.0) } }
-                    val lastNode = nodes[snappedNodes.last()]
+                    val lastNode = currentNode?.let { nodes[it] }
                     val result = buildResult(
                         edges = traversedEdges,
                         startPt = TrackPoint(startLat, startLon),
