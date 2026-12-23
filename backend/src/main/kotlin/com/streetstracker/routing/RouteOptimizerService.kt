@@ -299,12 +299,13 @@ class RouteOptimizerService(
             radiusMeters = 25000.0,
             orderLat = centerLat,
             orderLon = centerLon,
-            cityId = cityId
+            cityId = cityId,
+            maxSegments = 30000
         )
         if (citySegments.isNotEmpty()) {
             val (nodes, adjacency) = buildGraph(citySegments)
             if (adjacency.isNotEmpty() && nodes.isNotEmpty()) {
-                val wpStep = max(1, rotated.size / 48)
+                val wpStep = max(1, rotated.size / 120)
                 val waypoints = rotated.filterIndexed { idx, _ -> idx % wpStep == 0 || idx == rotated.lastIndex }
                 val snappedNodes = waypoints
                     .mapNotNull { wp -> findNearestNode(nodes, adjacency, wp.lat, wp.lon) }
@@ -1316,15 +1317,16 @@ class RouteOptimizerService(
         radiusMeters: Double,
         orderLat: Double = lat,
         orderLon: Double = lon,
-        cityId: Long? = null
+        cityId: Long? = null,
+        maxSegments: Int? = null
     ): List<GraphSegment> {
-        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()},${cityId ?: "all"}"
+        val segLimit = maxSegments ?: (runtimeConfigService?.getRouteSegmentLimit() ?: 12000)
+        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()},${cityId ?: "all"},$segLimit"
         val now = System.currentTimeMillis()
         segmentCache[cacheKey]?.let { cached ->
             if (cached.expiresAtMs > now) return cached.segments
         }
 
-        val segLimit = runtimeConfigService?.getRouteSegmentLimit() ?: 12000
         val cityFilter = if (cityId != null) "AND s.city_id = ?" else ""
         val sql = """
             SELECT

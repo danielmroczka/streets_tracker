@@ -14,6 +14,7 @@ import 'pages/street_check_page.dart';
 import 'route_planner_page.dart';
 import 'strava_sync_page.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
+import 'widgets/backend_status_banner.dart';
 
 export 'app_config.dart';
 export 'pages/activities_page.dart';
@@ -503,6 +504,7 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ],
           ),
+        BackendStatusBanner(apiBaseUrl: apiBaseUrl),
         Expanded(child: _pages[_selectedIndex]),
       ],
     );
