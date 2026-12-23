@@ -452,3 +452,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Enforced `s.city_id = ?` inside `RouteOptimizerService.loadSegmentsNear` for `complete_city` so routes stay inside the start point's city instead of leaking into neighboring cities.
 - Added `RouteOptimizerModesGoalTest` covering `complete_n`, `complete_radius`, `complete_city`, `complete`, `nearest`, `max_new`, and `city_border`.
 - Added the `city_border` (**City border (Beta)**) MVP route mode at the end of the Routes dropdown, rotating the city's exterior boundary ring (`ST_ExteriorRing`) to start near the selected Start point.
+
+## 2026-12-23 — Release v0.9.0
+- Aligned backend (`backend/build.gradle`) and frontend (`mobile/pubspec.yaml`, `mobile/lib/data/release_notes.dart`) versions to **`0.9.0`**.
+- Updated release documentation and tagged `v0.9.0` on GitHub.

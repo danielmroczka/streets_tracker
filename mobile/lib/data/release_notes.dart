@@ -14,6 +14,22 @@ class ReleaseNote {
 
 const List<ReleaseNote> appReleaseNotes = [
   ReleaseNote(
+    version: 'v0.9.0',
+    date: '2026-12-23',
+    title: 'MCP Server, Sequential Import Pipeline, Valhalla City Border & Duplicate Tools',
+    changes: [
+      'Added built-in Spring Boot MCP endpoint (POST /mcp) with 13 read-only tools documented in docs/MCP.md.',
+      'Added sequential debounced ImportPipelineService and bounded AppAlertService ring buffer.',
+      'Added City border (Beta) route mode powered by Valhalla pedestrian routing with up-front /locate tile check, warning banner, 250 m border buffer, and purple city boundary outline.',
+      'Fixed Complete city (Beta) to load 100% of city segments via loadAllSegmentsForCity, enforce city_id, show purple city boundary, and increased maxStepsSinceNewWork.',
+      'Fixed Complete radius bridge ping-pong loops, added draggable map resize handle and slider, and hid unused km controls in unlimited modes.',
+      'Improved duplicate activity detection (15s sargable BETWEEN window, 5% distance, PostGIS start/Hausdorff check), added bulk delete actions with progress bars, and added DELETE /api/v1/activities/all.',
+      'Added Geofabrik PBF update checks, Valhalla rebuild request endpoint, scripts/add_valhalla_country.sh, and Admin PBF Manager controls.',
+      'Switched map tile layer to CartoDB Voyager with OSM fallback and added collapsible BackendStatusBanner.',
+      'Added docs/ROUTE_MODES.md, docs/VALHALLA_COUNTRIES.md, and RouteOptimizerModesGoalTest.',
+    ],
+  ),
+  ReleaseNote(
     version: 'v0.8.0',
     date: '2026-12-20',
     title: 'Phase 7 Audit Fixes, Batch Previews & Cities Timeline',
