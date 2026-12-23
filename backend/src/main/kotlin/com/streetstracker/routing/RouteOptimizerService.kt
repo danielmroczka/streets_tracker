@@ -111,18 +111,20 @@ class RouteOptimizerService(
             orderLon = centerLon
         )
         val segments = if (isCompleteRadius && clampedAreaRadiusM != null) {
-            // Include border segments touching the circle (+35m grace) while keeping long outbound
-            // tails extending far past radius (+100m) strictly as connectors so routes stay inside.
+            // Include border segments where any point touches the circle (+25m grace) AND
+            // at least 50% of points lie inside the circle (+50m grace), avoiding long
+            // outbound tails while keeping partially-inside streets like Orla as targets.
             val innerGraceM = clampedAreaRadiusM + 25.0
             val maxExtentM = clampedAreaRadiusM + 50.0
             rawSegments.map { seg ->
                 val touchesCircle = seg.points.any { pt ->
                     haversineMeters(startLat, startLon, pt.lat, pt.lon) <= innerGraceM
                 }
-                val escapesFar = seg.points.isNotEmpty() && haversineMeters(
-                    startLat, startLon, seg.points[seg.points.size / 2].lat, seg.points[seg.points.size / 2].lon
-                ) > maxExtentM
-                if (touchesCircle && !escapesFar) seg else seg.copy(coveredRatio = 1.0)
+                val insideCount = seg.points.count { pt ->
+                    haversineMeters(startLat, startLon, pt.lat, pt.lon) <= maxExtentM
+                }
+                val mostlyInside = seg.points.isNotEmpty() && insideCount * 2 >= seg.points.size
+                if (touchesCircle && mostlyInside) seg else seg.copy(coveredRatio = 1.0)
             }
         } else {
             rawSegments

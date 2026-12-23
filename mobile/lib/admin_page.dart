@@ -573,10 +573,20 @@ class _AdminPageState extends State<AdminPage> {
                   children: [
                     OutlinedButton.icon(
                       onPressed: () async {
-                        final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'));
-                        if (res.statusCode == 200 && mounted) {
-                          final data = jsonDecode(res.body) as Map<String, dynamic>;
-                          setState(() => _statusMessage = 'Merged ${data['merged'] ?? 0} duplicate cities.');
+                        setState(() => _statusMessage = 'Merging duplicate cities... Please wait.');
+                        try {
+                          final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'));
+                          if (!mounted) return;
+                          if (res.statusCode == 200) {
+                            final data = jsonDecode(res.body) as Map<String, dynamic>;
+                            setState(() => _statusMessage = 'Merged ${data['merged'] ?? 0} duplicate cities.');
+                          } else {
+                            setState(() => _statusMessage = 'Merge duplicate cities failed (HTTP ${res.statusCode}).');
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            setState(() => _statusMessage = 'Error merging duplicate cities: $e');
+                          }
                         }
                       },
                       icon: const Icon(Icons.merge_type),
@@ -599,10 +609,20 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
-                        final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/activities/backfill-names'));
-                        if (res.statusCode == 200 && mounted) {
-                          final data = jsonDecode(res.body) as Map<String, dynamic>;
-                          setState(() => _statusMessage = 'Updated ${data['updated'] ?? 0} / ${data['scanned'] ?? 0} generic activity names.');
+                        setState(() => _statusMessage = 'Backfilling generic activity names... Please wait.');
+                        try {
+                          final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/activities/backfill-names'));
+                          if (!mounted) return;
+                          if (res.statusCode == 200) {
+                            final data = jsonDecode(res.body) as Map<String, dynamic>;
+                            setState(() => _statusMessage = 'Updated ${data['updated'] ?? 0} / ${data['scanned'] ?? 0} generic activity names.');
+                          } else {
+                            setState(() => _statusMessage = 'Backfill activity names failed (HTTP ${res.statusCode}).');
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            setState(() => _statusMessage = 'Error backfilling activity names: $e');
+                          }
                         }
                       },
                       icon: const Icon(Icons.auto_fix_high),
@@ -1147,9 +1167,26 @@ class _AdminPageState extends State<AdminPage> {
                   : logLines.isEmpty
                       ? const Center(child: Text('No log entries found.'))
                       : SingleChildScrollView(
-                          child: SelectableText(
-                            logLines.join('\n'),
-                            style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                          child: SelectableText.rich(
+                            TextSpan(
+                              style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                              children: logLines.map((line) {
+                                final upper = line.toUpperCase();
+                                final color = upper.contains(' ERROR ') || upper.startsWith('ERROR')
+                                    ? Colors.redAccent
+                                    : upper.contains(' WARN ') || upper.startsWith('WARN')
+                                        ? Colors.amber
+                                        : upper.contains(' INFO ') || upper.startsWith('INFO')
+                                            ? Colors.lightBlueAccent
+                                            : upper.contains(' DEBUG ') || upper.startsWith('DEBUG')
+                                                ? Colors.grey
+                                                : null;
+                                return TextSpan(
+                                  text: '$line\n',
+                                  style: color != null ? TextStyle(color: color) : null,
+                                );
+                              }).toList(),
+                            ),
                           ),
                         ),
             ),
