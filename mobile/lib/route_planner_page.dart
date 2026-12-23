@@ -1052,6 +1052,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                     child: Text('Complete city (Beta)', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
+                                DropdownMenuItem(
+                                  value: 'city_border',
+                                  child: Tooltip(
+                                    message: 'Beta: Walks around the boundary of the city at the Start point',
+                                    child: Text('City border (Beta)', style: TextStyle(fontSize: 13)),
+                                  ),
+                                ),
                               ],
                               onChanged: (v) {
                                 if (v == null) return;
@@ -1199,7 +1206,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           ),
                     if (_optimizeMode != 'complete_n' &&
                         _optimizeMode != 'complete_city' &&
-                        _optimizeMode != 'complete_radius') ...[
+                        _optimizeMode != 'complete_radius' &&
+                        _optimizeMode != 'city_border') ...[
                       SizedBox(
                         width: 82,
                         child: Focus(

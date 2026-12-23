@@ -52,9 +52,13 @@ class RouteOptimizerService(
         val maxRouteKm = runtimeConfigService?.getRouteMaxKm() ?: 50.0
         val clampedTargetKm = targetKm.coerceIn(0.5, maxRouteKm)
         val normalizedInputMode = mode.trim().lowercase()
+        val isCityBorder = normalizedInputMode == "city_border"
         val isCompleteRadius = normalizedInputMode == "complete_radius"
         val isCompleteCity = normalizedInputMode == "complete_city"
         val isCompleteN = normalizedInputMode == "complete_n" || isCompleteCity || isCompleteRadius
+        if (isCityBorder) {
+            return buildCityBorderRoute(startLat, startLon, onChunk)
+        }
         val effectiveEndLat = endLat
         val effectiveEndLon = endLon
         val hasExplicitEnd = effectiveEndLat != null && effectiveEndLon != null
@@ -230,6 +234,81 @@ class RouteOptimizerService(
             safeLimit,
             safeOffset
         ).filter { it.size >= 2 }
+    }
+
+    private fun buildCityBorderRoute(
+        startLat: Double,
+        startLon: Double,
+        onChunk: ((List<RouteSegmentDto>) -> Unit)?
+    ): OptimalRouteDto {
+        val cityId = runCatching {
+            jdbcTemplate.query(
+                "SELECT s.city_id FROM street_segments seg JOIN streets s ON s.id = seg.street_id ORDER BY seg.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326) LIMIT 1",
+                { rs, _ -> rs.getLong("city_id") },
+                startLon, startLat
+            ).firstOrNull()
+        }.getOrNull() ?: return OptimalRouteDto(
+            totalDistanceKm = 0.0,
+            newCoverageKm = 0.0,
+            repetitionKm = 0.0,
+            newCoverageRatio = 0.0,
+            streetNames = emptyList(),
+            points = emptyList()
+        )
+
+        val geoJson = runCatching {
+            jdbcTemplate.query(
+                "SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_GeometryN(ST_CollectionExtract(boundary, 3), 1))) AS gj FROM cities WHERE id = ? AND boundary IS NOT NULL",
+                { rs, _ -> rs.getString("gj") },
+                cityId
+            ).firstOrNull()
+        }.getOrNull() ?: return OptimalRouteDto(
+            totalDistanceKm = 0.0,
+            newCoverageKm = 0.0,
+            repetitionKm = 0.0,
+            newCoverageRatio = 0.0,
+            streetNames = emptyList(),
+            points = emptyList()
+        )
+
+        val rawRing = parseLineStringGeoJson(geoJson)
+        if (rawRing.size < 2) {
+            return OptimalRouteDto(
+                totalDistanceKm = 0.0,
+                newCoverageKm = 0.0,
+                repetitionKm = 0.0,
+                newCoverageRatio = 0.0,
+                streetNames = emptyList(),
+                points = emptyList()
+            )
+        }
+
+        // Rotate the boundary ring so it begins at the vertex closest to the user's Start point
+        val ringNoDup = if (rawRing.first() == rawRing.last() && rawRing.size > 2) rawRing.dropLast(1) else rawRing
+        val closestIdx = ringNoDup.indices.minByOrNull { idx ->
+            haversineMeters(startLat, startLon, ringNoDup[idx].lat, ringNoDup[idx].lon)
+        } ?: 0
+        val rotated = ringNoDup.drop(closestIdx) + ringNoDup.take(closestIdx) + ringNoDup[closestIdx]
+
+        // Downsample to keep payloads compact for large cities
+        val step = max(1, rotated.size / 400)
+        val sampled = rotated.filterIndexed { idx, _ -> idx % step == 0 || idx == rotated.lastIndex }
+        var totalM = 0.0
+        for (i in 1 until sampled.size) {
+            totalM += haversineMeters(sampled[i - 1].lat, sampled[i - 1].lon, sampled[i].lat, sampled[i].lon)
+        }
+        val segment = RouteSegmentDto(points = sampled, isRepetition = false, isDeadEndReturn = false)
+        onChunk?.invoke(listOf(segment))
+        val totalKm = (totalM / 1000.0 * 100.0).roundToLong() / 100.0
+        return OptimalRouteDto(
+            totalDistanceKm = totalKm,
+            newCoverageKm = totalKm,
+            repetitionKm = 0.0,
+            newCoverageRatio = 1.0,
+            streetNames = listOf("City border (Beta)"),
+            points = sampled,
+            segments = listOf(segment)
+        )
     }
 
     internal fun optimizeFromSegments(
