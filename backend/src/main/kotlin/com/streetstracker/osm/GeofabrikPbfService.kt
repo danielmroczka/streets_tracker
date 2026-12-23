@@ -17,6 +17,8 @@ import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -28,7 +30,9 @@ data class PbfCountryStatusDto(
     val fileSizeBytes: Long?,
     val lastModified: String?,
     val status: String,
-    val progressMessage: String?
+    val progressMessage: String?,
+    val remoteLastModified: String? = null,
+    val updateAvailable: Boolean = false
 )
 
 @Service
@@ -149,6 +153,7 @@ class GeofabrikPbfService(
                 Files.exists(path.resolveSibling("${path.fileName}.boundaries.osm.pbf")) &&
                 Files.exists(path.resolveSibling("${path.fileName}.streets.osm.pbf"))
             val msg = rawMsg ?: if (cacheReady) "PBF scan complete (ready for local import)" else null
+            val cachedRemote = remoteUpdateCache[country]
             PbfCountryStatusDto(
                 country = country,
                 geofabrikUrl = url,
@@ -157,9 +162,41 @@ class GeofabrikPbfService(
                 fileSizeBytes = size,
                 lastModified = modified,
                 status = status,
-                progressMessage = msg
+                progressMessage = msg,
+                remoteLastModified = cachedRemote?.first,
+                updateAvailable = cachedRemote?.second ?: false
             )
         }
+    }
+
+    private val remoteUpdateCache = ConcurrentHashMap<String, Pair<String?, Boolean>>()
+
+    /**
+     * Sends lightweight HTTP HEAD requests to Geofabrik for all downloaded countries
+     * and compares remote `Last-Modified` against local file timestamps.
+     */
+    fun checkForUpdates(): List<PbfCountryStatusDto> {
+        val current = listCountries()
+        for (item in current) {
+            if (!item.downloaded || item.geofabrikUrl.isNullOrBlank()) continue
+            runCatching {
+                val req = HttpRequest.newBuilder(URI.create(item.geofabrikUrl))
+                    .method("HEAD", HttpRequest.BodyPublishers.noBody())
+                    .timeout(Duration.ofSeconds(10))
+                    .build()
+                val resp = httpClient.send(req, HttpResponse.BodyHandlers.discarding())
+                val remoteHeader = resp.headers().firstValue("Last-Modified").orElse(null)
+                val remoteInstant = remoteHeader?.let {
+                    runCatching { ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() }.getOrNull()
+                }
+                val localInstant = item.lastModified?.let { runCatching { Instant.parse(it) }.getOrNull() }
+                val hasUpdate = remoteInstant != null && localInstant != null && remoteInstant.isAfter(localInstant)
+                remoteUpdateCache[item.country] = (remoteInstant?.toString() to hasUpdate)
+            }.onFailure { ex ->
+                log.debug("Failed to check PBF update for {}: {}", item.country, ex.message)
+            }
+        }
+        return listCountries()
     }
 
     fun startDownload(country: String): PbfCountryStatusDto {

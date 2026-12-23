@@ -95,6 +95,9 @@ class AdminController(
     @GetMapping("/pbf")
     fun listPbfCountries(): List<PbfCountryStatusDto> = geofabrikPbfService.listCountries()
 
+    @PostMapping("/pbf/check-updates")
+    fun checkPbfUpdates(): List<PbfCountryStatusDto> = geofabrikPbfService.checkForUpdates()
+
     @PostMapping("/pbf/download")
     fun downloadPbf(@RequestParam country: String): PbfCountryStatusDto =
         geofabrikPbfService.startDownload(country)
