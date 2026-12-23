@@ -22,7 +22,10 @@ class ValhallaMapMatchingService(
      */
     fun routePedestrian(waypoints: List<TrackPoint>): List<TrackPoint>? {
         if (waypoints.size < 2) return null
-        val locations = waypoints.map { mapOf("lat" to it.lat, "lon" to it.lon, "type" to "through") }
+        val locations = waypoints.mapIndexed { idx, pt ->
+            val type = if (idx == 0 || idx == waypoints.lastIndex) "break" else "through"
+            mapOf("lat" to pt.lat, "lon" to pt.lon, "type" to type)
+        }
         val payload = mapOf(
             "locations" to locations,
             "costing" to "pedestrian",

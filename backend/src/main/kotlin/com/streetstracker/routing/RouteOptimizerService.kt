@@ -329,7 +329,7 @@ class RouteOptimizerService(
             radiusMeters = 25000.0,
             orderLat = centerLat,
             orderLon = centerLon,
-            cityId = cityId,
+            cityId = null,
             maxSegments = 30000
         )
         if (citySegments.isNotEmpty()) {
