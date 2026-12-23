@@ -170,7 +170,13 @@ class RouteOptimizerService(
             onChunk = onChunk,
             isCancelled = isCancelled
         )
-        if (learningMode && activeWeights != null && result.totalDistanceKm > 0.0) {
+        val cityBoundary = if (isCompleteCity && targetCityId != null) {
+            loadCityBoundary(targetCityId)
+        } else {
+            emptyList()
+        }
+        val finalResult = if (cityBoundary.isNotEmpty()) result.copy(cityBoundary = cityBoundary) else result
+        if (learningMode && activeWeights != null && finalResult.totalDistanceKm > 0.0) {
             val baseWeights = routeLearningService?.suggestWeights(mode, contextBucket, explore = false)
             val baselineRoute = optimizeFromSegments(
                 segments = segments,
@@ -186,10 +192,24 @@ class RouteOptimizerService(
                 learnedWeights = baseWeights
             )
             val baselineScore = routeLearningService?.computeScore(mode, baselineRoute)
-            routeLearningService?.recordObservation(mode, contextBucket, activeWeights, result, baselineScore)
-            return result.copy(learningBucket = contextBucket)
+            routeLearningService?.recordObservation(mode, contextBucket, activeWeights, finalResult, baselineScore)
+            return finalResult.copy(learningBucket = contextBucket)
         }
-        return result
+        return finalResult
+    }
+
+    private fun loadCityBoundary(cityId: Long): List<TrackPoint> {
+        val geoJson = runCatching {
+            jdbcTemplate.query(
+                "SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_GeometryN(ST_CollectionExtract(boundary, 3), 1))) AS gj FROM cities WHERE id = ? AND boundary IS NOT NULL",
+                { rs, _ -> rs.getString("gj") },
+                cityId
+            ).firstOrNull()
+        }.getOrNull() ?: return emptyList()
+        val rawRing = parseLineStringGeoJson(geoJson)
+        if (rawRing.size < 2) return emptyList()
+        val step = max(1, rawRing.size / 300)
+        return rawRing.filterIndexed { idx, _ -> idx % step == 0 || idx == rawRing.lastIndex }
     }
 
     fun getWalkedSegmentsNear(
