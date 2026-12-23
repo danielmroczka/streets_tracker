@@ -1380,16 +1380,22 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     ),
                   ),
                 if (_loading)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        LinearProgressIndicator(),
-                        SizedBox(height: 4),
+                        const LinearProgressIndicator(),
+                        const SizedBox(height: 4),
                         Text(
-                          'Querying street network and optimizing route...',
-                          style: TextStyle(fontSize: 12),
+                          switch (_optimizeMode) {
+                            'city_border' => 'Loading city boundary & routing perimeter (Valhalla / street graph)...',
+                            'complete_city' => 'Loading all streets inside city boundary & optimizing route...',
+                            'complete_radius' => 'Scanning streets within $_radiusMeters m & optimizing route...',
+                            'complete_n' => 'Finding & chaining $_targetStreets target streets...',
+                            _ => 'Querying street network and optimizing ${_targetKm.toStringAsFixed(1)} km route...',
+                          },
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ],
                     ),
