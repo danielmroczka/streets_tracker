@@ -1,4 +1,4 @@
-# Streets Tracker (`v0.8.0`)
+# Streets Tracker (`v0.9.0`)
 
 A local-first application for tracking walked streets across multiple cities using GPX / TCX / FIT activity data, featuring a Kotlin/Spring Boot backend and a Dart/Flutter mobile & web app.
 
