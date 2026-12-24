@@ -2,19 +2,18 @@
 FROM ghcr.io/graalvm/native-image-community:21 AS builder
 WORKDIR /app
 
+RUN microdnf install -y findutils && microdnf clean all
+
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
+RUN chmod +x gradlew
+
+# Opcjonalnie: wstępne pobranie zależności (jeśli projekt ma zadania warmup)
 COPY src ./src
-
-# RUN chmod +x gradlew && ./gradlew nativeCompile --no-daemon -x test
-
-# Stage 1: builder (ghcr.io/graalvm/native-image-community:21)
-RUN microdnf install -y findutils && microdnf clean all \
-    && chmod +x gradlew \
-    && ./gradlew nativeCompile --no-daemon -x test
+RUN ./gradlew nativeCompile --no-daemon -x test
 
 # Stage 2: Minimal runtime image
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*

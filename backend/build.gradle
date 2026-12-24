@@ -46,3 +46,16 @@ kotlin {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+graalvmNative {
+    metadataRepository {
+        enabled = false
+    }
+
+
+    binaries {
+        named("main") {
+            imageName.set("streets-tracker-backend")
+        }
+    }
+}
