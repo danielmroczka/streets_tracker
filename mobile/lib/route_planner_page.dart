@@ -1099,56 +1099,56 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   value: 'complete',
                                   child: Tooltip(
                                     message: 'Prioritizes finishing started and almost-completed streets',
-                                    child: Text('Max completion', style: TextStyle(fontSize: 13)),
+                                    child: Text('Maximize completion', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
                                   value: 'local',
                                   child: Tooltip(
                                     message: 'Completes streets closest to Start first, expanding outward',
-                                    child: Text('Fill local area', style: TextStyle(fontSize: 13)),
+                                    child: Text('Local area first', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
                                   value: 'no_repeat',
                                   child: Tooltip(
                                     message: 'Strongly avoids already-walked segments and backtracking',
-                                    child: Text('Min repeat', style: TextStyle(fontSize: 13)),
+                                    child: Text('Minimize repeats', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
                                   value: 'point_to_point',
                                   child: Tooltip(
                                     message: 'Shortest point-to-point route maximizing covered streets',
-                                    child: Text('Point-to-point (max streets)', style: TextStyle(fontSize: 13)),
+                                    child: Text('Point-to-point', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
                                   value: 'complete_n',
                                   child: Tooltip(
-                                    message: 'Closes N streets from Start (km limit & End are suggestions)',
+                                    message: 'Closes N streets from Start (distance limit and End are optional guides)',
                                     child: Text('Complete N streets', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
                                   value: 'complete_radius',
                                   child: Tooltip(
-                                    message: 'Closes all remaining streets within the chosen radius (optional End, no km limit)',
-                                    child: Text('Complete radius', style: TextStyle(fontSize: 13)),
+                                    message: 'Closes all remaining streets within the chosen radius (optional End, no distance limit)',
+                                    child: Text('Complete within radius', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
                                   value: 'complete_city',
                                   child: Tooltip(
-                                    message: 'Beta: Closes all remaining streets in the current city, minimizing distance',
-                                    child: Text('Complete city (Beta)', style: TextStyle(fontSize: 13)),
+                                    message: 'Closes all remaining streets in the selected city while minimizing distance',
+                                    child: Text('Complete city', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                                 DropdownMenuItem(
                                   value: 'city_border',
                                   child: Tooltip(
-                                    message: 'Beta: Walks around the boundary of the city at the Start point',
-                                    child: Text('City border (Beta)', style: TextStyle(fontSize: 13)),
+                                    message: 'Traces the perimeter around the selected city from the Start point',
+                                    child: Text('City perimeter', style: TextStyle(fontSize: 13)),
                                   ),
                                 ),
                               ],

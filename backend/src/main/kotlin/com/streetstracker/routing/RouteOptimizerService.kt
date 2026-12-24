@@ -210,6 +210,18 @@ class RouteOptimizerService(
                 { rs, _ -> rs.getString("gj") },
                 cityId
             ).firstOrNull()
+        }.getOrNull() ?: runCatching {
+            jdbcTemplate.query(
+                """
+                SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_ConvexHull(ST_Collect(seg.geom)))) AS gj
+                FROM street_segments seg
+                JOIN streets s ON s.id = seg.street_id
+                WHERE s.city_id = ?
+                HAVING COUNT(*) >= 3
+                """.trimIndent(),
+                { rs, _ -> rs.getString("gj") },
+                cityId
+            ).firstOrNull()
         }.getOrNull() ?: return emptyList()
         val rawRing = parseLineStringGeoJson(geoJson)
         if (rawRing.size < 2) return emptyList()
@@ -354,12 +366,27 @@ class RouteOptimizerService(
             warnings = listOf("No city boundary found at the selected start point.")
         )
 
+        var usingApproxBoundary = false
         val geoJson = runCatching {
             jdbcTemplate.query(
                 "SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_GeometryN(ST_CollectionExtract(boundary, 3), 1))) AS gj FROM cities WHERE id = ? AND boundary IS NOT NULL",
                 { rs, _ -> rs.getString("gj") },
                 cityId
             ).firstOrNull()
+        }.getOrNull() ?: runCatching {
+            val hull = jdbcTemplate.query(
+                """
+                SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_ConvexHull(ST_Collect(seg.geom)))) AS gj
+                FROM street_segments seg
+                JOIN streets s ON s.id = seg.street_id
+                WHERE s.city_id = ?
+                HAVING COUNT(*) >= 3
+                """.trimIndent(),
+                { rs, _ -> rs.getString("gj") },
+                cityId
+            ).firstOrNull()
+            if (hull != null) usingApproxBoundary = true
+            hull
         }.getOrNull() ?: return OptimalRouteDto(
             totalDistanceKm = 0.0,
             newCoverageKm = 0.0,
@@ -369,6 +396,11 @@ class RouteOptimizerService(
             points = emptyList(),
             warnings = listOf("City boundary geometry is not available for this city yet.")
         )
+        val approxBoundaryWarning = if (usingApproxBoundary) {
+            listOf("Exact city boundary is not available yet — using an approximate outline derived from the street network.")
+        } else {
+            emptyList()
+        }
 
         val rawRing = parseLineStringGeoJson(geoJson)
         if (rawRing.size < 2) {
@@ -463,13 +495,15 @@ class RouteOptimizerService(
             onChunk?.invoke(listOf(segment))
             val totalKm = (totalM / 1000.0 * 100.0).roundToLong() / 100.0
             val evaluated = runCatching { evaluateRoute(valhallaPoints) }.getOrNull()
+            val allWarnings = approxBoundaryWarning + valhallaWarning
             return if (evaluated != null) {
                 evaluated.copy(
                     totalDistanceKm = totalKm,
                     cityBoundary = sampledBoundary,
                     points = valhallaPoints,
                     segments = evaluated.segments.ifEmpty { listOf(segment) },
-                    streetNames = evaluated.streetNames.ifEmpty { listOf("City border (Valhalla Pedestrian)") }
+                    streetNames = evaluated.streetNames.ifEmpty { listOf("City perimeter (Valhalla Pedestrian)") },
+                    warnings = evaluated.warnings + allWarnings
                 )
             } else {
                 OptimalRouteDto(
@@ -477,10 +511,11 @@ class RouteOptimizerService(
                     newCoverageKm = totalKm,
                     repetitionKm = 0.0,
                     newCoverageRatio = 1.0,
-                    streetNames = listOf("City border (Valhalla Pedestrian)"),
+                    streetNames = listOf("City perimeter (Valhalla Pedestrian)"),
                     cityBoundary = sampledBoundary,
                     points = valhallaPoints,
-                    segments = listOf(segment)
+                    segments = listOf(segment),
+                    warnings = allWarnings
                 )
             }
         }

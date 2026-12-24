@@ -52,7 +52,7 @@ void main() {
     );
 
     expect(find.text('Route Optimizer'), findsOneWidget);
-    expect(find.text('Max completion'), findsOneWidget);
+    expect(find.text('Maximize completion'), findsOneWidget);
     expect(find.text('5.0'), findsOneWidget);
     expect(find.text('Calculate'), findsOneWidget);
 
