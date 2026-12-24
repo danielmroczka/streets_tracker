@@ -253,6 +253,11 @@ class _CityMapPageState extends State<CityMapPage> {
                     padding: const EdgeInsets.all(24),
                   ),
                 );
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  final cam = _mapController.camera;
+                  _mapController.move(cam.center, cam.zoom + 0.001);
+                });
               }
             });
           }
