@@ -19,7 +19,8 @@ data class RuntimeConfigDto(
     val activityListDefaultLimit: Int,
     val routeMaxKm: Double = 50.0,
     val routeSegmentLimit: Int = 12000,
-    val completeNMaxKm: Double = 150.0
+    val completeNMaxKm: Double = 150.0,
+    val approxBoundaryConcavity: Double = 0.75
 )
 
 @Service
@@ -38,6 +39,7 @@ class RuntimeConfigService(
     private val routeMaxKm = AtomicReference(50.0)
     private val routeSegmentLimit = AtomicInteger(12000)
     private val completeNMaxKm = AtomicReference(150.0)
+    private val approxBoundaryConcavity = AtomicReference(0.75)
 
     @PostConstruct
     fun loadFromDisk() {
@@ -62,6 +64,7 @@ class RuntimeConfigService(
         routeMaxKm.set(update.routeMaxKm.coerceIn(5.0, 200.0))
         routeSegmentLimit.set(update.routeSegmentLimit.coerceIn(2000, 50000))
         completeNMaxKm.set(update.completeNMaxKm.coerceIn(10.0, 500.0))
+        approxBoundaryConcavity.set(update.approxBoundaryConcavity.coerceIn(0.5, 1.0))
     }
 
     fun getConfig(): RuntimeConfigDto = RuntimeConfigDto(
@@ -73,7 +76,8 @@ class RuntimeConfigService(
         activityListDefaultLimit = activityListDefaultLimit.get(),
         routeMaxKm = routeMaxKm.get(),
         routeSegmentLimit = routeSegmentLimit.get(),
-        completeNMaxKm = completeNMaxKm.get()
+        completeNMaxKm = completeNMaxKm.get(),
+        approxBoundaryConcavity = approxBoundaryConcavity.get()
     )
 
     fun updateConfig(update: RuntimeConfigDto): RuntimeConfigDto {
@@ -98,4 +102,5 @@ class RuntimeConfigService(
     fun getRouteMaxKm(): Double = routeMaxKm.get()
     fun getRouteSegmentLimit(): Int = routeSegmentLimit.get()
     fun getCompleteNMaxKm(): Double = completeNMaxKm.get()
+    fun getApproxBoundaryConcavity(): Double = approxBoundaryConcavity.get()
 }

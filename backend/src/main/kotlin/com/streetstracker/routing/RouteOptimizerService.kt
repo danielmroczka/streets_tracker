@@ -211,15 +211,17 @@ class RouteOptimizerService(
                 cityId
             ).firstOrNull()
         }.getOrNull() ?: runCatching {
+            val concavity = runtimeConfigService?.getApproxBoundaryConcavity() ?: 0.75
             jdbcTemplate.query(
                 """
-                SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_ConvexHull(ST_Collect(seg.geom)))) AS gj
+                SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_GeometryN(ST_CollectionExtract(ST_ConcaveHull(ST_Collect(seg.geom), ?, false), 3), 1))) AS gj
                 FROM street_segments seg
                 JOIN streets s ON s.id = seg.street_id
                 WHERE s.city_id = ?
                 HAVING COUNT(*) >= 3
                 """.trimIndent(),
                 { rs, _ -> rs.getString("gj") },
+                concavity,
                 cityId
             ).firstOrNull()
         }.getOrNull() ?: return emptyList()
@@ -374,15 +376,17 @@ class RouteOptimizerService(
                 cityId
             ).firstOrNull()
         }.getOrNull() ?: runCatching {
+            val concavity = runtimeConfigService?.getApproxBoundaryConcavity() ?: 0.75
             val hull = jdbcTemplate.query(
                 """
-                SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_ConvexHull(ST_Collect(seg.geom)))) AS gj
+                SELECT ST_AsGeoJSON(ST_ExteriorRing(ST_GeometryN(ST_CollectionExtract(ST_ConcaveHull(ST_Collect(seg.geom), ?, false), 3), 1))) AS gj
                 FROM street_segments seg
                 JOIN streets s ON s.id = seg.street_id
                 WHERE s.city_id = ?
                 HAVING COUNT(*) >= 3
                 """.trimIndent(),
                 { rs, _ -> rs.getString("gj") },
+                concavity,
                 cityId
             ).firstOrNull()
             if (hull != null) usingApproxBoundary = true
