@@ -395,11 +395,18 @@ class RouteOptimizerService(
                             ST_CollectionExtract(
                                 ST_SimplifyPreserveTopology(
                                     CASE
-                                        WHEN NOT ST_IsEmpty(ST_Buffer(boundary::geography, -250)::geometry)
+                                        WHEN ST_Perimeter(boundary::geography) > 25000
+                                             AND NOT ST_IsEmpty(ST_Buffer(boundary::geography, -250)::geometry)
                                             THEN ST_Buffer(boundary::geography, -250)::geometry
+                                        WHEN ST_Perimeter(boundary::geography) > 8000
+                                             AND NOT ST_IsEmpty(ST_Buffer(boundary::geography, -100)::geometry)
+                                            THEN ST_Buffer(boundary::geography, -100)::geometry
                                         ELSE boundary
                                     END,
-                                    0.003
+                                    CASE
+                                        WHEN ST_Perimeter(boundary::geography) > 25000 THEN 0.003
+                                        ELSE 0.0008
+                                    END
                                 ),
                                 3
                             ),
@@ -424,7 +431,11 @@ class RouteOptimizerService(
         } else {
             rotated
         }
-        val valhallaWaypoints = sampleByDistance(valhallaRing, stepMeters = 2500.0, maxPoints = 40)
+        val ringPerimeterM = (1 until valhallaRing.size).sumOf { i ->
+            haversineMeters(valhallaRing[i - 1].lat, valhallaRing[i - 1].lon, valhallaRing[i].lat, valhallaRing[i].lon)
+        }
+        val adaptiveStepM = minOf(2500.0, max(250.0, ringPerimeterM / 14.0))
+        val valhallaWaypoints = sampleByDistance(valhallaRing, stepMeters = adaptiveStepM, maxPoints = 40)
         val valhallaPoints = if (valhallaHasTiles) valhallaMapMatchingService?.routePedestrian(valhallaWaypoints) else null
         if (valhallaPoints != null && valhallaPoints.size >= 2) {
             var totalM = 0.0
