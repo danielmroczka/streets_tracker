@@ -78,10 +78,9 @@ class StreetController(
     @GetMapping("/cities/{cityId}/tracks")
     fun cityTracks(
         @PathVariable cityId: Long,
-        @RequestParam(defaultValue = "0.0001") tolerance: Double,
-        @RequestParam(defaultValue = "800") limit: Int
+        @RequestParam(defaultValue = "0.0001") tolerance: Double
     ): List<List<TrackPoint>> =
-        streetCoverageService.getCityActivityTracks(cityId, tolerance, limit)
+        streetCoverageService.getCityActivityTracks(cityId, tolerance)
 
     @GetMapping("/cities/{cityId}/details")
     fun cityDetails(@PathVariable cityId: Long): CityDetailsDto =

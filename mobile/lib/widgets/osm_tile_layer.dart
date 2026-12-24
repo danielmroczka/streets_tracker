@@ -6,9 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 /// with the official OpenStreetMap tile server as a fallback when a tile fails.
 TileLayer buildOsmTileLayer({int maxZoom = 19}) {
   return TileLayer(
-    urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-    subdomains: const ['a', 'b', 'c', 'd'],
-    fallbackUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     userAgentPackageName: 'com.streetstracker.mobile',
     maxZoom: maxZoom.toDouble(),
     maxNativeZoom: maxZoom,
