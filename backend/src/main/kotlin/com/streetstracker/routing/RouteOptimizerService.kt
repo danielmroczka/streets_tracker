@@ -395,8 +395,8 @@ class RouteOptimizerService(
                             ST_CollectionExtract(
                                 ST_SimplifyPreserveTopology(
                                     CASE
-                                        WHEN NOT ST_IsEmpty(ST_Buffer(boundary::geography, -400)::geometry)
-                                            THEN ST_Buffer(boundary::geography, -400)::geometry
+                                        WHEN NOT ST_IsEmpty(ST_Buffer(boundary::geography, -250)::geometry)
+                                            THEN ST_Buffer(boundary::geography, -250)::geometry
                                         ELSE boundary
                                     END,
                                     0.003
@@ -437,16 +437,27 @@ class RouteOptimizerService(
             val segment = RouteSegmentDto(points = valhallaPoints, isRepetition = false, isDeadEndReturn = false)
             onChunk?.invoke(listOf(segment))
             val totalKm = (totalM / 1000.0 * 100.0).roundToLong() / 100.0
-            return OptimalRouteDto(
-                totalDistanceKm = totalKm,
-                newCoverageKm = totalKm,
-                repetitionKm = 0.0,
-                newCoverageRatio = 1.0,
-                streetNames = listOf("City border (Valhalla Pedestrian)"),
-                cityBoundary = sampledBoundary,
-                points = valhallaPoints,
-                segments = listOf(segment)
-            )
+            val evaluated = runCatching { evaluateRoute(valhallaPoints) }.getOrNull()
+            return if (evaluated != null) {
+                evaluated.copy(
+                    totalDistanceKm = totalKm,
+                    cityBoundary = sampledBoundary,
+                    points = valhallaPoints,
+                    segments = evaluated.segments.ifEmpty { listOf(segment) },
+                    streetNames = evaluated.streetNames.ifEmpty { listOf("City border (Valhalla Pedestrian)") }
+                )
+            } else {
+                OptimalRouteDto(
+                    totalDistanceKm = totalKm,
+                    newCoverageKm = totalKm,
+                    repetitionKm = 0.0,
+                    newCoverageRatio = 1.0,
+                    streetNames = listOf("City border (Valhalla Pedestrian)"),
+                    cityBoundary = sampledBoundary,
+                    points = valhallaPoints,
+                    segments = listOf(segment)
+                )
+            }
         }
         // Center segment loading on the boundary centroid so large cities don't clip the far edge
         val centerLat = ringNoDup.map { it.lat }.average()
