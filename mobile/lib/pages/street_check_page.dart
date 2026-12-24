@@ -468,6 +468,23 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                         ),
                         if (double.tryParse(_latController.text) != null &&
                             double.tryParse(_lonController.text) != null)
+                          CircleLayer(
+                            circles: [
+                              CircleMarker(
+                                point: LatLng(
+                                  double.parse(_latController.text),
+                                  double.parse(_lonController.text),
+                                ),
+                                radius: _radiusM.toDouble(),
+                                useRadiusInMeter: true,
+                                color: Colors.lightBlueAccent.withValues(alpha: 0.12),
+                                borderColor: Colors.lightBlueAccent,
+                                borderStrokeWidth: 2,
+                              ),
+                            ],
+                          ),
+                        if (double.tryParse(_latController.text) != null &&
+                            double.tryParse(_lonController.text) != null)
                           MarkerLayer(
                             markers: [
                               Marker(
@@ -478,6 +495,54 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                                 width: 32,
                                 height: 32,
                                 child: const Icon(Icons.my_location, color: Colors.blueAccent, size: 28),
+                              ),
+                              Marker(
+                                point: const Distance().offset(
+                                  LatLng(
+                                    double.parse(_latController.text),
+                                    double.parse(_lonController.text),
+                                  ),
+                                  _radiusM.toDouble(),
+                                  90,
+                                ),
+                                width: 28,
+                                height: 28,
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.resizeLeftRight,
+                                  child: GestureDetector(
+                                    onPanUpdate: (details) {
+                                      final zoom = _streetMapController.camera.zoom;
+                                      final metersPerPx = 156543.03392 / (1 << zoom.floor().clamp(0, 22));
+                                      final deltaM = details.delta.dx * metersPerPx;
+                                      final next = (_radiusM + deltaM).round().clamp(100, 5000);
+                                      if (next != _radiusM) {
+                                        setState(() {
+                                          _radiusM = next;
+                                          _radiusController.text = '$next';
+                                        });
+                                      }
+                                    },
+                                    onPanEnd: (_) => _checkStreets(),
+                                    child: Tooltip(
+                                      message: 'Drag to resize radius ($_radiusM m)',
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.lightBlueAccent,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 2),
+                                          boxShadow: const [
+                                            BoxShadow(color: Colors.black38, blurRadius: 4),
+                                          ],
+                                        ),
+                                        child: const Icon(
+                                          Icons.open_in_full,
+                                          size: 14,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
