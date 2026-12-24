@@ -554,8 +554,13 @@ class StreetCoverageService(
         }
     }
 
-    fun getCityActivityTracks(cityId: Long, tolerance: Double = 0.0001): List<List<TrackPoint>> {
+    fun getCityActivityTracks(
+        cityId: Long,
+        tolerance: Double = 0.0001,
+        limit: Int = 800
+    ): List<List<TrackPoint>> {
         val safeTolerance = tolerance.coerceIn(0.00001, 0.005)
+        val safeLimit = limit.coerceIn(1, 5000)
         val sql = """
             WITH city_box AS (
                 SELECT COALESCE(
@@ -565,13 +570,19 @@ class StreetCoverageService(
                      JOIN streets s ON s.id = seg.street_id
                      WHERE s.city_id = ?)
                 ) AS geom
+            ),
+            matching_acts AS (
+                SELECT act.id, act.geom
+                FROM activities act
+                CROSS JOIN city_box
+                WHERE city_box.geom IS NOT NULL
+                  AND act.geom && city_box.geom
+                ORDER BY act.id DESC
+                LIMIT ?
             )
             SELECT act.id AS activity_id, ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
-            FROM activities act
-            CROSS JOIN city_box
-            CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(act.geom, ?)) AS dp
-            WHERE city_box.geom IS NOT NULL
-              AND act.geom && city_box.geom
+            FROM matching_acts act
+            CROSS JOIN LATERAL ST_DumpPoints(ST_Simplify(act.geom, ?)) AS dp
             ORDER BY act.id, (dp).path
         """.trimIndent()
 
@@ -580,7 +591,7 @@ class StreetCoverageService(
             val actId = rs.getLong("activity_id")
             val point = TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
             grouped.computeIfAbsent(actId) { mutableListOf() }.add(point)
-        }, cityId, cityId, safeTolerance)
+        }, cityId, cityId, safeLimit, safeTolerance)
 
         return grouped.values.toList()
     }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'widgets/osm_tile_layer.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'shared_http_client.dart';
@@ -461,10 +462,7 @@ class _CityMapPageState extends State<CityMapPage> {
                                 initialZoom: 12,
                               ),
                               children: [
-                                TileLayer(
-                                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                  userAgentPackageName: 'com.streetstracker.app',
-                                ),
+                                buildOsmTileLayer(),
                                 if (_boundary.length >= 3)
                                   PolygonLayer(
                                     polygons: [

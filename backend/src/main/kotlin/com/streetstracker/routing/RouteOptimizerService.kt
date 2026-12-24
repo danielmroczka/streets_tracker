@@ -436,7 +436,7 @@ class RouteOptimizerService(
         }
         val adaptiveStepM = minOf(2500.0, max(250.0, ringPerimeterM / 14.0))
         val valhallaWaypoints = sampleByDistance(valhallaRing, stepMeters = adaptiveStepM, maxPoints = 40)
-        val valhallaPoints = if (valhallaHasTiles) valhallaMapMatchingService?.routePedestrian(valhallaWaypoints) else null
+        val valhallaPoints = if (valhallaHasTiles) valhallaMapMatchingService.routePedestrian(valhallaWaypoints) else null
         if (valhallaPoints != null && valhallaPoints.size >= 2) {
             var totalM = 0.0
             for (i in 1 until valhallaPoints.size) {
