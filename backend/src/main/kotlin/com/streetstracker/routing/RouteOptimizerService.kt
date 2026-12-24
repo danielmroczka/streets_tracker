@@ -384,7 +384,47 @@ class RouteOptimizerService(
         } else {
             emptyList()
         }
-        val valhallaWaypoints = sampleByDistance(rotated, stepMeters = 2000.0, maxPoints = 55)
+        // Build a slightly inset (~400m inside the city) and simplified ring for Valhalla waypoints
+        // so the pedestrian route stays inside the city without jagged out-and-back loops on the outer border.
+        val insetGeoJson = runCatching {
+            jdbcTemplate.query(
+                """
+                SELECT ST_AsGeoJSON(
+                    ST_ExteriorRing(
+                        ST_GeometryN(
+                            ST_CollectionExtract(
+                                ST_SimplifyPreserveTopology(
+                                    CASE
+                                        WHEN NOT ST_IsEmpty(ST_Buffer(boundary::geography, -400)::geometry)
+                                            THEN ST_Buffer(boundary::geography, -400)::geometry
+                                        ELSE boundary
+                                    END,
+                                    0.003
+                                ),
+                                3
+                            ),
+                            1
+                        )
+                    )
+                ) AS gj
+                FROM cities
+                WHERE id = ? AND boundary IS NOT NULL
+                """.trimIndent(),
+                { rs, _ -> rs.getString("gj") },
+                cityId
+            ).firstOrNull()
+        }.getOrNull()
+        val insetRawRing = insetGeoJson?.let { parseLineStringGeoJson(it) }.orEmpty()
+        val valhallaRing = if (insetRawRing.size >= 4) {
+            val insetNoDup = if (insetRawRing.first() == insetRawRing.last() && insetRawRing.size > 2) insetRawRing.dropLast(1) else insetRawRing
+            val insetClosestIdx = insetNoDup.indices.minByOrNull { idx ->
+                haversineMeters(startLat, startLon, insetNoDup[idx].lat, insetNoDup[idx].lon)
+            } ?: 0
+            insetNoDup.drop(insetClosestIdx) + insetNoDup.take(insetClosestIdx) + insetNoDup[insetClosestIdx]
+        } else {
+            rotated
+        }
+        val valhallaWaypoints = sampleByDistance(valhallaRing, stepMeters = 2500.0, maxPoints = 40)
         val valhallaPoints = if (valhallaHasTiles) valhallaMapMatchingService?.routePedestrian(valhallaWaypoints) else null
         if (valhallaPoints != null && valhallaPoints.size >= 2) {
             var totalM = 0.0
