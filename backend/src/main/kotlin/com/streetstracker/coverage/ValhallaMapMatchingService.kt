@@ -83,9 +83,9 @@ class ValhallaMapMatchingService(
                 "pedestrian" to mapOf(
                     "use_tracks" to 0.95,
                     "use_paths" to 0.95,
-                    "walkway_factor" to 0.7,
-                    "sidewalk_factor" to 0.8,
-                    "use_roads" to 0.2
+                    "walkway_factor" to 0.85,
+                    "sidewalk_factor" to 0.9,
+                    "use_roads" to 0.7
                 )
             ),
             "directions_options" to mapOf("units" to "kilometers")

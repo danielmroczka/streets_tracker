@@ -68,6 +68,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   bool _showReport = true;
   bool _showWalkedRoads = false;
   bool _loading = false;
+  Timer? _loadingTimer;
+  int _loadingSeconds = 0;
+  String? _loadingStatus;
   http.Client? _optimizeClient;
   int _optimizeRequestId = 0;
   Timer? _autocompleteTimer;
@@ -207,8 +210,29 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     return _favoriteAddresses.any((f) => f.label.toLowerCase() == item.label.toLowerCase());
   }
 
+  void _startLoadingTimer(String initialStatus) {
+    _loadingTimer?.cancel();
+    _loadingSeconds = 0;
+    _loadingStatus = initialStatus;
+    _loadingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_loading) {
+        _loadingTimer?.cancel();
+        return;
+      }
+      setState(() => _loadingSeconds++);
+    });
+  }
+
+  void _stopLoadingTimer() {
+    _loadingTimer?.cancel();
+    _loadingTimer = null;
+    _loadingSeconds = 0;
+    _loadingStatus = null;
+  }
+
   @override
   void dispose() {
+    _loadingTimer?.cancel();
     widget.targetPlaceNotifier?.removeListener(_onTargetPlaceChanged);
     _startLatController.dispose();
     _startLonController.dispose();
@@ -569,6 +593,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     setState(() {
       _loading = true;
       _error = null;
+      _startLoadingTimer(
+        (_optimizeMode == 'city_border' || _optimizeMode == 'complete_city')
+            ? 'Checking nearby city boundaries...'
+            : 'Preparing route request...',
+      );
     });
 
     try {
@@ -577,10 +606,22 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         final picked = await _pickCityForBorder(startLat, startLon, client);
         if (requestId != _optimizeRequestId || !mounted) return;
         if (picked == -1) {
-          setState(() => _loading = false);
+          setState(() {
+            _stopLoadingTimer();
+            _loading = false;
+          });
           return;
         }
         selectedCityId = picked;
+        if (mounted) {
+          setState(() {
+            _loadingStatus = switch (_optimizeMode) {
+              'city_border' => 'Loading city boundary & routing perimeter (Valhalla / street graph)...',
+              'complete_city' => 'Loading all streets inside city boundary & optimizing route...',
+              _ => _loadingStatus,
+            };
+          });
+        }
       }
 
       final queryParams = <String, String>{
@@ -1473,13 +1514,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                         const LinearProgressIndicator(),
                         const SizedBox(height: 4),
                         Text(
-                          switch (_optimizeMode) {
+                          '${_loadingStatus ?? switch (_optimizeMode) {
                             'city_border' => 'Loading city boundary & routing perimeter (Valhalla / street graph)...',
                             'complete_city' => 'Loading all streets inside city boundary & optimizing route...',
                             'complete_radius' => 'Scanning streets within $_radiusMeters m & optimizing route...',
                             'complete_n' => 'Finding & chaining $_targetStreets target streets...',
                             _ => 'Querying street network and optimizing ${_targetKm.toStringAsFixed(1)} km route...',
-                          },
+                          }}${_loadingSeconds > 0 ? ' (${_loadingSeconds}s)' : ''}',
                           style: const TextStyle(fontSize: 12),
                         ),
                       ],

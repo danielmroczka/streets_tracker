@@ -454,7 +454,7 @@ class RouteOptimizerService(
                                         ELSE boundary
                                     END,
                                     CASE
-                                        WHEN ST_Perimeter(boundary::geography) > 25000 THEN 0.003
+                                        WHEN ST_Perimeter(boundary::geography) > 25000 THEN 0.005
                                         ELSE 0.0008
                                     END
                                 ),
@@ -501,8 +501,19 @@ class RouteOptimizerService(
             val evaluated = runCatching { evaluateRoute(valhallaPoints) }.getOrNull()
             val allWarnings = approxBoundaryWarning + valhallaWarning
             return if (evaluated != null) {
+                val evalSum = evaluated.newCoverageKm + evaluated.repetitionKm
+                val scaledNewKm = if (evalSum > 0.0) {
+                    (evaluated.newCoverageKm / evalSum * totalKm * 100.0).roundToLong() / 100.0
+                } else {
+                    totalKm
+                }
+                val scaledRepeatKm = (max(0.0, totalKm - scaledNewKm) * 100.0).roundToLong() / 100.0
+                val scaledRatio = if (totalKm > 0.0) (scaledNewKm / totalKm).coerceIn(0.0, 1.0) else 0.0
                 evaluated.copy(
                     totalDistanceKm = totalKm,
+                    newCoverageKm = scaledNewKm,
+                    repetitionKm = scaledRepeatKm,
+                    newCoverageRatio = scaledRatio,
                     cityBoundary = sampledBoundary,
                     points = valhallaPoints,
                     segments = evaluated.segments.ifEmpty { listOf(segment) },
