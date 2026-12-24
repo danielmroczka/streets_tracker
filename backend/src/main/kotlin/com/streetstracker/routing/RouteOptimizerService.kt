@@ -328,6 +328,18 @@ class RouteOptimizerService(
     ): OptimalRouteDto {
         val cityId = explicitCityId ?: runCatching {
             jdbcTemplate.query(
+                """
+                SELECT id FROM cities
+                WHERE boundary IS NOT NULL
+                  AND ST_Contains(boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+                ORDER BY ST_Area(boundary::geography) ASC
+                LIMIT 1
+                """.trimIndent(),
+                { rs, _ -> rs.getLong("id") },
+                startLon, startLat
+            ).firstOrNull()
+        }.getOrNull() ?: runCatching {
+            jdbcTemplate.query(
                 "SELECT s.city_id FROM street_segments seg JOIN streets s ON s.id = seg.street_id ORDER BY seg.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326) LIMIT 1",
                 { rs, _ -> rs.getLong("city_id") },
                 startLon, startLat
@@ -338,7 +350,8 @@ class RouteOptimizerService(
             repetitionKm = 0.0,
             newCoverageRatio = 0.0,
             streetNames = emptyList(),
-            points = emptyList()
+            points = emptyList(),
+            warnings = listOf("No city boundary found at the selected start point.")
         )
 
         val geoJson = runCatching {
@@ -353,7 +366,8 @@ class RouteOptimizerService(
             repetitionKm = 0.0,
             newCoverageRatio = 0.0,
             streetNames = emptyList(),
-            points = emptyList()
+            points = emptyList(),
+            warnings = listOf("City boundary geometry is not available for this city yet.")
         )
 
         val rawRing = parseLineStringGeoJson(geoJson)
