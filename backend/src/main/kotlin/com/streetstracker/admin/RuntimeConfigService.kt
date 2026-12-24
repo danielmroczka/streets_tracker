@@ -81,8 +81,10 @@ class RuntimeConfigService(
     )
 
     fun updateConfig(update: RuntimeConfigDto): RuntimeConfigDto {
+        val previous = getConfig()
         applyValues(update)
         val current = getConfig()
+        log.info("Runtime config updated: {} -> {}", previous, current)
         runCatching {
             val path = Path.of(configPathStr)
             path.parent?.let { Files.createDirectories(it) }

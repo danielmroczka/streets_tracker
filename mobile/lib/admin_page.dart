@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_config.dart' show appBuildNumber;
 import 'batch_upload_page.dart';
 import 'city_map_page.dart';
 import 'data/release_notes.dart';
@@ -1058,7 +1059,7 @@ class _AdminPageState extends State<AdminPage> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const SelectableText(
-                              './scripts/build_android_apk.sh 0.6.0 6 http://<SERVER_IP>:8080/api/v1',
+                              './scripts/build_android_apk.sh $appVersion $appBuildNumber http://<SERVER_IP>:8080/api/v1',
                               style: TextStyle(fontFamily: 'monospace', fontSize: 12),
                             ),
                           ),

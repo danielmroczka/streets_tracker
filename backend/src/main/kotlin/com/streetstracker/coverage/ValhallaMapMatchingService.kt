@@ -33,7 +33,11 @@ class ValhallaMapMatchingService(
         val root = objectMapper.readTree(response)
         val first = if (root.isArray && !root.isEmpty) root[0] else root
         val edges = first.path("edges")
-        edges.isArray && !edges.isEmpty
+        val hasEdges = edges.isArray && !edges.isEmpty
+        if (!hasEdges) {
+            log.warn("Valhalla /locate returned no tiles near ({}, {}) at {}", lat, lon, valhallaUrl)
+        }
+        hasEdges
     }.getOrDefault(false)
 
     /**
@@ -46,17 +50,23 @@ class ValhallaMapMatchingService(
         val maxChunkSize = 18
         if (waypoints.size <= maxChunkSize) {
             return requestPedestrianRoute(waypoints, radiusMeters = 1000)
-                ?: requestPedestrianRoute(waypoints, radiusMeters = 2000)
+                ?: requestPedestrianRoute(waypoints, radiusMeters = 2000)?.also {
+                    log.info("Valhalla pedestrian /route succeeded on 2000m retry ({} waypoints)", waypoints.size)
+                }
         }
 
         val combined = mutableListOf<TrackPoint>()
         var start = 0
+        var chunkIndex = 0
         while (start < waypoints.size - 1) {
             val end = minOf(waypoints.size, start + maxChunkSize)
             val chunk = waypoints.subList(start, end)
             val legPoints = requestPedestrianRoute(chunk, radiusMeters = 1000)
-                ?: requestPedestrianRoute(chunk, radiusMeters = 2000)
+                ?: requestPedestrianRoute(chunk, radiusMeters = 2000)?.also {
+                    log.info("Valhalla pedestrian /route chunk {} succeeded on 2000m retry ({} waypoints)", chunkIndex, chunk.size)
+                }
                 ?: return null
+            chunkIndex++
             if (combined.isNotEmpty() && legPoints.isNotEmpty() && combined.last() == legPoints.first()) {
                 combined.addAll(legPoints.drop(1))
             } else {

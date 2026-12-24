@@ -3,6 +3,7 @@ package com.streetstracker.api
 import com.streetstracker.gpx.TrackPoint
 import com.streetstracker.routing.OptimalRouteDto
 import com.streetstracker.routing.RouteOptimizerService
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -23,6 +24,7 @@ class RouteController(
     private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate? = null,
     private val routeLearningService: com.streetstracker.routing.RouteLearningService? = null
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
 
     @GetMapping("/optimize")
     fun optimizeRoute(
@@ -38,8 +40,9 @@ class RouteController(
         @RequestParam(required = false) radiusMeters: Double?,
         @RequestParam(defaultValue = "false") learningMode: Boolean,
         @RequestParam(required = false) cityId: Long?
-    ): OptimalRouteDto =
-        routeOptimizerService.optimizeRoute(
+    ): OptimalRouteDto {
+        val startedAtMs = System.currentTimeMillis()
+        val result = routeOptimizerService.optimizeRoute(
             startLat = startLat,
             startLon = startLon,
             targetKm = targetKm,
@@ -53,14 +56,32 @@ class RouteController(
             learningMode = learningMode,
             cityId = cityId
         )
+        log.info(
+            "Route optimized (mode={} cityId={} totalKm={} newKm={} completed={} progressed={} warnings={} duration={}ms)",
+            mode,
+            cityId,
+            result.totalDistanceKm,
+            result.newCoverageKm,
+            result.completedStreets.size,
+            result.progressedStreets.size,
+            result.warnings.size,
+            System.currentTimeMillis() - startedAtMs
+        )
+        return result
+    }
 
     @GetMapping("/cities-near")
     fun citiesNear(
         @RequestParam lat: Double,
         @RequestParam lon: Double,
         @RequestParam(defaultValue = "300") radiusM: Double
-    ): List<RouteOptimizerService.CityCandidateDto> =
-        routeOptimizerService.findCitiesNearBorder(lat, lon, radiusM)
+    ): List<RouteOptimizerService.CityCandidateDto> {
+        val candidates = routeOptimizerService.findCitiesNearBorder(lat, lon, radiusM)
+        if (candidates.size > 1) {
+            log.info("Border disambiguation candidates near ({}, {}): {}", lat, lon, candidates.joinToString { "${it.name}(${it.id})" })
+        }
+        return candidates
+    }
 
     @GetMapping("/learning/stats")
     fun getLearningStats(): List<com.streetstracker.routing.LearningProfileDto> =

@@ -8,12 +8,12 @@ const String apiBaseUrl = String.fromEnvironment(
 
 const String appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '0.8.0',
+  defaultValue: '0.9.0',
 );
 
 const int appBuildNumber = int.fromEnvironment(
   'BUILD_NUMBER',
-  defaultValue: 8,
+  defaultValue: 9,
 );
 
 const String appBuildTime = String.fromEnvironment(

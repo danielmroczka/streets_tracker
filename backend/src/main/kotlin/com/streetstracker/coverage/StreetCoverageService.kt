@@ -578,13 +578,18 @@ class StreetCoverageService(
             ORDER BY act.id, (dp).path
         """.trimIndent()
 
+        val startedAtMs = System.currentTimeMillis()
         val grouped = LinkedHashMap<Long, MutableList<TrackPoint>>()
+        var pointCount = 0
         jdbcTemplate.query(sql, { rs ->
             val actId = rs.getLong("activity_id")
             val point = TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
             grouped.computeIfAbsent(actId) { mutableListOf() }.add(point)
+            pointCount++
         }, cityId, cityId, safeTolerance)
 
+        val elapsedMs = System.currentTimeMillis() - startedAtMs
+        log.info("Loaded city tracks (cityId={} activities={} points={} tolerance={} duration={}ms)", cityId, grouped.size, pointCount, safeTolerance, elapsedMs)
         return grouped.values.toList()
     }
 

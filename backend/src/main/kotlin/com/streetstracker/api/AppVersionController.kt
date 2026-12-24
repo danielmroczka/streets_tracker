@@ -1,5 +1,6 @@
 package com.streetstracker.api
 
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.core.io.FileSystemResource
 import org.springframework.core.io.Resource
@@ -31,14 +32,15 @@ data class ApkBuildStatusDto(
 @RestController
 @RequestMapping("/api/v1/app")
 class AppVersionController(
-    @param:Value("\${streets-tracker.app.version:0.8.0}")
+    @param:Value("\${streets-tracker.app.version:0.9.0}")
     private val appVersion: String,
-    @param:Value("\${streets-tracker.app.build-number:8}")
+    @param:Value("\${streets-tracker.app.build-number:9}")
     private val buildNumber: Int,
     @param:Value("\${streets-tracker.app.releases-dir:./data/releases}")
     private val releasesDir: String
 ) {
 
+    private val log = LoggerFactory.getLogger(javaClass)
     private val apkBuilding = AtomicBoolean(false)
     private val lastBuildError = AtomicReference<String?>(null)
 
@@ -81,9 +83,11 @@ class AppVersionController(
     @org.springframework.web.bind.annotation.PostMapping("/android/build")
     fun triggerApkBuild(): ApkBuildStatusDto {
         if (!apkBuilding.compareAndSet(false, true)) {
+            log.warn("APK build requested while another build is already running (version={} build={})", appVersion, buildNumber)
             return ApkBuildStatusDto(running = true, lastError = lastBuildError.get())
         }
         lastBuildError.set(null)
+        val startedAtMs = System.currentTimeMillis()
         Thread.startVirtualThread {
             try {
                 val script = if (Files.isRegularFile(Path.of("scripts/build_android_apk.sh"))) {
@@ -91,16 +95,24 @@ class AppVersionController(
                 } else {
                     "../scripts/build_android_apk.sh"
                 }
+                log.info("APK build started (version={} build={} script={})", appVersion, buildNumber, script)
                 val proc = ProcessBuilder("bash", script, appVersion, buildNumber.toString())
                     .redirectErrorStream(true)
                     .start()
                 val output = proc.inputStream.bufferedReader().readText()
                 val code = proc.waitFor()
+                val elapsedMs = System.currentTimeMillis() - startedAtMs
                 if (code != 0) {
-                    lastBuildError.set("Build failed (exit $code): ${output.takeLast(300)}")
+                    val tail = output.takeLast(300)
+                    lastBuildError.set("Build failed (exit $code): $tail")
+                    log.warn("APK build failed (version={} build={} exit={} duration={}ms): {}", appVersion, buildNumber, code, elapsedMs, tail)
+                } else {
+                    log.info("APK build finished successfully (version={} build={} duration={}ms)", appVersion, buildNumber, elapsedMs)
                 }
             } catch (e: Exception) {
+                val elapsedMs = System.currentTimeMillis() - startedAtMs
                 lastBuildError.set("Build failed: ${e.message}")
+                log.error("APK build aborted with exception (version={} build={} duration={}ms): {}", appVersion, buildNumber, elapsedMs, e.message)
             } finally {
                 apkBuilding.set(false)
             }
