@@ -486,7 +486,7 @@ class _AdminPageState extends State<AdminPage> {
                             if (_discoveryErrors.isNotEmpty)
                               FilledButton.tonalIcon(
                                 onPressed: () async {
-                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/retry'));
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/retry'), headers: AuthState.authHeaders());
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.refresh, size: 16),
@@ -550,7 +550,7 @@ class _AdminPageState extends State<AdminPage> {
                             if (!_segRunning) ...[
                               FilledButton.tonalIcon(
                                 onPressed: () async {
-                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/start?mode=incremental'));
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/start?mode=incremental'), headers: AuthState.authHeaders());
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.playlist_add),
@@ -558,7 +558,7 @@ class _AdminPageState extends State<AdminPage> {
                               ),
                               OutlinedButton.icon(
                                 onPressed: () async {
-                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/start?mode=force'));
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/start?mode=force'), headers: AuthState.authHeaders());
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.refresh),
@@ -568,7 +568,7 @@ class _AdminPageState extends State<AdminPage> {
                             if (_segRunning && !_segPaused)
                               OutlinedButton.icon(
                                 onPressed: () async {
-                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/pause'));
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/pause'), headers: AuthState.authHeaders());
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.pause),
@@ -577,7 +577,7 @@ class _AdminPageState extends State<AdminPage> {
                             if (_segRunning && _segPaused)
                               FilledButton.icon(
                                 onPressed: () async {
-                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/resume'));
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/resume'), headers: AuthState.authHeaders());
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.play_arrow),
@@ -586,7 +586,7 @@ class _AdminPageState extends State<AdminPage> {
                             if (_segRunning)
                               OutlinedButton.icon(
                                 onPressed: () async {
-                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/stop'));
+                                  await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/segments/stop'), headers: AuthState.authHeaders());
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.stop),
@@ -607,7 +607,7 @@ class _AdminPageState extends State<AdminPage> {
                       onPressed: () async {
                         setState(() => _statusMessage = 'Merging duplicate cities... Please wait.');
                         try {
-                          final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'));
+                          final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'), headers: AuthState.authHeaders());
                           if (!mounted) return;
                           if (res.statusCode == 200) {
                             final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -732,7 +732,7 @@ class _AdminPageState extends State<AdminPage> {
                         onPressed: () async {
                           setState(() => _statusMessage = 'Checking Geofabrik for PBF updates...');
                           try {
-                            final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/check-updates'));
+                            final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/check-updates'), headers: AuthState.authHeaders());
                             if (!mounted) return;
                             if (res.statusCode == 200) {
                               final list = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
@@ -787,7 +787,7 @@ class _AdminPageState extends State<AdminPage> {
                                               tooltip: 'Download PBF',
                                               icon: const Icon(Icons.download, size: 20),
                                               onPressed: () async {
-                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/download?country=${Uri.encodeQueryComponent(p.country)}'));
+                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/download?country=${Uri.encodeQueryComponent(p.country)}'), headers: AuthState.authHeaders());
                                                 await _loadTasks();
                                               },
                                             ),
@@ -796,7 +796,7 @@ class _AdminPageState extends State<AdminPage> {
                                               tooltip: 'Resume PBF Download',
                                               icon: const Icon(Icons.play_arrow, size: 20, color: Colors.green),
                                               onPressed: () async {
-                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/resume?country=${Uri.encodeQueryComponent(p.country)}'));
+                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/resume?country=${Uri.encodeQueryComponent(p.country)}'), headers: AuthState.authHeaders());
                                                 await _loadTasks();
                                               },
                                             ),
@@ -805,7 +805,7 @@ class _AdminPageState extends State<AdminPage> {
                                               tooltip: 'Pause PBF Download',
                                               icon: const Icon(Icons.pause, size: 20, color: Colors.orange),
                                               onPressed: () async {
-                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/pause?country=${Uri.encodeQueryComponent(p.country)}'));
+                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/pause?country=${Uri.encodeQueryComponent(p.country)}'), headers: AuthState.authHeaders());
                                                 await _loadTasks();
                                               },
                                             ),
@@ -822,7 +822,7 @@ class _AdminPageState extends State<AdminPage> {
                                               tooltip: 'Import from PBF',
                                               icon: const Icon(Icons.publish, size: 20),
                                               onPressed: () async {
-                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/import?country=${Uri.encodeQueryComponent(p.country)}'));
+                                                await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/import?country=${Uri.encodeQueryComponent(p.country)}'), headers: AuthState.authHeaders());
                                                 await _loadTasks();
                                               },
                                             ),
@@ -865,7 +865,7 @@ class _AdminPageState extends State<AdminPage> {
                                               tooltip: 'Delete PBF',
                                               icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
                                               onPressed: () async {
-                                                await http.delete(Uri.parse('${widget.apiBaseUrl}/admin/pbf?country=${Uri.encodeQueryComponent(p.country)}'));
+                                                await http.delete(Uri.parse('${widget.apiBaseUrl}/admin/pbf?country=${Uri.encodeQueryComponent(p.country)}'), headers: AuthState.authHeaders());
                                                 await _loadTasks();
                                               },
                                             ),
@@ -1354,7 +1354,7 @@ class _AdminPageState extends State<AdminPage> {
         builder: (ctx, setDialogState) {
           if (!startedLoad) {
             startedLoad = true;
-            http.get(Uri.parse('${widget.apiBaseUrl}/admin/activities/duplicates')).then((res) {
+            http.get(Uri.parse('${widget.apiBaseUrl}/admin/activities/duplicates'), headers: AuthState.authHeaders()).then((res) {
               if (!ctx.mounted) return;
               if (res.statusCode == 200) {
                 setDialogState(() {
@@ -1533,7 +1533,7 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _openCityAnomaliesDialog() async {
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/cities/anomalies'));
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/cities/anomalies'), headers: AuthState.authHeaders());
       if (!mounted || res.statusCode != 200) return;
       final rows = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
       showDialog<void>(
@@ -1603,7 +1603,7 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _openStatsOverviewDialog() async {
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/stats/overview'));
+      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/stats/overview'), headers: AuthState.authHeaders());
       if (!mounted || res.statusCode != 200) return;
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final byYear = (data['byYear'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();

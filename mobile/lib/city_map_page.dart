@@ -83,7 +83,7 @@ class _CityMapPageState extends State<CityMapPage> {
     try {
       final uri = Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/street-geometry')
           .replace(queryParameters: {'name': name});
-      final res = await sharedHttpClient.get(uri);
+      final res = await sharedHttpClient.get(uri, headers: AuthState.authHeaders());
       if (!mounted || res.statusCode != 200 || _selectedStreetName != name) return;
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       List<List<LatLng>> parseLines(dynamic raw) => (raw as List<dynamic>? ?? [])

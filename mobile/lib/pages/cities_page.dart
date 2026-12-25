@@ -268,7 +268,10 @@ class _CitiesPageState extends State<CitiesPage> {
   }
 
   Future<void> _stopRecalculate() async {
-    await http.post(Uri.parse('$apiBaseUrl/coverage/stop'));
+    await http.post(
+      Uri.parse('$apiBaseUrl/coverage/stop'),
+      headers: AuthState.authHeaders(),
+    );
     _pollTimer?.cancel();
     if (mounted) {
       setState(() {

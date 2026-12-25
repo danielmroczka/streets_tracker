@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import '../app_config.dart';
 import '../models/street_coverage.dart';
+import '../services/auth_service.dart';
 import '../services/street_cache.dart';
 import '../widgets/empty_state.dart';
 class StreetCheckPage extends StatefulWidget {
@@ -55,7 +56,10 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
   Future<void> _fetchStreetGeometry(int streetId) async {
     if (_streetGeoms.containsKey(streetId)) return;
     try {
-      final res = await http.get(Uri.parse('$apiBaseUrl/streets/$streetId/geometry'));
+      final res = await http.get(
+        Uri.parse('$apiBaseUrl/streets/$streetId/geometry'),
+        headers: AuthState.authHeaders(),
+      );
       if (res.statusCode == 200 && mounted) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         List<List<LatLng>> parseList(String key) =>
@@ -230,8 +234,14 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
 
     try {
       final responses = await Future.wait([
-        http.get(Uri.parse('$apiBaseUrl/streets/current?lat=$lat&lon=$lon')),
-        http.get(Uri.parse('$apiBaseUrl/streets/nearby?lat=$lat&lon=$lon&radius=$_radiusM')),
+        http.get(
+          Uri.parse('$apiBaseUrl/streets/current?lat=$lat&lon=$lon'),
+          headers: AuthState.authHeaders(),
+        ),
+        http.get(
+          Uri.parse('$apiBaseUrl/streets/nearby?lat=$lat&lon=$lon&radius=$_radiusM'),
+          headers: AuthState.authHeaders(),
+        ),
       ]);
 
       StreetCoverage? current;

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'auth_service.dart';
+
 class ApiException implements Exception {
   final int? statusCode;
   final String message;
@@ -29,7 +31,9 @@ class ApiClient {
   }
 
   Future<dynamic> getJson(String path, [Map<String, String>? queryParameters]) async {
-    final res = await http.get(uri(path, queryParameters)).timeout(timeout);
+    final res = await http
+        .get(uri(path, queryParameters), headers: AuthState.authHeaders())
+        .timeout(timeout);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw ApiException(res.body.isNotEmpty ? res.body : 'Request failed', statusCode: res.statusCode);
     }
