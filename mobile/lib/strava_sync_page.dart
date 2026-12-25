@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'services/auth_service.dart';
 
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
@@ -64,7 +65,10 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
 
   Future<void> _fetchStatus() async {
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/strava/status'));
+      final res = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/strava/status'),
+        headers: AuthState.authHeaders(),
+      );
       if (res.statusCode == 200) {
         _applyStatus(jsonDecode(res.body) as Map<String, dynamic>);
       }
@@ -135,7 +139,10 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
   }
 
   Future<void> _action(String endpoint) async {
-    final res = await http.post(Uri.parse('${widget.apiBaseUrl}/strava/sync/$endpoint'));
+    final res = await http.post(
+      Uri.parse('${widget.apiBaseUrl}/strava/sync/$endpoint'),
+      headers: AuthState.authHeaders(),
+    );
     if (res.statusCode == 200) {
       _applyStatus(jsonDecode(res.body) as Map<String, dynamic>);
     }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'services/auth_service.dart';
 
 import 'web_drop_stub.dart' if (dart.library.js_interop) 'web_drop_web.dart';
 
@@ -61,7 +62,10 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
 
   Future<void> _fetchStatus() async {
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/batch-upload/status'));
+      final res = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/batch-upload/status'),
+        headers: AuthState.authHeaders(),
+      );
       if (res.statusCode == 200) {
         _apply(jsonDecode(res.body) as Map<String, dynamic>);
       }
@@ -85,14 +89,20 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   }
 
   Future<void> _post(String path) async {
-    final res = await http.post(Uri.parse('${widget.apiBaseUrl}/batch-upload/$path'));
+    final res = await http.post(
+      Uri.parse('${widget.apiBaseUrl}/batch-upload/$path'),
+      headers: AuthState.authHeaders(),
+    );
     if (res.statusCode == 200) {
       _apply(jsonDecode(res.body) as Map<String, dynamic>);
     }
   }
 
   Future<void> _clearFiles() async {
-    final res = await http.delete(Uri.parse('${widget.apiBaseUrl}/batch-upload/files'));
+    final res = await http.delete(
+      Uri.parse('${widget.apiBaseUrl}/batch-upload/files'),
+      headers: AuthState.authHeaders(),
+    );
     if (res.statusCode == 200) {
       _apply(jsonDecode(res.body) as Map<String, dynamic>);
     }
