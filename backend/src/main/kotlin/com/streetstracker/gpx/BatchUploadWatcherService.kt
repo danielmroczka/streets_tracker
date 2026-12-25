@@ -250,9 +250,10 @@ class BatchUploadWatcherService(
             runCatching {
                 val hash = sha256Hex(candidate.bytes)
                 val exists = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND started_at IS NOT NULL",
+                    "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND user_id = ? AND started_at IS NOT NULL",
                     Int::class.java,
-                    hash
+                    hash,
+                    currentBatchUserId.get()
                 ) ?: 0
 
                 if (!ActivityTypeFilter.isAllowed(parsed.activityType)) {
@@ -267,7 +268,8 @@ class BatchUploadWatcherService(
                         jdbcTemplate.queryForObject(
                             """
                             SELECT COUNT(*) FROM activities
-                            WHERE started_at IS NOT NULL
+                            WHERE user_id = ?
+                              AND started_at IS NOT NULL
                               AND geom IS NOT NULL
                               AND started_at BETWEEN (?::timestamptz - INTERVAL '15 seconds') AND (?::timestamptz + INTERVAL '15 seconds')
                               AND (
@@ -279,6 +281,7 @@ class BatchUploadWatcherService(
                               AND ST_HausdorffDistance(geom, ST_GeomFromText(?, 4326)) <= 0.001
                             """.trimIndent(),
                             Int::class.java,
+                            currentBatchUserId.get(),
                             Timestamp.from(parsed.startedAt),
                             Timestamp.from(parsed.startedAt),
                             wkt,
@@ -290,7 +293,11 @@ class BatchUploadWatcherService(
                     if (duplicateByTime > 0) {
                         log.info("Batch upload skipped (fuzzy duplicate near {}): {}", parsed.startedAt, file.fileName)
                     } else {
-                        jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
+                        jdbcTemplate.update(
+                            "DELETE FROM activities WHERE file_hash = ? AND user_id = ? AND started_at IS NULL",
+                            hash,
+                            currentBatchUserId.get()
+                        )
                     val insertedId = jdbcTemplate.queryForObject(
                         """
                         INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom, user_id)
