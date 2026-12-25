@@ -225,7 +225,10 @@ class _CitiesPageState extends State<CitiesPage> {
       _statusMessage = 'Starting city discovery...';
     });
     try {
-      await http.post(Uri.parse('$apiBaseUrl/cities/discover'));
+      await http.post(
+        Uri.parse('$apiBaseUrl/cities/discover'),
+        headers: AuthState.authHeaders(),
+      );
       _pollTimer?.cancel();
       _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
         try {
