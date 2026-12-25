@@ -218,9 +218,10 @@ class ActivityService(
                 .joinToString("") { "%02x".format(it) }
 
             val exists = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND started_at IS NOT NULL",
+                "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND user_id = ? AND started_at IS NOT NULL",
                 Int::class.java,
-                hash
+                hash,
+                userId
             ) ?: 0
 
             val fileName = fileName.ifBlank { "upload.gpx" }
@@ -229,7 +230,11 @@ class ActivityService(
                 recordIgnored(fileName, "Duplicate file hash", bytes)
                 continue
             }
-            jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
+            jdbcTemplate.update(
+                "DELETE FROM activities WHERE file_hash = ? AND user_id = ? AND started_at IS NULL",
+                hash,
+                userId
+            )
 
             val lower = fileName.lowercase()
             val parsed = runCatching {
@@ -273,7 +278,8 @@ class ActivityService(
                 val duplicateByTime = jdbcTemplate.queryForObject(
                     """
                     SELECT COUNT(*) FROM activities
-                    WHERE started_at IS NOT NULL
+                    WHERE user_id = ?
+                      AND started_at IS NOT NULL
                       AND geom IS NOT NULL
                       AND started_at BETWEEN (?::timestamptz - INTERVAL '15 seconds') AND (?::timestamptz + INTERVAL '15 seconds')
                       AND (
@@ -285,6 +291,7 @@ class ActivityService(
                       AND ST_HausdorffDistance(geom, ST_GeomFromText(?, 4326)) <= 0.001
                     """.trimIndent(),
                     Int::class.java,
+                    userId,
                     Timestamp.from(parsed.startedAt),
                     Timestamp.from(parsed.startedAt),
                     wktForLength,
