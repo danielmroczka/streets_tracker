@@ -56,8 +56,10 @@ int _resolveInitialTabIndex() {
 
 int initialTabIndex = 0;
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   initialTabIndex = _resolveInitialTabIndex();
+  await AuthState.restoreSession();
   runApp(const StreetsTrackerApp());
 }
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../app_config.dart';
+import '../theme_prefs_stub.dart' if (dart.library.js_interop) '../theme_prefs_web.dart';
 
 class AuthUser {
   const AuthUser({
@@ -29,6 +30,7 @@ class AuthUser {
 class AuthState {
   AuthState._();
 
+  static const _tokenKey = 'auth_token';
   static final ValueNotifier<AuthUser?> currentUser = ValueNotifier<AuthUser?>(null);
   static String? token;
 
@@ -39,6 +41,28 @@ class AuthState {
       headers['Authorization'] = 'Bearer $t';
     }
     return headers;
+  }
+
+  static Future<void> restoreSession() async {
+    final saved = loadPref(_tokenKey);
+    if (saved == null || saved.isEmpty) return;
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$apiBaseUrl/auth/me'),
+            headers: {'Authorization': 'Bearer $saved'},
+          )
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        token = saved;
+        currentUser.value = AuthUser.fromJson(body);
+      } else {
+        savePref(_tokenKey, '');
+      }
+    } catch (_) {
+      // Keep saved token for retry when backend is temporarily unreachable
+    }
   }
 
   static Future<String?> login(String username, String password) async {
@@ -52,7 +76,11 @@ class AuthState {
       if (res.statusCode != 200) {
         return body['error']?.toString() ?? 'Login failed (${res.statusCode})';
       }
-      token = body['token']?.toString();
+      final newToken = body['token']?.toString();
+      token = newToken;
+      if (newToken != null && newToken.isNotEmpty) {
+        savePref(_tokenKey, newToken);
+      }
       currentUser.value = AuthUser.fromJson(body['user'] as Map<String, dynamic>);
       return null;
     } catch (e) {
@@ -71,7 +99,11 @@ class AuthState {
       if (res.statusCode != 200) {
         return body['error']?.toString() ?? 'Registration failed (${res.statusCode})';
       }
-      token = body['token']?.toString();
+      final newToken = body['token']?.toString();
+      token = newToken;
+      if (newToken != null && newToken.isNotEmpty) {
+        savePref(_tokenKey, newToken);
+      }
       currentUser.value = AuthUser.fromJson(body['user'] as Map<String, dynamic>);
       return null;
     } catch (e) {
@@ -82,6 +114,7 @@ class AuthState {
   static Future<void> logout() async {
     final t = token;
     token = null;
+    savePref(_tokenKey, '');
     currentUser.value = null;
     if (t != null && t.isNotEmpty) {
       try {
