@@ -75,14 +75,28 @@ class ActivityService(
         }
     }
 
-    fun countActivities(): Long =
-        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities", Long::class.java) ?: 0L
+    fun countActivities(userId: Long? = null): Long =
+        if (userId != null) {
+            jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities WHERE user_id = ?", Long::class.java, userId) ?: 0L
+        } else {
+            jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities", Long::class.java) ?: 0L
+        }
 
-    fun listActivities(limit: Int = 200, offset: Int = 0, from: String? = null, to: String? = null): List<ActivityDto> {
+    fun listActivities(
+        limit: Int = 200,
+        offset: Int = 0,
+        from: String? = null,
+        to: String? = null,
+        userId: Long? = null
+    ): List<ActivityDto> {
         val safeLimit = limit.coerceIn(1, 1000)
         val safeOffset = offset.coerceAtLeast(0)
         val conditions = mutableListOf<String>()
         val params = mutableListOf<Any>()
+        if (userId != null) {
+            conditions.add("a.user_id = ?")
+            params.add(userId)
+        }
         if (!from.isNullOrBlank()) {
             conditions.add("COALESCE(started_at, imported_at) >= ?::date")
             params.add(from.trim())

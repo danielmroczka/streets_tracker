@@ -26,7 +26,7 @@ class _AdminPageState extends State<AdminPage> {
   Timer? _pollTimer;
   bool _loading = true;
   String? _statusMessage;
-  Map<String, String> _valhallaRebuiltDates = {};
+  final Map<String, String> _valhallaRebuiltDates = {};
 
   // Task state
   bool _recalcRunning = false;

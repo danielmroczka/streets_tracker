@@ -63,6 +63,25 @@ Before implementing a feature:
 - Use structured concurrency with Kotlin Coroutines and `Flow`; always pass or inject `CoroutineDispatcher` instances rather than hardcoding `Dispatchers.IO` or `Dispatchers.Default` inside business logic.
 - Write deterministic unit tests for domain logic and use cases without real network, database, or wall-clock dependencies; cover edge cases, invalid inputs, and failure paths.
 
+#### Flutter / Dart Engineering & Clean Code Rules
+
+##### Core Principles & Clean Code
+- Enforce sound null-safety: avoid `!` force-unwraps; use null-aware operators (`?.`, `??`), pattern matching, or early returns with local promotion.
+- Prefer `final`, `const` constructors, and immutable models (with `fromJson`/`toJson` boundary mappers and `copyWith` where appropriate).
+- Keep `build()` methods small, declarative, and side-effect free; extract cohesive widgets and private helper methods instead of deeply nested trees.
+- Always dispose `TextEditingController`, `Timer`, `StreamController`, and `FocusNode` instances in `dispose()`, and guard `setState()` / `BuildContext` usage after `await` with `if (!mounted) return;`.
+
+##### Design Patterns & Architecture
+- Separate UI widgets from HTTP/persistence services and domain models (`models/`, `services/`, `repositories/`, `widgets/`, `pages/`).
+- Use `ValueNotifier` / `ValueListenableBuilder` (or scoped state objects) for reactive cross-widget state instead of ad-hoc global callbacks.
+- Reuse shared widgets and helpers (e.g., `buildOsmTileLayer()`, `EmptyStateView`) instead of duplicating configuration across pages.
+- Avoid placing `Stack` or `Builder` wrappers directly inside `flutter_map` `FlutterMap.children`; keep map layers (`TileLayer`, `PolylineLayer`, `CircleLayer`, `MarkerLayer`) flat and direct.
+
+##### Testing & Quality
+- Keep `flutter analyze` clean of new errors and warnings before committing.
+- Write widget tests for key user flows (including narrow mobile and wide desktop layouts) and unit tests for models, repositories, and state transitions.
+- Never hardcode app version numbers, build numbers, or secrets in UI strings; read them from `app_config.dart` / `--dart-define`.
+
 ## 5. Suggested Additional Files (As Project Grows)
 
 - `backend/` — Spring Boot Gradle project

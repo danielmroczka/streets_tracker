@@ -107,7 +107,7 @@ class AdminController(
             val mapper = com.fasterxml.jackson.databind.ObjectMapper()
             val node = mapper.readTree(content)
             buildMap {
-                node.fields().forEachRemaining { (k, v) ->
+                node.properties().forEach { (k, v) ->
                     if (v.isTextual) put(k, v.asText())
                 }
             }

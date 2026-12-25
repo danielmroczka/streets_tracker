@@ -1,7 +1,10 @@
 package com.streetstracker.api
 
 import com.streetstracker.admin.RuntimeConfigService
+import com.streetstracker.auth.AuthRequestHelper
+import com.streetstracker.auth.AuthService
 import com.streetstracker.coverage.StreetCoverageDto
+import jakarta.servlet.http.HttpServletRequest
 import com.streetstracker.gpx.ActivityDto
 import com.streetstracker.gpx.ActivityService
 import com.streetstracker.gpx.ImportSummary
@@ -26,34 +29,45 @@ data class BatchDeleteRequest(
 @RequestMapping("/api/v1/activities")
 class ActivityController(
     private val activityService: ActivityService,
-    private val runtimeConfigService: RuntimeConfigService
+    private val runtimeConfigService: RuntimeConfigService,
+    private val authService: AuthService? = null
 ) {
 
+    private fun currentUserId(request: HttpServletRequest): Long? {
+        val token = AuthRequestHelper.extractToken(request) ?: return null
+        return authService?.findUserByToken(token)?.id
+    }
+
     @GetMapping("/count")
-    fun count(): Map<String, Long> = mapOf("count" to activityService.countActivities())
+    fun count(request: HttpServletRequest): Map<String, Long> =
+        mapOf("count" to activityService.countActivities(userId = currentUserId(request)))
 
     @GetMapping
     fun list(
         @RequestParam(required = false) limit: Int?,
         @RequestParam(defaultValue = "0") offset: Int,
         @RequestParam(required = false) from: String?,
-        @RequestParam(required = false) to: String?
+        @RequestParam(required = false) to: String?,
+        request: HttpServletRequest
     ): List<ActivityDto> = activityService.listActivities(
         limit = limit ?: runtimeConfigService.getActivityListDefaultLimit(),
         offset = offset,
         from = from,
-        to = to
+        to = to,
+        userId = currentUserId(request)
     )
 
     @GetMapping("/lifemap")
-    fun lifeMap(): List<List<TrackPoint>> = activityService.getLifeMapTracks()
+    fun lifeMap(request: HttpServletRequest): List<List<TrackPoint>> =
+        activityService.getLifeMapTracks(userId = currentUserId(request) ?: 1L)
 
     @GetMapping("/lifemap/chunks")
     fun lifeMapChunks(
         @RequestParam(defaultValue = "150") limit: Int,
-        @RequestParam(defaultValue = "0") offset: Int
+        @RequestParam(defaultValue = "0") offset: Int,
+        request: HttpServletRequest
     ): List<com.streetstracker.gpx.LifeMapTrackDto> =
-        activityService.getLifeMapChunks(limit, offset)
+        activityService.getLifeMapChunks(limit, offset, userId = currentUserId(request) ?: 1L)
 
     @GetMapping("/tracks/batch")
     fun tracksBatch(

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import '../activity_map_page.dart';
 import '../app_config.dart';
+import '../services/auth_service.dart';
 import '../models/activity_summary.dart';
 import '../theme_prefs_stub.dart' if (dart.library.js_interop) '../theme_prefs_web.dart';
 import '../web_drop_stub.dart' if (dart.library.js_interop) '../web_drop_web.dart';
@@ -57,7 +58,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         final uri = Uri.parse('$apiBaseUrl/activities/tracks/batch').replace(
           queryParameters: {'ids': ids.join(','), 'tolerance': '0.0002'},
         );
-        final res = await http.get(uri);
+        final res = await http.get(uri, headers: AuthState.authHeaders());
         if (res.statusCode == 200 && mounted) {
           final data = jsonDecode(res.body) as Map<String, dynamic>;
           setState(() {
@@ -174,8 +175,8 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       if (_filterTo != null) qp['to'] = _fmtDate(_filterTo!);
       final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp);
       final responses = await Future.wait([
-        http.get(uri),
-        http.get(Uri.parse('$apiBaseUrl/activities/count')),
+        http.get(uri, headers: AuthState.authHeaders()),
+        http.get(Uri.parse('$apiBaseUrl/activities/count'), headers: AuthState.authHeaders()),
       ]);
       final res = responses[0];
       final countRes = responses[1];
@@ -210,7 +211,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       if (_filterFrom != null) qp['from'] = _fmtDate(_filterFrom!);
       if (_filterTo != null) qp['to'] = _fmtDate(_filterTo!);
       final uri = Uri.parse('$apiBaseUrl/activities').replace(queryParameters: qp);
-      final res = await http.get(uri);
+      final res = await http.get(uri, headers: AuthState.authHeaders());
       if (res.statusCode == 200 && mounted) {
         final list = jsonDecode(res.body) as List<dynamic>;
         final more = list.map((e) => ActivitySummary.fromJson(e as Map<String, dynamic>)).toList();
