@@ -461,3 +461,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Added `V10__users_and_auth.sql` with `users` and `user_sessions` tables (random-salted `PBKDF2-HMAC-SHA256` password hashes with 310,000 iterations; opaque bearer session tokens stored as SHA-256 hashes with 30-day TTL).
 - Added `PasswordHasher.kt`, `AuthService.kt`, `AuthController.kt`, and `AdminUsersController` (`/api/v1/auth/{register,login,logout,me}` and admin-only `/api/v1/admin/users` CRUD). First registered user is bootstrapped as `ADMIN`.
 - Added Flutter `AuthState` (`mobile/lib/services/auth_service.dart`) and `AuthPage` (`mobile/lib/pages/auth_page.dart`) for sign-in and account creation.
+- Added `AuthFilter.kt` to enforce `401 Unauthorized` on all `/api/v1/` endpoints except public auth, health, and app version routes.
+- Added `V12__street_coverage_per_user.sql` making `street_coverage` per-user (`(user_id, segment_id)`) and ensuring `user id = 1` always holds the `ADMIN` role.
+- Scoped activities list/count/upload/LifeMap, city coverage summaries, and Admin Segments summary by authenticated `user_id`; added browser `AutofillGroup` support on `AuthPage`.
+- Added `docker-compose.native.yml` override, optimized JVM and GraalVM Dockerfiles (non-root user, healthcheck `wget`, Gradle dependency caching), and added Flutter/Dart rules to `AGENTS.md`.
+- Added `AuthFilterTest.kt` unit tests covering public allowlist, 401 rejection, and valid bearer token forwarding.
