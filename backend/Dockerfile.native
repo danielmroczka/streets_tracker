@@ -7,19 +7,23 @@ RUN microdnf install -y findutils && microdnf clean all
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
 RUN chmod +x gradlew
+# Cache Gradle dependencies separately from source code for fast incremental rebuilds
+RUN ./gradlew dependencies --no-daemon || true
 
-# Opcjonalnie: wstępne pobranie zależności (jeśli projekt ma zadania warmup)
 COPY src ./src
 RUN ./gradlew nativeCompile --no-daemon -x test
 
 # Stage 2: Minimal runtime image
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends ca-certificates wget \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system appgroup \
+    && useradd --system --gid appgroup --no-create-home appuser
 
 WORKDIR /app
-COPY --from=builder /app/build/native/nativeCompile/streets-tracker-backend /app/app
+COPY --from=builder --chown=appuser:appgroup /app/build/native/nativeCompile/streets-tracker-backend /app/app
 
+USER appuser
 EXPOSE 8080
 ENTRYPOINT ["/app/app"]
