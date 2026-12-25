@@ -227,11 +227,12 @@ class StreetsTrackerApp extends StatelessWidget {
             ),
           ),
         ),
-        home: SelectionArea(
-          child: ValueListenableBuilder<AuthUser?>(
-            valueListenable: AuthState.currentUser,
-            builder: (_, user, _) => user == null ? const AuthPage() : const HomeShell(),
-          ),
+        home: const SelectionArea(child: HomeShell()),
+        builder: (context, child) => ValueListenableBuilder<AuthUser?>(
+          valueListenable: AuthState.currentUser,
+          builder: (_, user, _) => user == null
+              ? const AuthPage()
+              : (child ?? const SizedBox.shrink()),
         ),
       ),
     );
