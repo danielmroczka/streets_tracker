@@ -9,9 +9,11 @@ import 'app_config.dart';
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'lifemap_page.dart';
 import 'pages/activities_page.dart';
+import 'pages/auth_page.dart';
 import 'pages/cities_page.dart';
 import 'pages/street_check_page.dart';
 import 'route_planner_page.dart';
+import 'services/auth_service.dart';
 import 'strava_sync_page.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 import 'widgets/backend_status_banner.dart';
@@ -225,7 +227,12 @@ class StreetsTrackerApp extends StatelessWidget {
             ),
           ),
         ),
-        home: const SelectionArea(child: HomeShell()),
+        home: SelectionArea(
+          child: ValueListenableBuilder<AuthUser?>(
+            valueListenable: AuthState.currentUser,
+            builder: (_, user, _) => user == null ? const AuthPage() : const HomeShell(),
+          ),
+        ),
       ),
     );
   }
@@ -574,6 +581,23 @@ class _HomeShellState extends State<HomeShell> {
                                   'v$appVersion',
                                   style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
                                 ),
+                                if (AuthState.currentUser.value != null) ...[
+                                  const SizedBox(height: 6),
+                                  Tooltip(
+                                    message: 'Signed in as ${AuthState.currentUser.value!.username}',
+                                    child: Text(
+                                      AuthState.currentUser.value!.username,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.logout, size: 18),
+                                    tooltip: 'Sign out',
+                                    onPressed: AuthState.logout,
+                                  ),
+                                ],
                               ],
                             );
                           },

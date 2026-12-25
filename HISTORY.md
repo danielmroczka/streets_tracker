@@ -456,3 +456,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-23 — Release v0.9.0
 - Aligned backend (`backend/build.gradle`) and frontend (`mobile/pubspec.yaml`, `mobile/lib/data/release_notes.dart`) versions to **`0.9.0`**.
 - Updated release documentation and tagged `v0.9.0` on GitHub.
+
+## 2026-12-25 — Multi-User Authentication & Admin User Management
+- Added `V10__users_and_auth.sql` with `users` and `user_sessions` tables (random-salted `PBKDF2-HMAC-SHA256` password hashes with 310,000 iterations; opaque bearer session tokens stored as SHA-256 hashes with 30-day TTL).
+- Added `PasswordHasher.kt`, `AuthService.kt`, `AuthController.kt`, and `AdminUsersController` (`/api/v1/auth/{register,login,logout,me}` and admin-only `/api/v1/admin/users` CRUD). First registered user is bootstrapped as `ADMIN`.
+- Added Flutter `AuthState` (`mobile/lib/services/auth_service.dart`) and `AuthPage` (`mobile/lib/pages/auth_page.dart`) for sign-in and account creation.

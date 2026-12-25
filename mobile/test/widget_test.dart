@@ -1,8 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:streets_tracker_mobile/main.dart';
+import 'package:streets_tracker_mobile/services/auth_service.dart';
 
 void main() {
+  setUp(() {
+    AuthState.currentUser.value = const AuthUser(
+      id: 1,
+      username: 'tester',
+      role: 'USER',
+      enabled: true,
+    );
+  });
+
+  tearDown(() {
+    AuthState.currentUser.value = null;
+  });
   testWidgets('StreetsTrackerApp renders mobile NavigationBar below 840px', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(420, 840);
     tester.view.devicePixelRatio = 1.0;
