@@ -468,7 +468,7 @@ class ActivityService(
         val sql = """
             SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
             FROM (
-                SELECT ST_DumpPoints(ST_SimplifyPreserveTopology(geom, ?)) AS dp
+                SELECT ST_DumpPoints(ST_Simplify(geom, ?)) AS dp
                 FROM activities
                 WHERE id = ?
             ) pts
