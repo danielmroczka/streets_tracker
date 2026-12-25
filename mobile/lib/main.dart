@@ -581,23 +581,32 @@ class _HomeShellState extends State<HomeShell> {
                                   'v$appVersion',
                                   style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
                                 ),
-                                if (AuthState.currentUser.value != null) ...[
-                                  const SizedBox(height: 6),
-                                  Tooltip(
-                                    message: 'Signed in as ${AuthState.currentUser.value!.username}',
-                                    child: Text(
-                                      AuthState.currentUser.value!.username,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.logout, size: 18),
-                                    tooltip: 'Sign out',
-                                    onPressed: AuthState.logout,
-                                  ),
-                                ],
+                                ValueListenableBuilder<AuthUser?>(
+                                  valueListenable: AuthState.currentUser,
+                                  builder: (context, user, _) {
+                                    if (user == null) return const SizedBox.shrink();
+                                    return Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const SizedBox(height: 6),
+                                        Tooltip(
+                                          message: 'Signed in as ${user.username}',
+                                          child: Text(
+                                            user.username,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.logout, size: 18),
+                                          tooltip: 'Sign out',
+                                          onPressed: AuthState.logout,
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
                               ],
                             );
                           },
