@@ -360,6 +360,7 @@ class _CityMapPageState extends State<CityMapPage> {
     try {
       final res = await sharedHttpClient.get(
         Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/timeline'),
+        headers: AuthState.authHeaders(),
       );
       if (!mounted) return;
       if (res.statusCode == 200) {
