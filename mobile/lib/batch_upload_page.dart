@@ -138,6 +138,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
         'POST',
         Uri.parse('${widget.apiBaseUrl}/batch-upload/enqueue'),
       );
+      request.headers.addAll(AuthState.authHeaders());
       for (final item in items) {
         request.files.add(http.MultipartFile.fromBytes(
           'files',
