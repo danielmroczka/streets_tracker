@@ -30,6 +30,7 @@ class _CitiesPageState extends State<CitiesPage> {
   String _searchQuery = '';
   String? _selectedCountry;
   bool _onlyInProgress = loadPref('cities_in_progress') == 'true';
+  bool _showAllCities = loadPref('cities_show_all') == 'true';
   final Set<int> _pinnedIds = (loadPref('cities_pinned_ids') ?? '')
       .split(',')
       .map(int.tryParse)
@@ -118,6 +119,9 @@ class _CitiesPageState extends State<CitiesPage> {
   List<CityCoverage> get _sortedCities {
     final q = _searchQuery.trim().toLowerCase();
     final copy = _cities.where((c) {
+      if (!_showAllCities && c.coveredStreets <= 0 && c.coveredLengthM <= 0) {
+        return false;
+      }
       if (_selectedCountry != null && c.country != _selectedCountry) return false;
       if (_onlyInProgress && (c.coveredStreets <= 0 || c.coveredStreets >= c.totalStreets)) {
         return false;
@@ -656,6 +660,18 @@ class _CitiesPageState extends State<CitiesPage> {
                               _currentPage = 0;
                             });
                             savePref('cities_in_progress', v.toString());
+                          },
+                        ),
+                        FilterChip(
+                          avatar: const Icon(Icons.public, size: 15),
+                          label: const Text('Show all'),
+                          selected: _showAllCities,
+                          onSelected: (v) {
+                            setState(() {
+                              _showAllCities = v;
+                              _currentPage = 0;
+                            });
+                            savePref('cities_show_all', v.toString());
                           },
                         ),
                         Row(
