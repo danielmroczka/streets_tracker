@@ -648,6 +648,13 @@ class _AdminPageState extends State<AdminPage> {
                       icon: const Icon(Icons.bar_chart),
                       label: const Text('Stats & Streaks'),
                     ),
+                    if (AuthState.currentUser.value?.isAdmin == true ||
+                        AuthState.currentUser.value?.id == 1)
+                      OutlinedButton.icon(
+                        onPressed: _openUsersDialog,
+                        icon: const Icon(Icons.manage_accounts_outlined),
+                        label: const Text('Manage Users'),
+                      ),
                   ],
                 ),
                 if (_mirrors.isNotEmpty) ...[
@@ -1270,6 +1277,121 @@ class _AdminPageState extends State<AdminPage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Future<void> _openUsersDialog() async {
+    Future<List<Map<String, dynamic>>> fetchUsers() async {
+      final res = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/users'),
+        headers: AuthState.authHeaders(),
+      );
+      if (res.statusCode != 200) {
+        throw Exception('HTTP ${res.statusCode}');
+      }
+      final list = jsonDecode(res.body) as List<dynamic>;
+      return list.whereType<Map<String, dynamic>>().toList();
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Manage Users'),
+          content: SizedBox(
+            width: 520,
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: fetchUsers(),
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const SizedBox(
+                    height: 120,
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snap.hasError) {
+                  return Text('Failed to load users: ${snap.error}');
+                }
+                final users = snap.data ?? const [];
+                final currentId = AuthState.currentUser.value?.id;
+                return SizedBox(
+                  height: 320,
+                  child: ListView.separated(
+                    itemCount: users.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final u = users[i];
+                      final id = (u['id'] as num).toInt();
+                      final username = u['username']?.toString() ?? '';
+                      final role = u['role']?.toString() ?? 'USER';
+                      final enabled = u['enabled'] as bool? ?? true;
+                      final isSelf = id == currentId;
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(
+                          role == 'ADMIN' ? Icons.admin_panel_settings : Icons.person_outline,
+                          color: enabled ? null : Colors.grey,
+                        ),
+                        title: Text(username),
+                        subtitle: Text('ID: $id • $role • ${enabled ? "Enabled" : "Disabled"}'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: enabled ? 'Disable user' : 'Enable user',
+                              icon: Icon(enabled ? Icons.block : Icons.check_circle_outline, size: 18),
+                              onPressed: isSelf
+                                  ? null
+                                  : () async {
+                                      await http.patch(
+                                        Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
+                                        headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
+                                        body: jsonEncode({'enabled': !enabled}),
+                                      );
+                                      setDialogState(() {});
+                                    },
+                            ),
+                            IconButton(
+                              tooltip: role == 'ADMIN' ? 'Demote to USER' : 'Promote to ADMIN',
+                              icon: const Icon(Icons.shield_outlined, size: 18),
+                              onPressed: isSelf
+                                  ? null
+                                  : () async {
+                                      await http.patch(
+                                        Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
+                                        headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
+                                        body: jsonEncode({'role': role == 'ADMIN' ? 'USER' : 'ADMIN'}),
+                                      );
+                                      setDialogState(() {});
+                                    },
+                            ),
+                            IconButton(
+                              tooltip: 'Delete user',
+                              icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                              onPressed: isSelf
+                                  ? null
+                                  : () async {
+                                      await http.delete(
+                                        Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
+                                        headers: AuthState.authHeaders(),
+                                      );
+                                      setDialogState(() {});
+                                    },
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          ],
+        ),
       ),
     );
   }
