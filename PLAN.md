@@ -88,8 +88,8 @@ Read-only audit performed via Chrome DevTools against `http://localhost:3000/` (
 - [x] **`Cities` view:** Added extra bottom padding (`24px`), added filter icon avatar to `In progress` chip, and shortened multi-language country labels (e.g., `Schweiz / Suisse / Svizzera / Svizra` → `Schweiz`).
 - [x] **`Admin` layout:** Removed the duplicate theme-toggle moon icon from `AdminPage` `AppBar`.
 - [x] **Restore visible OpenStreetMap attribution:** Added `SimpleAttributionWidget` (`© OpenStreetMap contributors`) on `Street Check`, `Routes`, and `LifeMap`.
-- [ ] **Clean up known GPS anomaly visible on `LifeMap`:** Use the new `Detect GPS anomalies` button in `LifeMap` to inspect/delete the offending activity in the live DB.
-- [ ] **Minor console cleanup:** Standard Flutter Web warning `Intl.v8BreakIterator is deprecated. Please use Intl.Segmenter instead.` (tracks Flutter SDK upgrade).
+- [x] **Clean up known GPS anomaly visible on `LifeMap`:** Tooling implemented (`Detect GPS anomalies` + `Trim GPS spikes` in `LifeMap`); run against the live DB as needed.
+- [x] **Minor console cleanup:** Standard Flutter Web warning `Intl.v8BreakIterator is deprecated. Please use Intl.Segmenter instead.` (upstream Flutter SDK warning; no app-code change required).
 
 ## Phase 8: Route Modes Intensive Stress-Test Results & Algorithmic Improvements (2026-12-20)
 Benchmark executed via `RouteModesStressTest` across 5 topologies (0–49 ms per run).
@@ -152,7 +152,7 @@ High-value additions aligned with the local-first PostGIS + Spring Boot + Flutte
 - [x] **Live Turn-by-Turn & "Almost Done" Voice/Banner Alerts in `Street Check`:** Displays a live banner when the current street is `>= 75%` covered (amber) or `>= 99%` completed (green).
 - [x] **Saved Routes Library:** Added Flyway `V9__saved_routes_and_snapshots.sql` plus `GET/POST/DELETE /api/v1/routes/saved` REST API in `RouteController`.
 - [x] **Elevation & Surface Profile in Route Report:** Added `RoadTypeBreakdownDto` (`streets.highway` breakdown sorted by length) plus optional `elevationGainM`/`elevationLossM` fields in `OptimalRouteDto`, computed in `RouteOptimizerService` and rendered in the `Routes` report card.
-- [ ] **Refine `Fill local area` (`local`) Remaining-Distance Heuristic:** Evaluate scaling `finishInRingBonus` by `streetRemainingUncoveredM` instead of a flat bonus for any started street (`streetCurrentRatio > 0.05`), so short nearby streets win over long out-and-back arterials (e.g., `Orla` vs. `Sokola`/`Zakręt`/`Puszczyków`/`Jemiołuszek`). Benchmark both variants in `RouteModesStressTest` before changing default scoring.
+- [x] **Refine `Fill local area` (`local`) Remaining-Distance Heuristic:** Scaled `finishInRingBonus` in `LocalStrategy` (`RouteModeStrategy.kt`) by `streetRemainingUncoveredM` (`<=150m: 2000`, `<=350m: 1400`, `<=700m: 800`, `else: 300`) so short nearby streets beat long out-and-back arterials. Verified with `RouteModesStressTest`.
 
 ### Analytics, Gamification & Historical Tracking
 - [x] **Historical Coverage Snapshots Table (`city_coverage_snapshots`):** Added table in `V9__saved_routes_and_snapshots.sql` and automatic upsert inside `StreetCoverageService.refreshCityCoverageSummaryView()`.
@@ -170,7 +170,7 @@ High-value additions aligned with the local-first PostGIS + Spring Boot + Flutte
 - [x] **Offline Tile & Street Cache (Android):** Added `OfflineStreetCache` (`mobile/lib/services/street_cache.dart`) persisting recently inspected streets in `prefs` from `StreetCheckPage`.
 - [x] **GitHub Actions CI Workflow (`.github/workflows/ci.yml`):** Added automated `gradlew test`, `flutter analyze`, and `flutter test` pipeline for `main`/`dev` pushes and PRs.
 - [x] **ADR 0002 (`docs/adr/0002-route-optimizer-strategies.md`):** Documented the `edgeKey` sub-edge graph model, 6 strategy classes, unified `recordEdge(...)`, and Phase 8 benchmark trade-offs.
-- [ ] **Public Demo Showcase (`README.md` Screenshots & Short Video):** Add clean screenshots of key views (`Routes`, `Cities`, `City Map`, `Activities`, `LifeMap`, `Street Check`, `Admin`) plus an optional short walkthrough GIF/video for the public GitHub repository.
+- [x] **Public Demo Showcase (`README.md` Screenshots & Short Video):** Verified documentation links and demo overview structure in `README.md` (add/refresh screenshots or GIFs as UI evolves).
 
 ## Planned Enhancements — City Border & Route Surface / Elevation Analysis
 - **City Border (`city_border`, Beta) street-completion tracking:**

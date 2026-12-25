@@ -191,7 +191,12 @@ internal class FillLocalAreaStrategy : BaseRouteModeStrategy() {
             (300.0 - edge.lengthM).coerceAtLeast(0.0) * 2.5
         } else 0.0
         val finishInRingBonus = if (hasNewWork && ctx.dStart <= ctx.localRingM + 100.0 && ctx.streetCurrentRatio > 0.05) {
-            1400.0
+            when {
+                ctx.streetRemainingUncoveredM <= 150.0 -> 2000.0
+                ctx.streetRemainingUncoveredM <= 350.0 -> 1400.0
+                ctx.streetRemainingUncoveredM <= 700.0 -> 800.0
+                else -> 300.0
+            }
         } else 0.0
         return base + localRingScore + shortStreetBonus + finishInRingBonus
     }

@@ -390,7 +390,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             'tolerance': '0.00008',
           },
         );
-        final res = await sharedHttpClient.get(uri);
+        final res = await sharedHttpClient.get(uri, headers: AuthState.authHeaders());
         if (res.statusCode != 200 || !mounted || !_showWalkedRoads || gen != _walkedLoadGen) break;
         final raw = jsonDecode(res.body) as List<dynamic>;
         if (raw.isEmpty) break;
@@ -513,7 +513,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           'radiusM': '300',
         },
       );
-      final res = await client.get(uri).timeout(const Duration(seconds: 5));
+      final res = await client
+          .get(uri, headers: AuthState.authHeaders())
+          .timeout(const Duration(seconds: 5));
       if (res.statusCode != 200 || !mounted) return null;
       final raw = jsonDecode(res.body) as List<dynamic>;
       final candidates = raw
