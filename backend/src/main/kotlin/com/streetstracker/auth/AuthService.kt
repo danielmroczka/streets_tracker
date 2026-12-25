@@ -22,7 +22,8 @@ data class UserDto(
     val username: String,
     val role: String,
     val enabled: Boolean,
-    val createdAt: String
+    val createdAt: String,
+    val lastLoginAt: String? = null
 )
 
 data class AuthResponseDto(
@@ -162,14 +163,15 @@ class AuthService(
     }
 
     fun listUsers(): List<UserDto> = jdbcTemplate.query(
-        "SELECT id, username, role, enabled, created_at FROM users ORDER BY id ASC"
+        "SELECT id, username, role, enabled, created_at, last_login_at FROM users ORDER BY id ASC"
     ) { rs, _ ->
         UserDto(
             id = rs.getLong("id"),
             username = rs.getString("username"),
             role = rs.getString("role"),
             enabled = rs.getBoolean("enabled"),
-            createdAt = rs.getTimestamp("created_at").toInstant().toString()
+            createdAt = rs.getTimestamp("created_at").toInstant().toString(),
+            lastLoginAt = rs.getTimestamp("last_login_at")?.toInstant()?.toString()
         )
     }
 
@@ -268,6 +270,10 @@ class AuthService(
             tokenHash,
             userId,
             expiresAt
+        )
+        jdbcTemplate.update(
+            "UPDATE users SET last_login_at = NOW() WHERE id = ?",
+            userId
         )
         return token
     }

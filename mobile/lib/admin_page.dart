@@ -2126,6 +2126,16 @@ class _UsersTabState extends State<_UsersTab> {
         final username = u['username']?.toString() ?? '';
         final role = u['role']?.toString() ?? 'USER';
         final enabled = u['enabled'] as bool? ?? true;
+        final lastLoginRaw = u['lastLoginAt']?.toString();
+        String lastLoginLabel = 'Never';
+        if (lastLoginRaw != null && lastLoginRaw.isNotEmpty) {
+          final parsed = DateTime.tryParse(lastLoginRaw)?.toLocal();
+          if (parsed != null) {
+            String two(int n) => n.toString().padLeft(2, '0');
+            lastLoginLabel =
+                '${parsed.year}-${two(parsed.month)}-${two(parsed.day)} ${two(parsed.hour)}:${two(parsed.minute)}';
+          }
+        }
         final isSelf = id == currentId;
         return ListTile(
           leading: Icon(
@@ -2133,7 +2143,9 @@ class _UsersTabState extends State<_UsersTab> {
             color: enabled ? null : Colors.grey,
           ),
           title: Text(username),
-          subtitle: Text('ID: $id • $role • ${enabled ? "Enabled" : "Disabled"}'),
+          subtitle: Text(
+            'ID: $id • $role • ${enabled ? "Enabled" : "Disabled"} • Last login: $lastLoginLabel',
+          ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

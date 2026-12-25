@@ -310,15 +310,17 @@ class StravaSyncService(
 
                     val stravaId = act.path("id").asLong()
                     val hash = sha256Hex("strava_$stravaId".toByteArray())
+                    val syncUserId = 1L
                     val exists = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM activities WHERE file_hash = ?",
+                        "SELECT COUNT(*) FROM activities WHERE user_id = ? AND file_hash = ?",
                         Int::class.java,
+                        syncUserId,
                         hash
                     ) ?: 0
                     if (exists > 0) continue
 
                     if (!acquireReadPermit()) break
-                    val newActivityId = importStravaStreams(client, activeToken, stravaId, hash, act.path("name").asText("Strava $sportType"), sportType, act.path("start_date").asText(null))
+                    val newActivityId = importStravaStreams(client, activeToken, stravaId, hash, act.path("name").asText("Strava $sportType"), sportType, act.path("start_date").asText(null), syncUserId)
                     if (newActivityId != null) {
                         importedIds.add(newActivityId)
                         jdbcTemplate.update("UPDATE strava_sync_state SET exported_count = exported_count + 1, updated_at = NOW() WHERE id = 1")
@@ -352,7 +354,8 @@ class StravaSyncService(
         hash: String,
         name: String,
         sportType: String,
-        startDate: String?
+        startDate: String?,
+        userId: Long = 1L
     ): Long? {
         return runCatching {
             val streamBody = client.get()
@@ -372,15 +375,16 @@ class StravaSyncService(
             val startedAt = startDate?.let { runCatching { Instant.parse(it) }.getOrNull() }
             jdbcTemplate.queryForObject(
                 """
-                INSERT INTO activities (external_id, file_hash, name, activity_type, started_at, distance_m, geom)
+                INSERT INTO activities (user_id, external_id, file_hash, name, activity_type, started_at, distance_m, geom)
                 VALUES (
-                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?,
                     ST_Length(ST_GeomFromText(?, 4326)::geography),
                     ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
                 )
                 RETURNING id
                 """.trimIndent(),
                 Long::class.java,
+                userId,
                 "strava_$stravaId",
                 hash,
                 name,
