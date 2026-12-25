@@ -61,14 +61,15 @@ class GpxImportService(
 
     private enum class ImportResult { IMPORTED, DUPLICATE, INVALID }
 
-    private fun importSingleFile(file: Path): ImportResult {
+    private fun importSingleFile(file: Path, userId: Long = 1L): ImportResult {
         val bytes = Files.readAllBytes(file)
         val hash = sha256Hex(bytes)
 
         val exists = jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM activities WHERE file_hash = ?",
+            "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND user_id = ?",
             Int::class.java,
-            hash
+            hash,
+            userId
         ) ?: 0
 
         if (exists > 0) return ImportResult.DUPLICATE
@@ -104,14 +105,15 @@ class GpxImportService(
         // Simplify geometry with ~2.5m tolerance (0.000025 deg) for disk-optimal storage
         jdbcTemplate.update(
             """
-            INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom)
+            INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom, user_id)
             VALUES (
                 ?,
                 ?,
                 ?,
                 ?,
                 ST_Length(ST_GeomFromText(?, 4326)::geography),
-                ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
+                ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025),
+                ?
             )
             """.trimIndent(),
             hash,
@@ -119,7 +121,8 @@ class GpxImportService(
             parsed.activityType,
             parsed.startedAt?.let { Timestamp.from(it) },
             wkt,
-            wkt
+            wkt,
+            userId
         )
 
         return ImportResult.IMPORTED

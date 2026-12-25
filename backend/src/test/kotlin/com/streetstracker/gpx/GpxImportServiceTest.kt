@@ -81,9 +81,10 @@ class GpxImportServiceTest {
         // First call returns 0, second 0, third 1 (duplicate), fourth 0, fifth 0
         `when`(
             jdbc.queryForObject(
-                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ?"),
+                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ? AND user_id = ?"),
                 eq(Int::class.java),
-                anyString()
+                anyString(),
+                any()
             )
         ).thenReturn(0, 0, 1, 0, 0)
 
