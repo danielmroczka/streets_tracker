@@ -126,7 +126,10 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _loadImportLog() async {
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/import-log'));
+      final res = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/import-log'),
+        headers: AuthState.authHeaders(),
+      );
       if (res.statusCode == 200 && mounted) {
         final raw = jsonDecode(res.body) as List<dynamic>;
         setState(() {
@@ -179,8 +182,14 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _loadTasks() async {
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/tasks'));
-      final errRes = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/errors'));
+      final res = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/tasks'),
+        headers: AuthState.authHeaders(),
+      );
+      final errRes = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/errors'),
+        headers: AuthState.authHeaders(),
+      );
       final parsedErrors = errRes.statusCode == 200
           ? (jsonDecode(errRes.body) as List<dynamic>)
               .map((e) => (
@@ -242,7 +251,10 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _loadConfig() async {
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/config'));
+      final res = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/config'),
+        headers: AuthState.authHeaders(),
+      );
       if (res.statusCode == 200 && mounted) {
         final cfg = jsonDecode(res.body) as Map<String, dynamic>;
         _batchSizeCtrl.text = '${cfg['recalcBatchSize'] ?? 50}';
@@ -292,7 +304,10 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _controlRecalc(String action) async {
     try {
-      await http.post(Uri.parse('${widget.apiBaseUrl}/admin/tasks/recalculate/$action'));
+      await http.post(
+        Uri.parse('${widget.apiBaseUrl}/admin/tasks/recalculate/$action'),
+        headers: AuthState.authHeaders(),
+      );
       await _loadTasks();
     } catch (e) {
       if (mounted) setState(() => _statusMessage = 'Action failed: $e');
@@ -874,7 +889,10 @@ class _AdminPageState extends State<AdminPage> {
                       ),
                       TextButton(
                         onPressed: () async {
-                          await http.delete(Uri.parse('${widget.apiBaseUrl}/admin/import-log'));
+                          await http.delete(
+                            Uri.parse('${widget.apiBaseUrl}/admin/import-log'),
+                            headers: AuthState.authHeaders(),
+                          );
                           await _loadImportLog();
                         },
                         child: const Text('Clear Log'),

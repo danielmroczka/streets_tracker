@@ -56,6 +56,9 @@ graalvmNative {
     binaries {
         named("main") {
             imageName.set("streets-tracker-backend")
+            if (project.hasProperty("nativeQuickBuild")) {
+                buildArgs.add("-Ob")
+            }
         }
     }
 }

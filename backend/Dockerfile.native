@@ -8,10 +8,10 @@ COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
 RUN chmod +x gradlew
 # Cache Gradle dependencies separately from source code for fast incremental rebuilds
-RUN ./gradlew dependencies --no-daemon || true
+RUN --mount=type=cache,target=/root/.gradle ./gradlew dependencies --no-daemon || true
 
 COPY src ./src
-RUN ./gradlew nativeCompile --no-daemon -x test
+RUN --mount=type=cache,target=/root/.gradle ./gradlew nativeCompile --no-daemon -x test
 
 # Stage 2: Minimal runtime image
 FROM debian:bookworm-slim AS runtime

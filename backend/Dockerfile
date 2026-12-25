@@ -2,9 +2,9 @@ FROM gradle:jdk21-alpine AS build
 WORKDIR /app
 COPY settings.gradle build.gradle ./
 # Cache Gradle dependencies separately from source code for fast incremental rebuilds
-RUN gradle dependencies --no-daemon || true
+RUN --mount=type=cache,target=/root/.gradle gradle dependencies --no-daemon || true
 COPY src ./src
-RUN gradle bootJar --no-daemon -x test
+RUN --mount=type=cache,target=/root/.gradle gradle bootJar --no-daemon -x test
 
 FROM eclipse-temurin:21-jre-alpine
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
