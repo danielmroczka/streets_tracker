@@ -75,31 +75,35 @@ class StreetCoverageService(
     }
 
     private fun buildCoverageUpsertSql(whereClause: String): String = """
-        INSERT INTO street_coverage (segment_id, covered_ratio, covered_geom, updated_at)
+        INSERT INTO street_coverage (user_id, segment_id, covered_ratio, covered_geom, updated_at)
         SELECT
+            buffered.user_id,
             seg.id AS segment_id,
             LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
             ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
             NOW()
         FROM street_segments seg
         JOIN LATERAL (
-            SELECT ST_Union(
-                ST_Buffer(
-                    ST_SimplifyPreserveTopology(
-                        ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                        0.00003
-                    ),
-                    ?,
-                    LEAST(?, 3)
-                )
-            ) AS union_geom
+            SELECT
+                act.user_id,
+                ST_Union(
+                    ST_Buffer(
+                        ST_SimplifyPreserveTopology(
+                            ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                            0.00003
+                        ),
+                        ?,
+                        LEAST(?, 3)
+                    )
+                ) AS union_geom
             FROM activities act
             WHERE act.geom && ST_Expand(seg.geom, 0.0004)
               AND ST_DWithin(seg.geom, act.geom, ?)
               AND $FOOT_ACTIVITY_TYPES_SQL
+            GROUP BY act.user_id
         ) buffered ON buffered.union_geom IS NOT NULL
         $whereClause
-        ON CONFLICT (segment_id) DO UPDATE SET
+        ON CONFLICT (user_id, segment_id) DO UPDATE SET
             covered_ratio = EXCLUDED.covered_ratio,
             covered_geom = EXCLUDED.covered_geom,
             updated_at = NOW()

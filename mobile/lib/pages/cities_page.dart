@@ -229,7 +229,10 @@ class _CitiesPageState extends State<CitiesPage> {
       _pollTimer?.cancel();
       _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
         try {
-          final res = await http.get(Uri.parse('$apiBaseUrl/cities/discover/status'));
+          final res = await http.get(
+            Uri.parse('$apiBaseUrl/cities/discover/status'),
+            headers: AuthState.authHeaders(),
+          );
           if (res.statusCode == 200) {
         _retryTimer?.cancel();
             final data = jsonDecode(res.body) as Map<String, dynamic>;
