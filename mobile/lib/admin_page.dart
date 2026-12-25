@@ -416,7 +416,10 @@ class _AdminPageState extends State<AdminPage> {
                             if (!_recalcRunning) ...[
                               FilledButton.tonalIcon(
                                 onPressed: () async {
-                                  await http.post(Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?onlyMissing=true'));
+                                  await http.post(
+                                    Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?onlyMissing=true'),
+                                    headers: AuthState.authHeaders(),
+                                  );
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.playlist_add_check),
@@ -424,7 +427,10 @@ class _AdminPageState extends State<AdminPage> {
                               ),
                               OutlinedButton.icon(
                                 onPressed: () async {
-                                  await http.post(Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?onlyMissing=false'));
+                                  await http.post(
+                                    Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?onlyMissing=false'),
+                                    headers: AuthState.authHeaders(),
+                                  );
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.refresh),
@@ -1765,6 +1771,7 @@ class _SegmentsTabState extends State<_SegmentsTab> {
     try {
       final res = await http.post(
         Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?cityId=$cityId'),
+        headers: AuthState.authHeaders(),
       );
       if (!mounted) return;
       if (res.statusCode == 200 || res.statusCode == 202) {

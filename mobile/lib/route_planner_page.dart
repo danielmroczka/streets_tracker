@@ -12,6 +12,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'models/map_colors.dart';
+import 'services/auth_service.dart';
 import 'services/geocode_cache.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
@@ -650,7 +651,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       if (useStream) {
         final streamUri = Uri.parse('${widget.apiBaseUrl}/routes/optimize/stream')
             .replace(queryParameters: queryParams);
-        final streamedRes = await client.send(http.Request('GET', streamUri));
+        final streamReq = http.Request('GET', streamUri)
+          ..headers.addAll(AuthState.authHeaders());
+        final streamedRes = await client.send(streamReq);
         if (requestId != _optimizeRequestId || !mounted) return;
         if (streamedRes.statusCode != 200) {
           throw Exception('HTTP ${streamedRes.statusCode}');
@@ -705,7 +708,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       } else {
         final uri = Uri.parse('${widget.apiBaseUrl}/routes/optimize')
             .replace(queryParameters: queryParams);
-        final response = await client.get(uri);
+        final response = await client.get(uri, headers: AuthState.authHeaders());
 
         if (requestId != _optimizeRequestId || !mounted) return;
 
@@ -842,7 +845,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     try {
       await http.post(
         Uri.parse('${widget.apiBaseUrl}/routes/learning/feedback'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', ...AuthState.authHeaders()},
         body: jsonEncode({
           'mode': _optimizeMode,
           'densityBucket': bucket,
@@ -862,7 +865,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
 
   Future<void> _openLearningStatsDialog() async {
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/routes/learning/stats'));
+      final res = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/routes/learning/stats'),
+        headers: AuthState.authHeaders(),
+      );
       if (!mounted || res.statusCode != 200) return;
       var profiles = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
       showDialog<void>(
@@ -895,7 +901,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             actions: [
               TextButton(
                 onPressed: () async {
-                  await http.delete(Uri.parse('${widget.apiBaseUrl}/routes/learning/reset'));
+                  await http.delete(
+                    Uri.parse('${widget.apiBaseUrl}/routes/learning/reset'),
+                    headers: AuthState.authHeaders(),
+                  );
                   setDialogState(() => profiles = []);
                 },
                 child: const Text('Reset'),
@@ -913,7 +922,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     try {
       final res = await http.post(
         Uri.parse('${widget.apiBaseUrl}/routes/evaluate'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', ...AuthState.authHeaders()},
         body: jsonEncode({
           'points': _routePoints
               .map((p) => {'lat': p.latitude, 'lon': p.longitude})

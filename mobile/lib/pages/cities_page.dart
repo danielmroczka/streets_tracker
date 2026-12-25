@@ -288,12 +288,15 @@ class _CitiesPageState extends State<CitiesPage> {
       final url = cityId != null
           ? '$apiBaseUrl/coverage/recalculate?cityId=$cityId'
           : '$apiBaseUrl/coverage/recalculate';
-      await http.post(Uri.parse(url));
+      await http.post(Uri.parse(url), headers: AuthState.authHeaders());
       _pollTimer?.cancel();
       final recalcStartedAt = DateTime.now();
       _pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
         try {
-          final res = await http.get(Uri.parse('$apiBaseUrl/coverage/status'));
+          final res = await http.get(
+            Uri.parse('$apiBaseUrl/coverage/status'),
+            headers: AuthState.authHeaders(),
+          );
           if (res.statusCode == 200) {
         _retryTimer?.cancel();
             final data = jsonDecode(res.body) as Map<String, dynamic>;
