@@ -98,6 +98,22 @@ class AdminController(
     @PostMapping("/pbf/check-updates")
     fun checkPbfUpdates(): List<PbfCountryStatusDto> = geofabrikPbfService.checkForUpdates()
 
+    @GetMapping("/pbf/valhalla-rebuilt-dates")
+    fun getValhallaRebuiltDates(): Map<String, String> {
+        val datesFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuilt_dates.json")
+        if (!java.nio.file.Files.isRegularFile(datesFile)) return emptyMap()
+        return runCatching {
+            val content = java.nio.file.Files.readString(datesFile)
+            val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+            val node = mapper.readTree(content)
+            buildMap {
+                node.fields().forEachRemaining { (k, v) ->
+                    if (v.isTextual) put(k, v.asText())
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
     @PostMapping("/pbf/valhalla-rebuild")
     fun requestValhallaRebuild(@RequestParam country: String): ResponseEntity<Map<String, Any>> {
         val entry = geofabrikPbfService.listCountries()
@@ -106,10 +122,16 @@ class AdminController(
         val url = entry.geofabrikUrl
             ?: return ResponseEntity.badRequest().body(mapOf("error" to "No Geofabrik URL configured for $country"))
         val flagFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_request.json")
+        val nowIso = java.time.Instant.now().toString()
         runCatching {
             java.nio.file.Files.createDirectories(flagFile.parent)
-            val payload = """{"country":"${entry.country}","url":"$url","requestedAt":"${java.time.Instant.now()}"}"""
+            val payload = """{"country":"${entry.country}","url":"$url","requestedAt":"$nowIso"}"""
             java.nio.file.Files.writeString(flagFile, payload)
+            val datesFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuilt_dates.json")
+            val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+            val existing = getValhallaRebuiltDates().toMutableMap()
+            existing[entry.country] = nowIso
+            java.nio.file.Files.writeString(datesFile, mapper.writeValueAsString(existing))
         }.onFailure { ex ->
             return ResponseEntity.internalServerError()
                 .body(mapOf("error" to "Failed to write rebuild request: ${ex.message}"))
@@ -119,6 +141,7 @@ class AdminController(
                 "status" to "queued",
                 "country" to entry.country,
                 "url" to url,
+                "requestedAt" to nowIso,
                 "command" to "./scripts/add_valhalla_country.sh $url",
                 "requestFile" to flagFile.toAbsolutePath().normalize().toString()
             )

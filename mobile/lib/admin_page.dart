@@ -26,6 +26,7 @@ class _AdminPageState extends State<AdminPage> {
   Timer? _pollTimer;
   bool _loading = true;
   String? _statusMessage;
+  Map<String, String> _valhallaRebuiltDates = {};
 
   // Task state
   bool _recalcRunning = false;
@@ -798,8 +799,16 @@ class _AdminPageState extends State<AdminPage> {
                                             ),
                                           if (p.downloaded && p.geofabrikUrl != null)
                                             IconButton(
-                                              tooltip: 'Add / rebuild in Valhalla',
-                                              icon: const Icon(Icons.alt_route, size: 20, color: Colors.lightBlueAccent),
+                                              tooltip: _valhallaRebuiltDates[p.country] != null
+                                                  ? 'Add / rebuild in Valhalla (last: ${_valhallaRebuiltDates[p.country]!.split('T').first})'
+                                                  : 'Add / rebuild in Valhalla',
+                                              icon: Icon(
+                                                Icons.alt_route,
+                                                size: 20,
+                                                color: _valhallaRebuiltDates[p.country] != null
+                                                    ? Colors.greenAccent
+                                                    : Colors.lightBlueAccent,
+                                              ),
                                               onPressed: () async {
                                                 setState(() => _statusMessage = 'Queueing Valhalla rebuild for ${p.country}...');
                                                 try {
@@ -809,7 +818,11 @@ class _AdminPageState extends State<AdminPage> {
                                                   if (!mounted) return;
                                                   if (res.statusCode == 200) {
                                                     final data = jsonDecode(res.body) as Map<String, dynamic>;
-                                                    setState(() => _statusMessage = 'Queued Valhalla rebuild for ${p.country}. Run on host: ${data['command'] ?? ''}');
+                                                    final requestedAt = data['requestedAt']?.toString() ?? DateTime.now().toIso8601String();
+                                                    setState(() {
+                                                      _valhallaRebuiltDates[p.country] = requestedAt;
+                                                      _statusMessage = 'Queued Valhalla rebuild for ${p.country}. Run on host: ${data['command'] ?? ''}';
+                                                    });
                                                   } else {
                                                     setState(() => _statusMessage = 'Valhalla rebuild request failed (HTTP ${res.statusCode}).');
                                                   }
