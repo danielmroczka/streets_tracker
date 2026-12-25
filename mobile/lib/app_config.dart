@@ -18,7 +18,7 @@ const int appBuildNumber = int.fromEnvironment(
 
 const String appBuildTime = String.fromEnvironment(
   'BUILD_TIME',
-  defaultValue: '2026-12-20 09:34',
+  defaultValue: 'dev',
 );
 
 final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(loadSavedThemeMode());

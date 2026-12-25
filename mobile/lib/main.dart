@@ -584,6 +584,23 @@ class _HomeShellState extends State<HomeShell> {
                                   'v$appVersion',
                                   style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
                                 ),
+                                Tooltip(
+                                  message: 'Build: $appBuildTime',
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        appBuildTime,
+                                        maxLines: 1,
+                                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                              fontSize: 8,
+                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                                 ValueListenableBuilder<AuthUser?>(
                                   valueListenable: AuthState.currentUser,
                                   builder: (context, user, _) {

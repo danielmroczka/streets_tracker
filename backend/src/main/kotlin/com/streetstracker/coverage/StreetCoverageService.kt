@@ -190,11 +190,13 @@ class StreetCoverageService(
                                 val firstId = chunk.firstOrNull()
                                 if (firstId != null) {
                                     currentRecalcSegmentId = firstId
-                                    currentRecalcCity = jdbcTemplate.query(
-                                        "SELECT c.name FROM street_segments seg JOIN streets s ON s.id = seg.street_id JOIN cities c ON c.id = s.city_id WHERE seg.id = ? LIMIT 1",
-                                        { rs, _ -> rs.getString("name") },
-                                        firstId
-                                    ).firstOrNull()
+                                    currentRecalcCity = runCatching {
+                                        jdbcTemplate.query(
+                                            "SELECT c.name FROM street_segments seg JOIN streets s ON s.id = seg.street_id JOIN cities c ON c.id = s.city_id WHERE seg.id = ? LIMIT 1",
+                                            { rs, _ -> rs.getString("name") },
+                                            firstId
+                                        ).firstOrNull()
+                                    }.getOrNull()
                                 }
                                 val runChunkWithTimeout = {
                                     jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
