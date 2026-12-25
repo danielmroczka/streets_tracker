@@ -1711,7 +1711,10 @@ class _SegmentsTabState extends State<_SegmentsTab> {
       _error = null;
     });
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/admin/segments/summary'));
+      final res = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/segments/summary'),
+        headers: AuthState.authHeaders(),
+      );
       if (res.statusCode == 200 && mounted) {
         final raw = jsonDecode(res.body) as List<dynamic>;
         setState(() {
