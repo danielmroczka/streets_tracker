@@ -11,6 +11,7 @@ import 'data/release_notes.dart';
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'main.dart' show appBuildTime, appVersion;
 import 'models/city_coverage.dart';
+import 'services/auth_service.dart';
 import 'models/map_colors.dart';
 
 class AdminPage extends StatefulWidget {
@@ -617,7 +618,10 @@ class _AdminPageState extends State<AdminPage> {
                       onPressed: () async {
                         setState(() => _statusMessage = 'Backfilling generic activity names... Please wait.');
                         try {
-                          final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/activities/backfill-names'));
+                          final res = await http.post(
+                            Uri.parse('${widget.apiBaseUrl}/admin/activities/backfill-names'),
+                            headers: AuthState.authHeaders(),
+                          );
                           if (!mounted) return;
                           if (res.statusCode == 200) {
                             final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -1291,7 +1295,10 @@ class _AdminPageState extends State<AdminPage> {
     if (confirmed != true || !mounted) return;
     setState(() => _statusMessage = 'Deleting all activities... Please wait.');
     try {
-      final res = await http.delete(Uri.parse('${widget.apiBaseUrl}/activities/all'));
+      final res = await http.delete(
+        Uri.parse('${widget.apiBaseUrl}/activities/all'),
+        headers: AuthState.authHeaders(),
+      );
       if (!mounted) return;
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
