@@ -111,7 +111,10 @@ class _CityMapPageState extends State<CityMapPage> {
     });
     try {
       final res = await http
-          .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0005'))
+          .get(
+            Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.0005'),
+            headers: AuthState.authHeaders(),
+          )
           .timeout(const Duration(seconds: 30));
       if (res.statusCode == 200) {
         if (!mounted) return;
@@ -140,7 +143,10 @@ class _CityMapPageState extends State<CityMapPage> {
         if (_tracks.length <= 600) {
           setState(() => _bgTasks.add('Refining tracks'));
           http
-              .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.00008'))
+              .get(
+                Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.00008'),
+                headers: AuthState.authHeaders(),
+              )
               .then((fineRes) {
             if (!mounted || fineRes.statusCode != 200) return;
             final rawFine = jsonDecode(fineRes.body) as List<dynamic>;
@@ -163,7 +169,10 @@ class _CityMapPageState extends State<CityMapPage> {
 
         setState(() => _bgTasks.add('Loading incomplete streets'));
         http
-            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/incomplete-segments'))
+            .get(
+              Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/incomplete-segments'),
+              headers: AuthState.authHeaders(),
+            )
             .then((segRes) {
           if (!mounted || segRes.statusCode != 200) return;
           final data = jsonDecode(segRes.body) as Map<String, dynamic>;
@@ -183,7 +192,10 @@ class _CityMapPageState extends State<CityMapPage> {
 
         setState(() => _bgTasks.add('Loading city details & streets'));
         http
-            .get(Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/details'))
+            .get(
+              Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/details'),
+              headers: AuthState.authHeaders(),
+            )
             .then((detailsRes) {
           if (!mounted || detailsRes.statusCode != 200) return;
           final data = jsonDecode(detailsRes.body) as Map<String, dynamic>;
