@@ -14,6 +14,7 @@ object PasswordHasher {
     private const val ALGORITHM = "PBKDF2WithHmacSHA256"
     private const val FORMAT_PREFIX = "pbkdf2_sha256"
     private const val DEFAULT_ITERATIONS = 310_000
+    private const val MAX_ITERATIONS = 2_000_000
     private const val SALT_BYTES = 16
     private const val KEY_LENGTH_BITS = 256
 
@@ -31,7 +32,7 @@ object PasswordHasher {
         val parts = storedHash.split("$")
         if (parts.size != 4 || parts[0] != FORMAT_PREFIX) return false
         val iterations = parts[1].toIntOrNull() ?: return false
-        if (iterations <= 0) return false
+        if (iterations !in 1..MAX_ITERATIONS) return false
         val salt = runCatching { decoder.decode(parts[2]) }.getOrNull() ?: return false
         val expected = runCatching { decoder.decode(parts[3]) }.getOrNull() ?: return false
         val actual = derive(password, salt, iterations)

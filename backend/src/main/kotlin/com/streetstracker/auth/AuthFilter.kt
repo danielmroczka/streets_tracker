@@ -38,6 +38,8 @@ class AuthFilter(
                 response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type")
                 response.setHeader("Vary", "Origin")
             }
+            response.setHeader("Cache-Control", "no-store")
+            response.setHeader("Pragma", "no-cache")
             response.status = HttpServletResponse.SC_UNAUTHORIZED
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.writer.write("""{"error":"Authentication required"}""")

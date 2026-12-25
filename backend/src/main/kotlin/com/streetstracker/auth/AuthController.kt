@@ -109,8 +109,9 @@ class AdminUsersController(
     }
 
     private fun requireAdmin(request: HttpServletRequest): UserDto? {
-        val token = AuthRequestHelper.extractToken(request) ?: return null
-        val user = authService.findUserByToken(token) ?: return null
+        val user = AuthRequestHelper.currentUser(request)
+            ?: AuthRequestHelper.extractToken(request)?.let(authService::findUserByToken)
+            ?: return null
         return user.takeIf { it.id == 1L || it.role.equals("ADMIN", ignoreCase = true) }
     }
 }
