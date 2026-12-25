@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'services/auth_service.dart';
 import 'widgets/osm_tile_layer.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
@@ -309,6 +310,7 @@ class _CityMapPageState extends State<CityMapPage> {
     try {
       final res = await http.post(
         Uri.parse('${widget.apiBaseUrl}/coverage/recalculate?cityId=${widget.city.cityId}'),
+        headers: AuthState.authHeaders(),
       );
       if (!mounted) return;
       final ok = res.statusCode == 200 || res.statusCode == 202;

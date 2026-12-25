@@ -96,8 +96,11 @@ class ActivityController(
         activityService.getActivityStreets(id)
 
     @PostMapping("/upload")
-    fun upload(@RequestParam("files") files: List<MultipartFile>): ResponseEntity<ImportSummary> {
-        val summary = activityService.uploadFiles(files)
+    fun upload(
+        @RequestParam("files") files: List<MultipartFile>,
+        request: HttpServletRequest
+    ): ResponseEntity<ImportSummary> {
+        val summary = activityService.uploadFiles(files, userId = currentUserId(request) ?: 1L)
         return if (summary.imported == 0 && summary.skippedDuplicates > 0) {
             ResponseEntity.status(HttpStatus.CONFLICT).body(summary)
         } else {

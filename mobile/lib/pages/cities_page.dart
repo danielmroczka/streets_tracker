@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../app_config.dart';
+import '../services/auth_service.dart';
 import '../city_map_page.dart';
 import '../models/city_coverage.dart';
 import '../theme_prefs_stub.dart' if (dart.library.js_interop) '../theme_prefs_web.dart';
@@ -162,7 +163,10 @@ class _CitiesPageState extends State<CitiesPage> {
       _statusMessage = null;
     });
     try {
-      final res = await http.get(Uri.parse('$apiBaseUrl/cities/coverage'));
+      final res = await http.get(
+        Uri.parse('$apiBaseUrl/cities/coverage'),
+        headers: AuthState.authHeaders(),
+      );
       if (res.statusCode == 200) {
         _retryTimer?.cancel();
         final list = jsonDecode(res.body) as List<dynamic>;

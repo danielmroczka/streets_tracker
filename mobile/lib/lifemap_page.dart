@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'activity_map_page.dart';
 import 'models/activity_summary.dart';
 import 'models/map_colors.dart';
+import 'services/auth_service.dart';
 
 class _LifeMapTrack {
   final int id;
@@ -82,7 +83,7 @@ class _LifeMapPageState extends State<LifeMapPage> {
     });
 
     try {
-      http.get(Uri.parse('${widget.apiBaseUrl}/activities/count')).then((res) {
+      http.get(Uri.parse('${widget.apiBaseUrl}/activities/count'), headers: AuthState.authHeaders()).then((res) {
         if (!mounted || gen != _loadGen || res.statusCode != 200) return;
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         setState(() => _totalCount = (data['count'] as num?)?.toInt() ?? 0);
@@ -97,7 +98,7 @@ class _LifeMapPageState extends State<LifeMapPage> {
         final uri = Uri.parse('${widget.apiBaseUrl}/activities/lifemap/chunks').replace(
           queryParameters: {'limit': '$chunkSize', 'offset': '$offset'},
         );
-        final res = await http.get(uri);
+        final res = await http.get(uri, headers: AuthState.authHeaders());
         if (!mounted || gen != _loadGen) return;
         if (res.statusCode != 200) {
           setState(() {

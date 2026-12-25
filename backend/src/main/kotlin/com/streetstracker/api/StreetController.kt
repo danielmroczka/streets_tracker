@@ -12,6 +12,9 @@ import com.streetstracker.coverage.StreetGeometryDto
 import com.streetstracker.gpx.TrackPoint
 import com.streetstracker.osm.CityAutoDiscoveryService
 import com.streetstracker.osm.CityDiscoveryStatusDto
+import com.streetstracker.auth.AuthRequestHelper
+import com.streetstracker.auth.AuthService
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -24,8 +27,14 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1")
 class StreetController(
     private val streetCoverageService: StreetCoverageService,
-    private val cityAutoDiscoveryService: CityAutoDiscoveryService
+    private val cityAutoDiscoveryService: CityAutoDiscoveryService,
+    private val authService: AuthService? = null
 ) {
+
+    private fun currentUserId(request: HttpServletRequest): Long =
+        AuthRequestHelper.extractToken(request)
+            ?.let { authService?.findUserByToken(it)?.id }
+            ?: 1L
 
     @PostMapping("/coverage/recalculate")
     fun recalculate(
@@ -62,8 +71,8 @@ class StreetController(
         streetCoverageService.getNearbyStreets(lat, lon, radius)
 
     @GetMapping("/cities/coverage")
-    fun cityCoverage(): List<CityCoverageDto> =
-        streetCoverageService.getCityCoverageSummaries()
+    fun cityCoverage(request: HttpServletRequest): List<CityCoverageDto> =
+        streetCoverageService.getCityCoverageSummaries(userId = currentUserId(request))
 
     @PostMapping("/cities/discover")
     fun discoverCities(): CityDiscoveryStatusDto {

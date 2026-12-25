@@ -414,6 +414,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         'POST',
         Uri.parse('$apiBaseUrl/activities/upload'),
       );
+      request.headers.addAll(AuthState.authHeaders());
       for (final file in files) {
         request.files.add(http.MultipartFile.fromBytes(
           'files',

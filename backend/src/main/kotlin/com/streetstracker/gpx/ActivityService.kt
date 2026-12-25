@@ -206,7 +206,7 @@ class ActivityService(
         return result
     }
 
-    fun uploadFiles(files: List<MultipartFile>): ImportSummary {
+    fun uploadFiles(files: List<MultipartFile>, userId: Long = 1L): ImportSummary {
         var imported = 0
         var duplicates = 0
         var invalid = 0
@@ -307,11 +307,12 @@ class ActivityService(
 
             val insertedId = jdbcTemplate.queryForObject(
                 """
-                INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom)
+                INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom, user_id)
                 VALUES (
                     ?, ?, ?, ?,
                     ST_Length(ST_GeomFromText(?, 4326)::geography),
-                    ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
+                    ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025),
+                    ?
                 )
                 RETURNING id
                 """.trimIndent(),
@@ -321,7 +322,8 @@ class ActivityService(
                 parsed.activityType,
                 parsed.startedAt?.let { Timestamp.from(it) },
                 wkt,
-                wkt
+                wkt,
+                userId
             )
             if (insertedId != null) importedIds.add(insertedId)
             imported++

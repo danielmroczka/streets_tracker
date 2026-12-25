@@ -1,0 +1,52 @@
+package com.streetstracker.auth
+
+import jakarta.servlet.FilterChain
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
+import org.springframework.http.MediaType
+import org.springframework.stereotype.Component
+import org.springframework.web.filter.OncePerRequestFilter
+
+/**
+ * Enforces authentication on all /api/v1/ endpoints except public auth, health, and app version routes.
+ */
+@Component
+@Order(Ordered.LOWEST_PRECEDENCE - 10)
+class AuthFilter(
+    private val authService: AuthService
+) : OncePerRequestFilter() {
+
+    override fun doFilterInternal(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        filterChain: FilterChain
+    ) {
+        if (request.method.equals("OPTIONS", ignoreCase = true) || isPublicPath(request.requestURI)) {
+            filterChain.doFilter(request, response)
+            return
+        }
+
+        val token = AuthRequestHelper.extractToken(request)
+        val user = token?.let(authService::findUserByToken)
+        if (user == null) {
+            response.status = HttpServletResponse.SC_UNAUTHORIZED
+            response.contentType = MediaType.APPLICATION_JSON_VALUE
+            response.writer.write("""{"error":"Authentication required"}""")
+            return
+        }
+
+        request.setAttribute(AuthRequestHelper.ATTR_USER, user)
+        filterChain.doFilter(request, response)
+    }
+
+    private fun isPublicPath(path: String): Boolean {
+        if (!path.startsWith("/api/v1/")) return true
+        return path == "/api/v1/auth/login" ||
+            path == "/api/v1/auth/register" ||
+            path == "/api/v1/auth/logout" ||
+            path == "/api/v1/health" ||
+            path.startsWith("/api/v1/app/")
+    }
+}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInput;
 import '../services/auth_service.dart';
 
 class AuthPage extends StatefulWidget {
@@ -31,6 +32,9 @@ class _AuthPageState extends State<AuthPage> {
         ? await AuthState.register(_usernameCtrl.text, _passwordCtrl.text)
         : await AuthState.login(_usernameCtrl.text, _passwordCtrl.text);
     if (!mounted) return;
+    if (error == null) {
+      TextInput.finishAutofillContext();
+    }
     setState(() {
       _loading = false;
       _error = error;
@@ -73,25 +77,36 @@ class _AuthPageState extends State<AuthPage> {
                     style: TextStyle(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: 20),
-                  TextField(
-                    controller: _usernameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
+                  AutofillGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _usernameCtrl,
+                          autofillHints: const [AutofillHints.username],
+                          decoration: const InputDecoration(
+                            labelText: 'Username',
+                            prefixIcon: Icon(Icons.person_outline),
+                            border: OutlineInputBorder(),
+                          ),
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _passwordCtrl,
+                          obscureText: true,
+                          autofillHints: _isRegister
+                              ? const [AutofillHints.newPassword]
+                              : const [AutofillHints.password],
+                          decoration: const InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: Icon(Icons.lock_outline),
+                            border: OutlineInputBorder(),
+                          ),
+                          onSubmitted: (_) => _loading ? null : _submit(),
+                        ),
+                      ],
                     ),
-                    textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _passwordCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _loading ? null : _submit(),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),

@@ -523,7 +523,39 @@ class StreetCoverageService(
         }
     }
 
-    fun getCityCoverageSummaries(): List<CityCoverageDto> {
+    fun getCityCoverageSummaries(userId: Long = 1L): List<CityCoverageDto> {
+        if (userId != 1L) {
+            val userSql = """
+                SELECT
+                    c.id AS city_id,
+                    c.name AS city_name,
+                    c.country AS country,
+                    COUNT(DISTINCT s.id) AS total_streets,
+                    COUNT(DISTINCT s.id) FILTER (WHERE COALESCE(cov.covered_ratio, 0.0) >= 0.99) AS covered_streets,
+                    COALESCE(SUM(seg.length_m), 0.0) AS total_length_m,
+                    COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m
+                FROM cities c
+                LEFT JOIN streets s ON s.city_id = c.id
+                LEFT JOIN street_segments seg ON seg.street_id = s.id
+                LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
+                GROUP BY c.id, c.name, c.country
+                ORDER BY c.name ASC
+            """.trimIndent()
+            return jdbcTemplate.query(userSql, { rs, _ ->
+                val total = rs.getDouble("total_length_m")
+                val covered = rs.getDouble("covered_length_m").coerceAtMost(total)
+                CityCoverageDto(
+                    cityId = rs.getLong("city_id"),
+                    cityName = rs.getString("city_name"),
+                    country = rs.getString("country"),
+                    totalStreets = rs.getInt("total_streets"),
+                    coveredStreets = rs.getInt("covered_streets"),
+                    totalLengthM = total,
+                    coveredLengthM = covered,
+                    coveredRatio = if (total > 0) covered / total else 0.0
+                )
+            }, userId)
+        }
         val now = System.currentTimeMillis()
         val cached = cachedCitySummaries
         if (cached != null && now < cachedCitySummariesExpiresAtMs) {

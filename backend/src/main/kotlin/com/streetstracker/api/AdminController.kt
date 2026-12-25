@@ -61,7 +61,8 @@ class AdminController(
     private val osmImportService: OsmImportService,
     private val geofabrikPbfService: GeofabrikPbfService,
     private val appAlertService: AppAlertService,
-    private val importPipelineService: ImportPipelineService
+    private val importPipelineService: ImportPipelineService,
+    private val authService: com.streetstracker.auth.AuthService? = null
 ) {
 
     @GetMapping("/alerts")
@@ -252,8 +253,11 @@ class AdminController(
     }
 
     @GetMapping("/segments/summary")
-    fun segmentsSummary(): List<Map<String, Any>> =
-        jdbcTemplate.query(
+    fun segmentsSummary(request: jakarta.servlet.http.HttpServletRequest): List<Map<String, Any>> {
+        val userId = com.streetstracker.auth.AuthRequestHelper.extractToken(request)
+            ?.let { authService?.findUserByToken(it)?.id }
+            ?: 1L
+        return jdbcTemplate.query(
             """
             SELECT
                 c.id AS city_id,
@@ -265,20 +269,23 @@ class AdminController(
             FROM cities c
             LEFT JOIN streets s ON s.city_id = c.id
             LEFT JOIN street_segments seg ON seg.street_id = s.id
-            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
             GROUP BY c.id, c.name, c.country
             ORDER BY segment_count DESC, c.name ASC
-            """.trimIndent()
-        ) { rs, _ ->
-            mapOf(
-                "cityId" to rs.getLong("city_id"),
-                "cityName" to (rs.getString("city_name") ?: ""),
-                "country" to (rs.getString("country") ?: ""),
-                "streetCount" to rs.getLong("street_count"),
-                "segmentCount" to rs.getLong("segment_count"),
-                "coveredSegmentCount" to rs.getLong("covered_segment_count")
-            )
-        }
+            """.trimIndent(),
+            { rs, _ ->
+                mapOf(
+                    "cityId" to rs.getLong("city_id"),
+                    "cityName" to (rs.getString("city_name") ?: ""),
+                    "country" to (rs.getString("country") ?: ""),
+                    "streetCount" to rs.getLong("street_count"),
+                    "segmentCount" to rs.getLong("segment_count"),
+                    "coveredSegmentCount" to rs.getLong("covered_segment_count")
+                )
+            },
+            userId
+        )
+    }
 
     @PostMapping("/tasks/recalculate/pause")
     fun pauseRecalculate(): RecalculateStatusDto =

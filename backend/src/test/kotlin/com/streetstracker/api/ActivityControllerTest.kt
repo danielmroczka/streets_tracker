@@ -53,7 +53,7 @@ class ActivityControllerTest {
 
     @Test
     fun `POST upload returns 409 Conflict when all files are duplicates`() {
-        `when`(activityService.uploadFiles(anyList())).thenReturn(
+        `when`(activityService.uploadFiles(anyList(), org.mockito.ArgumentMatchers.eq(1L))).thenReturn(
             ImportSummary(totalFilesScanned = 1, imported = 0, skippedDuplicates = 1, skippedInvalid = 0)
         )
 
@@ -68,7 +68,7 @@ class ActivityControllerTest {
 
     @Test
     fun `POST upload returns 200 OK when activities are imported`() {
-        `when`(activityService.uploadFiles(anyList())).thenReturn(
+        `when`(activityService.uploadFiles(anyList(), org.mockito.ArgumentMatchers.eq(1L))).thenReturn(
             ImportSummary(totalFilesScanned = 2, imported = 2, skippedDuplicates = 0, skippedInvalid = 0)
         )
 

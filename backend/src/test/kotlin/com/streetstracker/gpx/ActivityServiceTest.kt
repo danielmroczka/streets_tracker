@@ -57,7 +57,7 @@ class ActivityServiceTest {
             jdbc.queryForObject(
                 org.mockito.ArgumentMatchers.contains("INSERT INTO activities"),
                 eq(Long::class.java),
-                any(), any(), any(), any(), any(), any()
+                any(), any(), any(), any(), any(), any(), any()
             )
         ).thenReturn(101L)
 
@@ -122,7 +122,7 @@ class ActivityServiceTest {
             jdbc.queryForObject(
                 org.mockito.ArgumentMatchers.contains("INSERT INTO activities"),
                 eq(Long::class.java),
-                any(), any(), any(), any(), any(), any()
+                any(), any(), any(), any(), any(), any(), any()
             )
         ).thenReturn(202L)
 
