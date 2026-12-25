@@ -50,6 +50,11 @@ class BatchUploadWatcherService(
     private val running = AtomicBoolean(false)
     private val batchTotal = AtomicInteger(0)
     private val batchCompleted = AtomicInteger(0)
+    private val currentBatchUserId = java.util.concurrent.atomic.AtomicLong(1L)
+
+    fun setBatchUserId(userId: Long) {
+        currentBatchUserId.set(userId)
+    }
     private val batchErrors = AtomicInteger(0)
     private val recentErrors = Collections.synchronizedList(mutableListOf<String>())
     @Volatile private var lastProcessedFile: String? = null
@@ -288,11 +293,12 @@ class BatchUploadWatcherService(
                         jdbcTemplate.update("DELETE FROM activities WHERE file_hash = ? AND started_at IS NULL", hash)
                     val insertedId = jdbcTemplate.queryForObject(
                         """
-                        INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom)
+                        INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom, user_id)
                         VALUES (
                             ?, ?, ?, ?,
                             ST_Length(ST_GeomFromText(?, 4326)::geography),
-                            ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025)
+                            ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025),
+                            ?
                         )
                         RETURNING id
                         """.trimIndent(),
@@ -302,7 +308,8 @@ class BatchUploadWatcherService(
                         parsed.activityType,
                         parsed.startedAt?.let { Timestamp.from(it) },
                         wkt,
-                        wkt
+                        wkt,
+                        currentBatchUserId.get()
                     )
                     if (insertedId != null) importedIds.add(insertedId)
                     }

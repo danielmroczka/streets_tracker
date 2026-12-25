@@ -50,7 +50,14 @@ class ImportController(
     fun batchRetryErrors(): BatchUploadStatusDto = batchUploadWatcherService.retryErrors()
 
     @PostMapping("/batch-upload/enqueue")
-    fun batchEnqueue(@RequestParam("files") files: List<MultipartFile>): BatchUploadStatusDto {
+    fun batchEnqueue(
+        @RequestParam("files") files: List<MultipartFile>,
+        request: jakarta.servlet.http.HttpServletRequest
+    ): BatchUploadStatusDto {
+        val user = com.streetstracker.auth.AuthRequestHelper.currentUser(request)
+        if (user != null) {
+            batchUploadWatcherService.setBatchUserId(user.id)
+        }
         val uploadDir = Path.of(batchUploadWatcherService.getStatus().uploadDir)
         Files.createDirectories(uploadDir)
         for (file in files) {
