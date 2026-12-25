@@ -1,0 +1,9 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.native
+    container_name: streets_tracker_backend_native
+    mem_limit: 256m
+    healthcheck:
+      start_period: 15s

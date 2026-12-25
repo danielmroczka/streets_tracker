@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.HttpRequestMethodNotSupportedException
@@ -70,7 +71,12 @@ class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception::class)
-    fun handleUnexpected(ex: Exception, request: HttpServletRequest): ResponseEntity<ApiErrorResponse> {
+    fun handleUnexpected(ex: Exception, request: HttpServletRequest): ResponseEntity<ApiErrorResponse>? {
+        val accept = request.getHeader("Accept").orEmpty()
+        if (accept.contains("text/event-stream", ignoreCase = true) && !accept.contains("application/json", ignoreCase = true)) {
+            log.warn("Unhandled exception on SSE {} {}: {}", request.method, request.requestURI, ex.message)
+            return null
+        }
         log.error("Unhandled exception on {} {}", request.method, request.requestURI, ex)
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request)
     }
@@ -80,14 +86,16 @@ class GlobalExceptionHandler {
         message: String,
         request: HttpServletRequest
     ): ResponseEntity<ApiErrorResponse> =
-        ResponseEntity.status(status).body(
-            ApiErrorResponse(
-                timestamp = Instant.now().toString(),
-                status = status.value(),
-                error = status.reasonPhrase,
-                message = message,
-                path = request.requestURI,
-                requestId = MDC.get(RequestLoggingFilter.MDC_REQUEST_ID)
+        ResponseEntity.status(status)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(
+                ApiErrorResponse(
+                    timestamp = Instant.now().toString(),
+                    status = status.value(),
+                    error = status.reasonPhrase,
+                    message = message,
+                    path = request.requestURI,
+                    requestId = MDC.get(RequestLoggingFilter.MDC_REQUEST_ID)
+                )
             )
-        )
 }

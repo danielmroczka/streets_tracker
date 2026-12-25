@@ -1079,9 +1079,27 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                           tooltip: 'Use current GPS as End',
                           onPressed: () => _useCurrentGps(forEnd: true),
                         ),
-                        suffixIcon: _endLatController.text.trim().isNotEmpty ||
-                                _endDisplayController.text.isNotEmpty
-                            ? IconButton(
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_startLatController.text.trim().isNotEmpty &&
+                                _startLonController.text.trim().isNotEmpty)
+                              IconButton(
+                                icon: const Icon(Icons.loop, size: 16),
+                                tooltip: 'Set End same as Start (loop)',
+                                onPressed: () => setState(() {
+                                  _endLatController.text = _startLatController.text;
+                                  _endLonController.text = _startLonController.text;
+                                  _endDisplayController.text = _startDisplayController.text.isNotEmpty
+                                      ? _startDisplayController.text
+                                      : '${_startLatController.text}, ${_startLonController.text}';
+                                  _addressSuggestions = [];
+                                  _resetRouteHistory();
+                                }),
+                              ),
+                            if (_endLatController.text.trim().isNotEmpty ||
+                                _endDisplayController.text.isNotEmpty)
+                              IconButton(
                                 icon: const Icon(Icons.close, size: 15),
                                 tooltip: 'Clear End (finish anywhere)',
                                 onPressed: () => setState(() {
@@ -1092,8 +1110,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   if (_pickMode == 'end') _pickMode = 'start';
                                   _resetRouteHistory();
                                 }),
-                              )
-                            : null,
+                              ),
+                          ],
+                        ),
                       ),
                     );
                     final isWideFields = fieldConstraints.maxWidth >= 540;
