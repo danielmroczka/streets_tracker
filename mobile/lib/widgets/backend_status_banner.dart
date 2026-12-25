@@ -39,7 +39,7 @@ class _BackendStatusBannerState extends State<BackendStatusBanner> {
     _checking = true;
     try {
       final res = await http
-          .get(Uri.parse('${widget.apiBaseUrl}/activities/count'))
+          .get(Uri.parse('${widget.apiBaseUrl}/health'))
           .timeout(const Duration(seconds: 4));
       final isOnline = res.statusCode >= 200 && res.statusCode < 500;
       if (mounted && _offline == isOnline) {

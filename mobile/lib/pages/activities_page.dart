@@ -152,7 +152,10 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
 
   Future<void> _syncPageSizeFromConfig() async {
     try {
-      final res = await http.get(Uri.parse('$apiBaseUrl/admin/config'));
+      final res = await http.get(
+        Uri.parse('$apiBaseUrl/admin/config'),
+        headers: AuthState.authHeaders(),
+      );
       if (res.statusCode == 200 && mounted) {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         final limit = (json['activityListDefaultLimit'] as num?)?.toInt();
