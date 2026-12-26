@@ -1,5 +1,6 @@
 package com.streetstracker.config
 
+import com.streetstracker.admin.AppAlertService
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -13,7 +14,9 @@ import java.util.UUID
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
-class RequestLoggingFilter : OncePerRequestFilter() {
+class RequestLoggingFilter(
+    private val appAlertService: AppAlertService
+) : OncePerRequestFilter() {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -54,8 +57,15 @@ class RequestLoggingFilter : OncePerRequestFilter() {
             val method = request.method
             val uri = request.requestURI
             when {
-                status >= 500 -> log.error("HTTP {} {} -> {} ({} ms)", method, uri, status, elapsedMs)
+                status >= 500 -> {
+                    log.error("HTTP {} {} -> {} ({} ms)", method, uri, status, elapsedMs)
+                    appAlertService.error("HTTP", "$method $uri -> $status (${elapsedMs}ms)")
+                }
                 elapsedMs >= SLOW_REQUEST_THRESHOLD_MS -> log.warn("SLOW HTTP {} {} -> {} ({} ms)", method, uri, status, elapsedMs)
+                status == 401 -> {
+                    log.warn("HTTP {} {} -> {} ({} ms)", method, uri, status, elapsedMs)
+                    appAlertService.warn("HTTP", "$method $uri -> 401 (${elapsedMs}ms)")
+                }
                 status >= 400 -> log.warn("HTTP {} {} -> {} ({} ms)", method, uri, status, elapsedMs)
                 else -> log.debug("HTTP {} {} -> {} ({} ms)", method, uri, status, elapsedMs)
             }

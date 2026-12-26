@@ -1182,7 +1182,7 @@ class _AdminPageState extends State<AdminPage> {
                                 icon: const Icon(Icons.android, size: 18),
                                 label: Text(
                                   _apkAvailable
-                                      ? 'Download Android APK (v${_remoteAppVersion ?? '0.6.0'}${_apkBuiltAt != null && _apkBuiltAt!.length >= 16 ? ' • ${_apkBuiltAt!.substring(0, 16).replaceFirst('T', ' ')}' : ''})'
+                                      ? 'Download Android APK${_apkBuiltAt != null && _apkBuiltAt!.length >= 16 ? ' (built ${_apkBuiltAt!.substring(0, 16).replaceFirst('T', ' ')})' : ' (v${_remoteAppVersion ?? appVersion})'}'
                                       : 'APK not uploaded on server',
                                 ),
                               ),

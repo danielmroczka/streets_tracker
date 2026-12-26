@@ -1,6 +1,7 @@
 package com.streetstracker.config
 
 import com.streetstracker.api.GlobalExceptionHandler
+import com.streetstracker.admin.AppAlertService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -15,7 +16,7 @@ class ObservabilityTest {
 
     @Test
     fun `RequestLoggingFilter propagates X-Request-Id and clears MDC`() {
-        val filter = RequestLoggingFilter()
+        val filter = RequestLoggingFilter(AppAlertService())
         val req = MockHttpServletRequest("GET", "/api/v1/cities/coverage")
         req.addHeader(RequestLoggingFilter.REQUEST_ID_HEADER, "req-test-123")
         val res = MockHttpServletResponse()
@@ -32,7 +33,7 @@ class ObservabilityTest {
 
     @Test
     fun `RequestLoggingFilter generates X-Request-Id when missing`() {
-        val filter = RequestLoggingFilter()
+        val filter = RequestLoggingFilter(AppAlertService())
         val req = MockHttpServletRequest("GET", "/api/v1/activities")
         val res = MockHttpServletResponse()
 
