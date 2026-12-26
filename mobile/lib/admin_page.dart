@@ -2214,60 +2214,145 @@ class _UsersTabState extends State<_UsersTab> {
           }
         }
         final isSelf = id == currentId;
-        return ListTile(
-          leading: Icon(
-            role == 'ADMIN' ? Icons.admin_panel_settings : Icons.person_outline,
-            color: enabled ? null : Colors.grey,
-          ),
-          title: Text(username),
-          subtitle: Text(
-            'ID: $id • $role • ${enabled ? "Enabled" : "Disabled"} • Activities: $activitiesCount (~$storageLabel) • Last login: $lastLoginLabel',
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: enabled ? 'Disable user' : 'Enable user',
-                icon: Icon(enabled ? Icons.block : Icons.check_circle_outline, size: 20),
-                onPressed: isSelf
-                    ? null
-                    : () async {
-                        await http.patch(
-                          Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
-                          headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
-                          body: jsonEncode({'enabled': !enabled}),
-                        );
-                        await _loadUsers();
-                      },
-              ),
-              IconButton(
-                tooltip: role == 'ADMIN' ? 'Demote to USER' : 'Promote to ADMIN',
-                icon: const Icon(Icons.shield_outlined, size: 20),
-                onPressed: isSelf
-                    ? null
-                    : () async {
-                        await http.patch(
-                          Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
-                          headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
-                          body: jsonEncode({'role': role == 'ADMIN' ? 'USER' : 'ADMIN'}),
-                        );
-                        await _loadUsers();
-                      },
-              ),
-              IconButton(
-                tooltip: 'Delete user',
-                icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
-                onPressed: isSelf
-                    ? null
-                    : () async {
-                        await http.delete(
-                          Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
-                          headers: AuthState.authHeaders(),
-                        );
-                        await _loadUsers();
-                      },
-              ),
-            ],
+        final isAdminRole = role == 'ADMIN';
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: isAdminRole
+                          ? Colors.amber.withValues(alpha: 0.18)
+                          : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                      child: Icon(
+                        isAdminRole ? Icons.admin_panel_settings : Icons.person_outline,
+                        size: 20,
+                        color: !enabled
+                            ? Colors.grey
+                            : isAdminRole
+                                ? Colors.amber
+                                : Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            username,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          Chip(
+                            label: Text(role, style: const TextStyle(fontSize: 11)),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                          ),
+                          Chip(
+                            label: Text(
+                              enabled ? 'Active' : 'Disabled',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: enabled ? Colors.greenAccent : Colors.redAccent,
+                              ),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                          ),
+                          if (isSelf)
+                            const Chip(
+                              label: Text('You', style: TextStyle(fontSize: 11)),
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    Text('ID: $id', style: Theme.of(context).textTheme.bodySmall),
+                    Text('Activities: $activitiesCount (~$storageLabel)', style: Theme.of(context).textTheme.bodySmall),
+                    Text('Last login: $lastLoginLabel', style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      icon: Icon(enabled ? Icons.block : Icons.check_circle_outline, size: 16),
+                      label: Text(enabled ? 'Disable' : 'Enable'),
+                      onPressed: isSelf
+                          ? null
+                          : () async {
+                              await http.patch(
+                                Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
+                                headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
+                                body: jsonEncode({'enabled': !enabled}),
+                              );
+                              await _loadUsers();
+                            },
+                    ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.shield_outlined, size: 16),
+                      label: Text(isAdminRole ? 'Make User' : 'Make Admin'),
+                      onPressed: isSelf
+                          ? null
+                          : () async {
+                              await http.patch(
+                                Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
+                                headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
+                                body: jsonEncode({'role': isAdminRole ? 'USER' : 'ADMIN'}),
+                              );
+                              await _loadUsers();
+                            },
+                    ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
+                      label: const Text('Delete', style: TextStyle(color: Colors.redAccent)),
+                      onPressed: isSelf
+                          ? null
+                          : () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Delete user?'),
+                                  content: Text('Delete "$username" and revoke all their sessions?'),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text('Delete'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true) return;
+                              await http.delete(
+                                Uri.parse('${widget.apiBaseUrl}/admin/users/$id'),
+                                headers: AuthState.authHeaders(),
+                              );
+                              await _loadUsers();
+                            },
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
