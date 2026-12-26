@@ -153,7 +153,7 @@ class _AdminPageState extends State<AdminPage> {
     });
     try {
       await http.post(
-        Uri.parse('${widget.apiBaseUrl}/app/android/build'),
+        Uri.parse('${widget.apiBaseUrl}/app/android/build?apiUrl=${Uri.encodeQueryComponent(widget.apiBaseUrl)}'),
         headers: AuthState.authHeaders(),
       );
       while (mounted) {

@@ -81,7 +81,10 @@ class AppVersionController(
     }
 
     @org.springframework.web.bind.annotation.PostMapping("/android/build")
-    fun triggerApkBuild(request: jakarta.servlet.http.HttpServletRequest): ResponseEntity<Any> {
+    fun triggerApkBuild(
+        @org.springframework.web.bind.annotation.RequestParam(required = false) apiUrl: String?,
+        request: jakarta.servlet.http.HttpServletRequest
+    ): ResponseEntity<Any> {
         val user = com.streetstracker.auth.AuthRequestHelper.currentUser(request)
         if (user == null || (user.id != 1L && !user.role.equals("ADMIN", ignoreCase = true))) {
             return ResponseEntity.status(403).body(mapOf("error" to "Admin access required"))
@@ -90,6 +93,10 @@ class AppVersionController(
             log.warn("APK build requested while another build is already running (version={} build={})", appVersion, buildNumber)
             return ResponseEntity.ok(ApkBuildStatusDto(running = true, lastError = lastBuildError.get()))
         }
+        val inferredApiUrl = "${request.scheme}://${request.serverName}:${request.serverPort}/api/v1"
+        val targetApiUrl = apiUrl?.trim()
+            ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            ?: inferredApiUrl
         lastBuildError.set(null)
         val startedAtMs = System.currentTimeMillis()
         Thread.startVirtualThread {
@@ -99,8 +106,8 @@ class AppVersionController(
                 } else {
                     "../scripts/build_android_apk.sh"
                 }
-                log.info("APK build started (version={} build={} script={})", appVersion, buildNumber, script)
-                val proc = ProcessBuilder("bash", script, appVersion, buildNumber.toString())
+                log.info("APK build started (version={} build={} apiUrl={} script={})", appVersion, buildNumber, targetApiUrl, script)
+                val proc = ProcessBuilder("bash", script, appVersion, buildNumber.toString(), targetApiUrl)
                     .redirectErrorStream(true)
                     .start()
                 val output = proc.inputStream.bufferedReader().readText()
