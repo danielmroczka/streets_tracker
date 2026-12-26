@@ -256,6 +256,7 @@ class BatchUploadWatcherService(
                     currentBatchUserId.get()
                 ) ?: 0
 
+                var rejectDetails: String? = null
                 val resolvedType = if (ActivityTypeFilter.isAllowed(parsed.activityType)) {
                     parsed.activityType
                 } else if (ActivityTypeFilter.isOtherOrMissing(parsed.activityType)) {
@@ -276,6 +277,13 @@ class BatchUploadWatcherService(
                         )
                         "walking"
                     } else {
+                        val distStr = "%.2f km".format(distM / 1000.0)
+                        rejectDetails = if (elapsedSec > 0.0) {
+                            val avgKmh = (distM / elapsedSec) * 3.6
+                            " (distance=$distStr, elapsed=${"%.1f".format(elapsedSec / 60.0)} min, avgSpeed=${"%.2f".format(avgKmh)} km/h)"
+                        } else {
+                            " (distance=$distStr, elapsed=unknown)"
+                        }
                         null
                     }
                 } else {
@@ -283,7 +291,7 @@ class BatchUploadWatcherService(
                 }
 
                 if (resolvedType == null) {
-                    val reason = "Unsupported or missing activity type: ${parsed.activityType ?: "none"}"
+                    val reason = "Unsupported or missing activity type: ${parsed.activityType ?: "none"}${rejectDetails ?: ""}"
                     log.warn("Batch upload skipped ({}): {}", reason, file.fileName)
                     recordError(file.fileName.toString(), reason)
                 } else if (exists == 0) {
