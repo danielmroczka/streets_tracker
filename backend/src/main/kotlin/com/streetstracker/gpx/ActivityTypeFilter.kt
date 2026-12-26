@@ -34,7 +34,7 @@ object ActivityTypeFilter {
 
     fun isLikelyWalking(distanceMeters: Double, elapsedSeconds: Double): Boolean {
         if (distanceMeters <= 0.0 || distanceMeters >= MAX_OTHER_DISTANCE_M) return false
-        if (elapsedSeconds <= 0.0) return false
+        if (elapsedSeconds <= 0.0) return true
         val avgSpeedKmh = (distanceMeters / elapsedSeconds) * 3.6
         return avgSpeedKmh < MAX_OTHER_AVG_SPEED_KMH
     }

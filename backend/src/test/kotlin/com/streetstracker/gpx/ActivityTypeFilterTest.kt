@@ -44,8 +44,9 @@ class ActivityTypeFilterTest {
         assertFalse(ActivityTypeFilter.isLikelyWalking(10_000.0, 3_600.0))
         // 30 km in 10 hours = 3 km/h -> over 25 km limit
         assertFalse(ActivityTypeFilter.isLikelyWalking(30_000.0, 36_000.0))
-        // Unknown elapsed time or zero distance -> false
-        assertFalse(ActivityTypeFilter.isLikelyWalking(5_000.0, 0.0))
+        // Unknown elapsed time still accepted if under 25 km; zero distance rejected
+        assertTrue(ActivityTypeFilter.isLikelyWalking(5_000.0, 0.0))
+        assertFalse(ActivityTypeFilter.isLikelyWalking(30_000.0, 0.0))
         assertFalse(ActivityTypeFilter.isLikelyWalking(0.0, 3_600.0))
     }
 
