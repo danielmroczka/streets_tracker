@@ -7,8 +7,8 @@ Track which streets a user has walked across multiple cities, visualize exact se
 
 ### 2.1 Activity Ingestion & Storage
 - **Batch GPX & TCX Import:** Support importing ~6,000+ local `.gpx` and `.tcx` files (including `.gz` compressed) from Strava export or local folders with deduplication (e.g., by file hash or activity timestamp/ID).
-- **Activity Type Filter:** Only walking and running activities (`walk`, `run`, `hike`, `trail_run`) are imported and analyzed; cycling, swimming, and other non-foot activities are ignored across all import channels.
-- **Batch Upload Mode (Watched Folder):** Periodically scans a configured `/upload` folder, unpacks `.zip` archives (up to 250MB) containing `.gpx`/`.tcx`/`.gz` files, processes them in chronological order of activity timestamp (resumable if interrupted, with per-batch progress counters reset at the start of each run), and moves them to `completed/` on success or `error/` on failure.
+- **Activity Type Filter:** Only walking and running activities (`walk`, `run`, `hike`, `trail_run`) are imported and analyzed; cycling, swimming, and other non-foot activities are ignored across all import channels. Strava GPX numeric `<type>` codes are mapped consistently (`1`=`ride`, `4`=`hike`, `9`=`run`, `10`=`walk`, `53`=`virtualrun`), unknown/missing `FIT` sport codes stay `null` until filtered, and `OTHER`/missing activities are rescued as `"walking"` when they pass the walking heuristic (`<= 50 km`, avg `< 6 km/h` incl. pauses, P95 `< 10 km/h`).
+- **Batch Upload Mode (Watched Folder):** Periodically scans a configured `/upload` folder, unpacks `.zip` archives (up to 250MB) containing `.gpx`/`.tcx`/`.fit`/`.gz` files, processes them in chronological order of activity timestamp with bounded virtual-thread parsing (`2/4/8` by heap), preloaded per-user `file_hash` deduplication, live `Processing`/`Added`/`Ignored`/`Duplicated`/`Errors`/`Elapsed`/`Speed` counters (frozen on completion via `batchFinishedAtMs`), capped `recentErrors` (`50`), and `Stop` support, moving finished files to `completed/` or `error/`.
 - **Strava API Integration (Browser-Only, Resumable):**
   - Available **only in the browser (Flutter Web)**, hidden on mobile devices.
   - Filters activities to **Walk and Run only** (`Walk`, `Run`).
@@ -24,7 +24,7 @@ Track which streets a user has walked across multiple cities, visualize exact se
   - GPS tracks frequently deviate from road centerlines (urban canyons, sidewalks, GPS jitter).
   - Use spatial buffering and/or Hidden Markov Model (HMM) map-matching (e.g., Valhalla / GraphHopper / custom PostGIS snapping) to associate GPS points with actual street segments.
 - **Segment-Level Coverage:**
-  - Calculate percentage and exact geometry of each street walked (e.g., "72% covered; 140m remaining on the north end").
+  - Calculate percentage and exact geometry of each street walked (e.g., "72% covered; 140m remaining on the north end") with a consistent **`>= 0.995` street-completion threshold** shared across backend aggregation (`getCityCoverageSummaries`) and UI views (`CityMapPage`, `ActivityMapPage`, `StreetCheckPage`).
   - Handle bidirectional streets and sidewalks uniformly.
 
 ### 2.3 Mobile & Web App (Dart + Flutter)
@@ -83,4 +83,4 @@ All 6 modes operate on the local OSM street graph split at intersections into su
 - **`complete_city` — Complete city (Beta):** Uses the `complete_n` strategy with `N` queried dynamically as the count of incomplete streets in the current city around `Start` (bounded by `routeSegmentLimit` from `Runtime Parameters`, default `12000`). Uses SSE streaming (`/api/v1/routes/optimize/stream`) to render chunks live in the UI.
 - Automatic street coverage recalculation on activity deletion (`ActivitiesDeletedEvent`) and cross-format duplicate detection by `started_at` (±2s).
 - `Cities` even pagination (`20, 30, 50, 100`, default `20`) aligned with the 2-column grid.
-- Multi-user preparation: `activities.user_id` (default `1`) and per-user `LifeMap` cache.
+- **Authentication & Consistent User Stats:** `/api/v1/auth/me` returns live `lastLoginAt`, `activitiesCount`, and `storageBytes` matching `Admin → Users`; `logout()` clears both `auth_token` and cached `auth_user`; activity date filters use `COALESCE(started_at, imported_at)` identically across `count` and `list`; `/#/street-check` aliases `/#/streets`.

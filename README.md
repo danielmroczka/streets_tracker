@@ -1,4 +1,4 @@
-# Streets Tracker (`v0.9.0`)
+# Streets Tracker (`v0.9.1`)
 
 A local-first application for tracking walked streets across multiple cities using GPX / TCX / FIT activity data, featuring a Kotlin/Spring Boot backend and a Dart/Flutter mobile & web app.
 
@@ -14,12 +14,12 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 - **Routes (7 Optimization Modes + Learning Mode):** `Max completion` (`complete`), `Fill local area` (`local`), `Min repeat` (`no_repeat`), `Point to point` (`point_to_point`), `Complete N streets` (`complete_n`), `Complete radius` (`complete_radius` with optional `End`, 35 m border grace margin, and live circle outline), and `Complete city (Beta)` (`complete_city`) — with live SSE streaming, custom waypoints, walked roads overlay, `Dead-end return` distinction (excluded from `Repeat`), road-type breakdown chips, **Learning Mode** (`density:coverage` contextual weights, A/B evaluation, offline trainer, and 👍/👎 feedback), variant comparison, and mode-aware GPX export.
 - **LifeMap:** Progressive chunked rendering (`ST_AsGeoJSON`) of all tracks plus a client-side **GPS Anomaly Detector** (`>= 20 km` consecutive-point jumps) with zoom-to-track and `Hide on map`.
 - **Strava Sync (Web):** Single-user OAuth2 sync with `refresh_token`, auto-sync toggle, and adaptive polling.
-- **Admin Panel:** 5 tabs (`Tasks & Logs`, `Runtime Parameters`, `Release Notes`, `Batch Import`, `Segments`), Overpass mirror health stats, Geofabrik PBF Manager (including Slovenia), and self-hosted APK/PWA update checks.
+- **Admin Panel:** 6 tabs (`Tasks & Logs`, `Runtime Parameters`, `Release Notes`, `Batch Import`, `Segments`, `Users`), grouped maintenance actions, Overpass mirror health stats, Geofabrik PBF Manager (including Slovenia), and self-hosted APK/PWA build & update checks (`v0.9.1` / build `10`).
 
 ## Tech Stack
 
-- **Backend:** JVM (Kotlin `2.3.21` / Java 21, GraalVM-ready), Spring Boot `3.5.16`, Springdoc OpenAPI `2.10.2`, Gradle (Groovy DSL)
-- **Database & Spatial Engine:** PostgreSQL + PostGIS (local, with `ST_SimplifyPreserveTopology` & GiST indexing)
+- **Backend:** JVM (Kotlin `2.3.21` / **Java 25**, GraalVM-ready), Spring Boot `3.5.16`, Springdoc OpenAPI `2.10.2`, Gradle (Groovy DSL), JaCoCo test coverage
+- **Database & Spatial Engine:** PostgreSQL + PostGIS (local, Flyway `V1..V16`, `ST_SimplifyPreserveTopology`, `ST_RemoveRepeatedPoints`, GiST indexing)
 - **Map Data:** OpenStreetMap (OSM) extracts (Overpass API & Geofabrik `.osm.pbf`)
 - **Mobile / Web App:** Dart + Flutter (`flutter_map`, `geolocator`, `http`, `file_picker`, `cupertino_icons 2.0.0`)
 - **AI Collaboration:** Structured documentation (`AGENTS.md`, `SPEC.md`, `ARCHITECTURE.md`, `PLAN.md`, `HISTORY.md`, `LEARNING_DART.md`)
@@ -27,7 +27,7 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 ## Observability & Diagnostics
 
 - **Request Correlation:** Every `/api/**` request receives/propagates `X-Request-Id` in headers and SLF4J `MDC`. Slow requests (`>= 1000 ms`) and `4xx`/`5xx` responses are logged clearly.
-- **Rolling Log File:** `./data/logs/streets-tracker.log` (`10 MB` max size, `7` days history, `100 MB` cap).
+- **Rolling Log File:** `./data/logs/streets-tracker.log` (`20 MB` max size, `14` days history, `200 MB` cap).
 - **Actuator & Metrics:** `/actuator/health` (includes `databaseStats`: activities, cities, street segments), `/actuator/metrics`, `/actuator/prometheus`, and liveness/readiness probes.
 - **API Docs:** `/swagger-ui.html` (via Springdoc OpenAPI).
 

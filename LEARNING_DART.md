@@ -18,6 +18,9 @@ This file serves as a living study guide for learning **Dart** and **Flutter** w
 | `freezed` / `json_serializable` | Immutable data classes for API DTOs (Street, Segment, RoutePlan). |
 | `Isolate` | Offloading heavy polyline decoding or map-tile processing off the UI thread. |
 | `LayoutBuilder` & adaptive nav | Switching between `NavigationRail` (desktop `>= 840px`) and `NavigationBar` + bottom sheet (mobile) and 2-column vs 1-column card layouts. |
+| `ValueNotifier` / `ValueListenable` | Sharing a single backend-health signal between `HomeShell` and `BackendStatusBanner` to avoid duplicate `/health` timers. |
+| `WidgetsBinding.addPostFrameCallback` | Deferring pagination calls (`_loadMoreActivities()`) out of `ListView.builder`'s `itemBuilder` to avoid `setState()` during build. |
+| Controller `dispose()` lifecycle | Disposing every `MapController`, `TextEditingController`, `Timer`, and `ValueNotifier` in `State.dispose()` to prevent listener and memory leaks. |
 
 ## 3. Learning Rules for AI Agents
 

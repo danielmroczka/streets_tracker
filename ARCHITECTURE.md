@@ -24,8 +24,8 @@
 ## 2. Technology Choices
 
 ### 2.1 Backend: JVM + Spring Boot + Gradle (Groovy DSL)
-- **Language:** Kotlin (preferred for null-safety & conciseness alongside Dart) or Java 21.
-- **Build:** Gradle with Groovy DSL (`build.gradle`).
+- **Language:** Kotlin (preferred for null-safety & conciseness alongside Dart) on **Java 25**.
+- **Build:** Gradle with Groovy DSL (`build.gradle`), producing a stable artifact name `streets-tracker.jar`.
 - **GraalVM Native Image:**
   - Keep dependencies GraalVM-friendly (Spring Boot 3+ AOT, avoid heavy runtime reflection) so the backend can optionally compile to a fast, low-memory native binary.
 
@@ -33,8 +33,12 @@
 - **Why PostGIS?**
   - Industry-standard spatial indexing (`GIST`), linear referencing (`ST_LineLocatePoint`, `ST_LineSubstring`), buffering (`ST_Buffer`), and distance queries (`ST_DWithin`).
   - Stores geometries in compact binary WKB format; 6,000 simplified GPX tracks typically occupy only ~50–150 MB.
-- **Storage Optimization:**
+- **Storage & Query Optimization (`V1..V16`):**
   - Simplify raw GPS tracks using Douglas-Peucker (`ST_SimplifyPreserveTopology`) with a small tolerance (e.g., ~2–3 meters) to cut point count by 60–80% without losing street-matching accuracy.
+  - Strip redundant consecutive GPS points (`ST_RemoveRepeatedPoints(geom, 0.00005)`) before simplifying LifeMap payloads and emit 5-decimal GeoJSON (`ST_AsGeoJSON(..., 5)`).
+  - Deduplicate `ST_Intersection` in `StreetCoverageService.buildCoverageUpsertSql` via `CROSS JOIN LATERAL` so GEOS computes each segment intersection once.
+  - Index coverage joins, Valhalla `osm_way_id` lookups, `external_id`, and per-user activity paging via `V16__performance_indexes.sql`.
+  - Preload existing `file_hash` values per batch (`HashSet<String>`), parse files in parallel on heap-adaptive bounded virtual threads (`2/4/8`), and evaluate fuzzy-duplicate SQL via a single `WITH candidate AS (...)` CTE.
 
 ### 2.3 Map Matching & Routing
 - **Map Matching:**
@@ -47,12 +51,13 @@
     - **Phase 0:** Traverse requested intermediate waypoints in order.
     - **Phase 1:** Greedy edge selection scored by the active strategy; when no positive-scoring edge is available, Dijkstra bridging (`shortestPathToNearestUncovered`) routes to the next uncovered edge using strategy-specific repetition/start-bias multipliers.
     - **Phase 2:** Route back to `End` when an explicit destination is provided (with a shortest-path fallback if Phase 1 yielded no edges).
+  - Uses GIST bounding-box pre-filtering (`ss.geom && ST_MakeEnvelope(...)`) before `ST_DWithin(ss.geom::geography, ...)` and a bounded LRU `segmentCache` (`64` entries) in `RouteOptimizerService`, plus shared timeout-configured `RestClient` instances in `ValhallaMapMatchingService` (`5s`/`30s`) and `CityAutoDiscoveryService` (`5s`/`10s`).
   - Supports live SSE streaming via `GET /api/v1/routes/optimize/stream` (`onChunk` every 50 segments + cooperative `isCancelled` abort on client disconnect), custom route re-evaluation (`POST /api/v1/routes/evaluate` with parameterized WKT), and mode-aware GPX export (`GET /api/v1/routes/optimize/gpx`).
 
 ### 2.4 Mobile: Dart + Flutter
-- **State Management:** `ValueNotifier` + local widget state (lightweight, zero extra boilerplate).
+- **State Management:** `ValueNotifier` + local widget state (including a shared `ValueNotifier<bool>` backend-health signal between `HomeShell` and `BackendStatusBanner` to avoid duplicate `/health` polling).
 - **Location:** `geolocator` package for live GPS streams.
-- **Maps:** `flutter_map` (OpenStreetMap tiles with visible `SimpleAttributionLayer`, works locally without proprietary API keys).
+- **Maps:** `flutter_map` (shared `buildOsmTileLayer()` with explicit `userAgentPackageName` and visible `SimpleAttributionLayer`, works locally without proprietary API keys; all `MapController`s disposed cleanly).
 
 ### 2.5 Observability & Error Handling
 - **`RequestLoggingFilter`:** Propagates/generates `X-Request-Id` into SLF4J `MDC` (`requestId`), logs `/api/**` method, path, status, and latency, and flags slow requests (`>= 1000 ms`).

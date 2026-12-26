@@ -556,3 +556,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Unified street-completion threshold to `0.995` in `activity_map_page.dart` and `pages/street_check_page.dart` (matching backend `getCityCoverageSummaries`).
   - `StreetCheckPage`: aligned radius drag clamp (`50..20000`) with text input, applied `cos(lat)` + `pow(2, zoom)` drag scaling, and wrapped banner text in `Flexible`.
   - `main.dart`: added `/#/street-check` alias for `'streets'`, wrapped `onGenerateRoute` / `onUnknownRoute` in `SelectionArea`, and honored pre-set `tabIndexNotifier.value` in `HomeShell.initState()`.
+
+## 2026-12-26 — Project Documentation Sync
+- Updated `README.md`, `RUNBOOK.md`, `ARCHITECTURE.md`, `SPEC.md`, `PLAN.md`, and `LEARNING_DART.md` to reflect `v0.9.1`, Java 25, stable `streets-tracker.jar`, `V16__performance_indexes.sql`, 6 Admin tabs, unified `0.995` completion threshold, Strava numeric GPX `<type>` codes, Phase 10 audit fixes/optimizations/backlog, and Dart lifecycle/notifier patterns.
