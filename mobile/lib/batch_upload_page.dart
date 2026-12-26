@@ -29,6 +29,8 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   int _duplicated = 0;
   int _added = 0;
   int _errorCount = 0;
+  int _elapsedMs = 0;
+  double _ratePerSec = 0.0;
   String? _lastFile;
   String? _lastError;
   List<String> _recentErrors = const [];
@@ -89,6 +91,8 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
       _duplicated = (data['duplicatedCount'] as num?)?.toInt() ?? 0;
       _added = (data['addedCount'] as num?)?.toInt() ?? 0;
       _errorCount = (data['errorCount'] as num?)?.toInt() ?? 0;
+      _elapsedMs = (data['elapsedMs'] as num?)?.toInt() ?? 0;
+      _ratePerSec = (data['ratePerSec'] as num?)?.toDouble() ?? 0.0;
       _lastFile = data['lastProcessedFile'] as String?;
       _lastError = data['lastError'] as String?;
       _recentErrors = (data['recentErrors'] as List<dynamic>?)?.cast<String>() ?? const [];
@@ -263,6 +267,10 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                   Text(
                     'Pending: $_pending • Processing: $_processing • Completed: $_completed • Added: $_added • Ignored: $_ignored • Duplicated: $_duplicated • Errors: $_errorCount',
                   ),
+                  if (_elapsedMs > 0)
+                    Text(
+                      'Elapsed: ${_elapsedMs >= 60000 ? '${_elapsedMs ~/ 60000}m ${(_elapsedMs % 60000) ~/ 1000}s' : '${(_elapsedMs / 1000).toStringAsFixed(1)}s'} • Speed: ${_ratePerSec.toStringAsFixed(1)} act/s',
+                    ),
                   Text('Disk usage: ${(_diskUsageBytes / (1024 * 1024)).toStringAsFixed(2)} MB'),
                   if (_lastFile != null) Text('Last file: $_lastFile'),
                   if (_uploadError != null)

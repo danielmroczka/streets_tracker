@@ -31,6 +31,8 @@ data class BatchUploadStatusDto(
     val duplicatedCount: Int = 0,
     val addedCount: Int = 0,
     val errorCount: Int,
+    val elapsedMs: Long = 0L,
+    val ratePerSec: Double = 0.0,
     val lastProcessedFile: String?,
     val lastError: String?,
     val recentErrors: List<String> = emptyList(),
@@ -58,6 +60,8 @@ class BatchUploadWatcherService(
     private val batchIgnored = AtomicInteger(0)
     private val batchDuplicated = AtomicInteger(0)
     private val batchAdded = AtomicInteger(0)
+    @Volatile private var batchStartedAtMs: Long = 0L
+    @Volatile private var batchFinishedAtMs: Long = 0L
     private val currentBatchUserId = java.util.concurrent.atomic.AtomicLong(1L)
 
     fun setBatchUserId(userId: Long) {
@@ -98,6 +102,19 @@ class BatchUploadWatcherService(
             duplicatedCount = batchDuplicated.get(),
             addedCount = batchAdded.get(),
             errorCount = batchErrors.get(),
+            elapsedMs = if (batchStartedAtMs > 0L) {
+                val end = if (running.get() || batchFinishedAtMs == 0L) System.currentTimeMillis() else batchFinishedAtMs
+                (end - batchStartedAtMs).coerceAtLeast(0L)
+            } else {
+                0L
+            },
+            ratePerSec = if (batchStartedAtMs > 0L) {
+                val end = if (running.get() || batchFinishedAtMs == 0L) System.currentTimeMillis() else batchFinishedAtMs
+                val sec = (end - batchStartedAtMs) / 1000.0
+                if (sec > 0.0) (batchCompleted.get() + batchErrors.get()) / sec else 0.0
+            } else {
+                0.0
+            },
             lastProcessedFile = lastProcessedFile,
             lastError = lastError,
             recentErrors = synchronized(recentErrors) { recentErrors.toList() },
@@ -194,6 +211,8 @@ class BatchUploadWatcherService(
         if (files.isEmpty()) return
 
         // Reset counters at the start of each new batch run
+        batchStartedAtMs = System.currentTimeMillis()
+        batchFinishedAtMs = 0L
         batchTotal.set(files.size)
         batchProcessing.set(0)
         batchCompleted.set(0)
