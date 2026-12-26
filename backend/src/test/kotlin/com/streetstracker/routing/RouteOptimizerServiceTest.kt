@@ -615,4 +615,29 @@ class RouteOptimizerServiceTest {
         assertTrue(sqlCaptor.value.contains("ST_GeomFromText(?, 4326)"))
         assertTrue(!sqlCaptor.value.contains("52.23"))
     }
+
+    @Test
+    fun `complete_city reaches 100 percent across disconnected islands and near-done streets`() {
+        val segments = listOf(
+            // Island 1 near start
+            GraphSegment(1L, "Near St", 200.0, 0.0, listOf(TrackPoint(50.030, 19.820), TrackPoint(50.032, 19.820))),
+            GraphSegment(2L, "Almost Done St", 150.0, 0.992, listOf(TrackPoint(50.032, 19.820), TrackPoint(50.0335, 19.820))),
+            // Island 2 disconnected and > 10 km away from start
+            GraphSegment(3L, "Far Island St", 250.0, 0.0, listOf(TrackPoint(50.140, 19.990), TrackPoint(50.142, 19.990)))
+        )
+
+        val result = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 50.030,
+            startLon = 19.820,
+            targetKm = 1.0,
+            mode = "complete_city"
+        )
+
+        assertTrue(result.completedStreets.contains("Near St"), "Near St missing: ${result.completedStreets}")
+        assertTrue(result.completedStreets.contains("Almost Done St"), "Almost Done St (0.992) missing: ${result.completedStreets}")
+        assertTrue(result.completedStreets.contains("Far Island St"), "Far Island St missing: ${result.completedStreets}")
+        assertEquals(3, result.completedStreets.size)
+        assertTrue(result.warnings.any { it.contains("disconnected") })
+    }
 }

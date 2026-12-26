@@ -253,9 +253,11 @@ internal open class CompleteNStreetsStrategy(
     override val preferCloseToStart = true
     override val isCompleteNLike = true
     override val bridgeStartBiasMultiplier = 2.0
+    protected open val distToStartPenaltyMultiplier: Double = 1.2
+    protected open val newWorkCoveredThreshold: Double = 0.9
 
     override fun scoreEdge(ctx: EdgeScoringContext): Double {
-        val hasNewWork = !ctx.alreadyInRoute && ctx.edge.uncoveredLengthM > 0.0 && ctx.edge.coveredRatio < 0.9
+        val hasNewWork = !ctx.alreadyInRoute && ctx.edge.uncoveredLengthM > 0.0 && ctx.edge.coveredRatio < newWorkCoveredThreshold
         val base = baseComponents(
             ctx = ctx,
             newRewardMultiplier = 1.5,
@@ -264,7 +266,7 @@ internal open class CompleteNStreetsStrategy(
             jitterRange = 40.0,
             repetitionMultiplier = 14.0
         )
-        val distToStartPenalty = if (hasNewWork) ctx.dStart * 1.2 else 0.0
+        val distToStartPenalty = if (hasNewWork) ctx.dStart * distToStartPenaltyMultiplier else 0.0
         val shortStreetBonus = if (hasNewWork) {
             (300.0 - ctx.edge.lengthM).coerceAtLeast(0.0) * 2.5
         } else 0.0
@@ -290,11 +292,25 @@ internal open class CompleteNStreetsStrategy(
 }
 
 internal class CompleteCityStrategy : CompleteNStreetsStrategy(modeKey = "complete_city") {
-    // Chain nearest uncovered streets globally instead of bouncing back toward Start
+    // Chain nearest uncovered streets globally without pulling back toward Start
+    // and never terminate early before all city streets reach completion.
     override val preferCloseToStart = false
     override val bridgeStartBiasMultiplier = 0.0
     override val bridgeRepetitionMultiplier = 4.0
     override val bridgePartialCoveredMultiplier = 2.0
+    override val distToStartPenaltyMultiplier = 0.0
+    override val newWorkCoveredThreshold = 0.995
+
+    override fun isGoalReached(
+        currentDistM: Double,
+        targetM: Double,
+        hasExplicitEnd: Boolean,
+        currentKey: String,
+        targetKey: String?,
+        bestScore: Double,
+        completedStreetsCount: Int,
+        requestedStreets: Int
+    ): Boolean = false
 }
 
 internal class CompleteRadiusStrategy : CompleteNStreetsStrategy(modeKey = "complete_radius") {

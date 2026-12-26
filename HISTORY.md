@@ -568,3 +568,9 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Merged consecutive route segments sharing the same `(isRepetition, isDeadEndReturn)` style via `_mergeRouteSegments(...)` so CanvasKit renders dramatically fewer `Polyline` objects on large `complete_city` / `complete_radius` routes with identical visuals.
 - Capped `_routeHistory` to `_maxRouteHistory = 5` entries to stop unbounded retention of multi-MB JSON payloads in browser RAM.
 - Increased SSE chunk flush cadence from `120 ms` to `250 ms` and stopped quadratic full-list copying of `streamedPoints` during live route streaming.
+
+## 2026-12-27 — Fix `complete_city` Stopping Below 100%
+- **Root causes fixed:**
+  - `CompleteCityStrategy` (`RouteModeStrategy.kt`): disabled `distToStartPenaltyMultiplier` (`0.0`, previously `1.2 × dStart` pushed distant uncovered streets negative across large cities like Kraków), raised `newWorkCoveredThreshold` to `0.995`, and returned `false` from `isGoalReached(...)` so it never aborts early before all city streets are visited.
+  - `RouteOptimizerService.kt`: aligned `cityIncompleteCount`, `recordEdge`, and `buildResult` pre-covered checks to `0.995` (preventing `[0.99, 0.995)` streets from falling through the crack); scaled `maxSteps` to `maxOf(5000, segments.size * 6)` and `maxStepsSinceNewWork` to `5000`; stopped `seenBridgeKeys` from prematurely terminating `complete_city`; and added `jumpToNearestDisconnectedUncovered()` to bridge disconnected OSM street islands with a straight-line connector and warning so projected coverage reaches **100%**.
+- **Test:** Added `complete_city reaches 100 percent across disconnected islands and near-done streets` in `RouteOptimizerServiceTest.kt`.

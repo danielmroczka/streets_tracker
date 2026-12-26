@@ -85,7 +85,7 @@ class RouteOptimizerService(
                         JOIN street_segments seg ON seg.street_id = s.id
                         LEFT JOIN street_coverage sc ON sc.segment_id = seg.id
                         WHERE s.city_id = ?
-                          AND COALESCE(sc.covered_ratio, 0.0) < 0.99
+                          AND COALESCE(sc.covered_ratio, 0.0) < 0.995
                         """.trimIndent(),
                         Int::class.java,
                         targetCityId
@@ -713,10 +713,12 @@ class RouteOptimizerService(
         val strategy = RouteModeStrategies.resolve(mode)
         val normalizedMode = strategy.modeKey
         val isCompleteNMode = strategy.isCompleteNLike
+        val isCompleteCityMode = normalizedMode == "complete_city"
         val requestedStreets = (targetStreets ?: 5).coerceIn(1, 5000)
         val isLocalMode = normalizedMode == "local"
         var localRingM = 200.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
+        var disconnectedJumps = 0
 
         val completedStreetSet = mutableSetOf<String>()
         val streetTotalUncovered = mutableMapOf<String, Double>()
@@ -767,7 +769,7 @@ class RouteOptimizerService(
                 streetWalkedUncovered[sName] = acc
                 val totalM = streetGraphTotalM[sName] ?: 0.0
                 val preCoveredM = streetGraphPreCoveredM[sName] ?: 0.0
-                if (totalM > 0.0 && preCoveredM / totalM < 0.99 && (preCoveredM + acc) >= totalM * 0.9) {
+                if (totalM > 0.0 && preCoveredM / totalM < 0.995 && (preCoveredM + acc) >= totalM * 0.9) {
                     completedStreetSet.add(sName)
                 }
             }
@@ -808,11 +810,52 @@ class RouteOptimizerService(
             maxBudgetM
         }
         val dStartCache = HashMap<String, Double>()
-        val maxSteps = if (isCompleteNMode) maxOf(1500, requestedStreets * 80) else 1500
-        val maxStepsSinceNewWork = if (isCompleteNMode) 1000 else 120
+        val maxSteps = when {
+            isCompleteCityMode -> maxOf(5000, segments.size * 6)
+            isCompleteNMode -> maxOf(1500, requestedStreets * 80)
+            else -> 1500
+        }
+        val maxStepsSinceNewWork = if (isCompleteCityMode) 5000 else if (isCompleteNMode) 1000 else 120
         val seenBridgeKeys = HashSet<String>()
         var stepsSinceNewWork = 0
         var lastTotalUncovered = 0.0
+
+        fun jumpToNearestDisconnectedUncovered(): Boolean {
+            if (!isCompleteCityMode) return false
+            val curNode = nodes[currentKey] ?: return false
+            var bestNodeKey: String? = null
+            var bestEdge: GraphEdge? = null
+            var bestDist = Double.POSITIVE_INFINITY
+            for ((u, edges) in adjacency) {
+                if (u == currentKey) continue
+                val hasUncovered = edges.any { e -> e.edgeKey !in visitedEdgeKeys && e.uncoveredLengthM > 0.0 && e.coveredRatio < 0.995 }
+                if (!hasUncovered) continue
+                val targetNode = nodes[u] ?: continue
+                val d = haversineMeters(curNode.lat, curNode.lon, targetNode.lat, targetNode.lon)
+                if (d < bestDist) {
+                    bestDist = d
+                    bestNodeKey = u
+                    bestEdge = edges.first { e -> e.edgeKey !in visitedEdgeKeys && e.uncoveredLengthM > 0.0 && e.coveredRatio < 0.995 }
+                }
+            }
+            val destKey = bestNodeKey ?: return false
+            val destNode = nodes[destKey] ?: return false
+            val firstEdge = bestEdge ?: return false
+            val connectorEdge = GraphEdge(
+                segmentId = -1L - disconnectedJumps,
+                streetName = "",
+                from = currentKey,
+                to = destKey,
+                lengthM = bestDist,
+                coveredRatio = 1.0,
+                points = listOf(TrackPoint(curNode.lat, curNode.lon), TrackPoint(destNode.lat, destNode.lon)),
+                highway = "connector"
+            )
+            disconnectedJumps++
+            recordEdge(connectorEdge)
+            recordEdge(firstEdge)
+            return true
+        }
         for (step in 0 until maxSteps) {
             if (isCancelled?.invoke() == true) break
             val candidates = adjacency[currentKey].orEmpty()
@@ -901,9 +944,16 @@ class RouteOptimizerService(
                     partialCoveredMultiplier = strategy.bridgePartialCoveredMultiplier,
                     startBiasMultiplier = strategy.bridgeStartBiasMultiplier
                 )
-                if (bridge.isEmpty()) break
+                if (bridge.isEmpty()) {
+                    if (jumpToNearestDisconnectedUncovered()) {
+                        stepsSinceNewWork = 0
+                        lastTotalUncovered = streetWalkedUncovered.values.sum()
+                        continue
+                    }
+                    break
+                }
                 val bridgeKey = bridge.joinToString("->") { it.edgeKey }
-                if (!seenBridgeKeys.add(bridgeKey)) break
+                if (!isCompleteCityMode && !seenBridgeKeys.add(bridgeKey)) break
                 for (edge in bridge) {
                     if (isCancelled?.invoke() == true) break
                     recordEdge(edge, updateLocalRing = true)
@@ -914,7 +964,14 @@ class RouteOptimizerService(
                     stepsSinceNewWork = 0
                 } else {
                     stepsSinceNewWork += bridge.size
-                    if (stepsSinceNewWork >= maxStepsSinceNewWork) break
+                    if (stepsSinceNewWork >= maxStepsSinceNewWork) {
+                        if (jumpToNearestDisconnectedUncovered()) {
+                            stepsSinceNewWork = 0
+                            lastTotalUncovered = streetWalkedUncovered.values.sum()
+                            continue
+                        }
+                        break
+                    }
                 }
                 continue
             }
@@ -947,7 +1004,7 @@ class RouteOptimizerService(
         }
         flushStreamBuffer(force = true)
         val explicitEndPt = if (endLat != null && endLon != null) TrackPoint(endLat, endLon) else null
-        return buildResult(
+        val built = buildResult(
             edges = traversedEdges,
             startPt = startPt,
             explicitEndPt = explicitEndPt,
@@ -955,6 +1012,14 @@ class RouteOptimizerService(
             graphStreetPreCoveredM = streetGraphPreCoveredM,
             adjacency = adjacency
         )
+        return if (disconnectedJumps > 0) {
+            built.copy(
+                warnings = built.warnings +
+                    "Connected $disconnectedJumps disconnected street island(s) via straight-line link to reach 100% city coverage."
+            )
+        } else {
+            built
+        }
     }
 
     private fun buildResult(
@@ -1066,7 +1131,7 @@ class RouteOptimizerService(
             if (newlyWalked <= 0.0) continue
             val total = graphStreetTotalM[name] ?: streetVisitedTotalM[name] ?: 0.0
             val preCovered = graphStreetPreCoveredM[name] ?: streetVisitedCoveredM[name] ?: 0.0
-            if (total > 0.0 && preCovered / total >= 0.99) continue
+            if (total > 0.0 && preCovered / total >= 0.995) continue
             val afterCovered = (preCovered + newlyWalked).coerceAtMost(total)
             if (total > 0.0 && afterCovered / total >= 0.9) {
                 completedStreets.add(name)
