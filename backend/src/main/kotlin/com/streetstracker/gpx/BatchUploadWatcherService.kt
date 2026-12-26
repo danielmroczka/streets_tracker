@@ -184,38 +184,48 @@ class BatchUploadWatcherService(
         lastError = null
         recentErrors.clear()
 
-        // Parse and sort chronologically by activity startedAt (fallback to file mtime)
-        val candidates = files.map { file ->
-            val bytes = Files.readAllBytes(file)
-            val lower = file.fileName.toString().lowercase()
-            val parsed = runCatching {
-                val rawBytes = if (lower.endsWith(".gz")) {
-                    GZIPInputStream(bytes.inputStream()).use { it.readAllBytes() }
-                } else {
-                    bytes
-                }
-                val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz") ||
-                    (rawBytes.size >= 12 && rawBytes[8] == '.'.code.toByte() && rawBytes[9] == 'F'.code.toByte() && rawBytes[10] == 'I'.code.toByte() && rawBytes[11] == 'T'.code.toByte())
-                val isTcx = !isFit && (lower.endsWith(".tcx") || lower.endsWith(".tcx.gz") ||
-                    String(rawBytes, 0, minOf(rawBytes.size, 512), Charsets.UTF_8).contains("<TrainingCenterDatabase"))
-                rawBytes.inputStream().use {
-                    when {
-                        isFit -> fitParser.parse(it, null)
-                        isTcx -> tcxParser.parse(it)
-                        else -> gpxParser.parse(it)
+        // Parse in parallel on virtual threads (bounded concurrency) and sort chronologically
+        val parsePermits = java.util.concurrent.Semaphore(8)
+        val candidates = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor().use { pool ->
+            files.map { file ->
+                pool.submit<CandidateFile> {
+                    parsePermits.acquire()
+                    try {
+                        val bytes = Files.readAllBytes(file)
+                        val lower = file.fileName.toString().lowercase()
+                        val parsed = runCatching {
+                            val rawBytes = if (lower.endsWith(".gz")) {
+                                GZIPInputStream(bytes.inputStream()).use { it.readAllBytes() }
+                            } else {
+                                bytes
+                            }
+                            val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz") ||
+                                (rawBytes.size >= 12 && rawBytes[8] == '.'.code.toByte() && rawBytes[9] == 'F'.code.toByte() && rawBytes[10] == 'I'.code.toByte() && rawBytes[11] == 'T'.code.toByte())
+                            val isTcx = !isFit && (lower.endsWith(".tcx") || lower.endsWith(".tcx.gz") ||
+                                String(rawBytes, 0, minOf(rawBytes.size, 512), Charsets.UTF_8).contains("<TrainingCenterDatabase"))
+                            rawBytes.inputStream().use {
+                                when {
+                                    isFit -> fitParser.parse(it, null)
+                                    isTcx -> tcxParser.parse(it)
+                                    else -> gpxParser.parse(it)
+                                }
+                            }
+                        }.getOrNull()
+
+                        val fallbackTime = runCatching { Files.getLastModifiedTime(file).toInstant() }
+                            .getOrDefault(Instant.EPOCH)
+
+                        CandidateFile(
+                            path = file,
+                            bytes = bytes,
+                            parsed = parsed,
+                            sortTime = parsed?.startedAt ?: fallbackTime
+                        )
+                    } finally {
+                        parsePermits.release()
                     }
                 }
-            }.getOrNull()
-
-            val fallbackTime = runCatching { Files.getLastModifiedTime(file).toInstant() }
-                .getOrDefault(Instant.EPOCH)
-
-            CandidateFile(
-                path = file,
-                bytes = bytes,
-                parsed = parsed,
-                sortTime = parsed?.startedAt ?: fallbackTime
-            )
+            }.map { it.get() }
         }.sortedBy { it.sortTime }
 
         val importedIds = mutableListOf<Long>()
