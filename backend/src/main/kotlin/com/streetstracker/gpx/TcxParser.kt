@@ -32,6 +32,7 @@ class TcxParser {
         val reader = xmlFactory.createXMLStreamReader(buffered)
         var activityType: String? = null
         var startedAt: Instant? = null
+        var endedAt: Instant? = null
         val points = mutableListOf<TrackPoint>()
 
         var currentElement: String? = null
@@ -68,6 +69,13 @@ class TcxParser {
                             "Id" -> if (startedAt == null) {
                                 startedAt = parseTimestamp(text)
                             }
+                            "Time" -> {
+                                val ts = parseTimestamp(text)
+                                if (ts != null) {
+                                    if (startedAt == null) startedAt = ts
+                                    endedAt = ts
+                                }
+                            }
                             "LatitudeDegrees" -> if (inPosition) lat = text.toDoubleOrNull()
                             "LongitudeDegrees" -> if (inPosition) lon = text.toDoubleOrNull()
                         }
@@ -91,7 +99,8 @@ class TcxParser {
             name = ActivityNameGenerator.suggestName(genericName, activityType, startedAt),
             activityType = activityType,
             startedAt = startedAt,
-            points = points
+            points = points,
+            endedAt = endedAt
         )
     }
 
