@@ -45,6 +45,7 @@ class FitParser {
         val defs = HashMap<Int, MesgDef>()
         val points = mutableListOf<TrackPoint>()
         var startedAt: Instant? = null
+        var endedAt: Instant? = null
         var activityType: String? = null
 
         var pos = headerSize
@@ -56,6 +57,7 @@ class FitParser {
                 val def = defs[localNum] ?: break
                 pos = readDataMessage(bytes, pos, endOffset, def, points, { ts ->
                     if (startedAt == null) startedAt = ts
+                    if (endedAt == null || ts.isAfter(endedAt)) endedAt = ts
                 }, { sport ->
                     if (activityType == null) activityType = sport
                 })
@@ -94,18 +96,19 @@ class FitParser {
                 val def = defs[localNum] ?: break
                 pos = readDataMessage(bytes, pos, endOffset, def, points, { ts ->
                     if (startedAt == null) startedAt = ts
+                    if (endedAt == null || ts.isAfter(endedAt)) endedAt = ts
                 }, { sport ->
                     if (activityType == null) activityType = sport
                 })
             }
         }
 
-        val resolvedType = activityType ?: "walking"
         return ParsedGpx(
-            name = ActivityNameGenerator.suggestName(defaultName ?: "FIT Activity", resolvedType, startedAt),
-            activityType = resolvedType,
+            name = ActivityNameGenerator.suggestName(defaultName ?: "FIT Activity", activityType ?: "activity", startedAt),
+            activityType = activityType,
             startedAt = startedAt,
-            points = points
+            points = points,
+            endedAt = endedAt
         )
     }
 

@@ -50,5 +50,7 @@ class FitParserTest {
         assertEquals(2, parsed.points.size)
         assertEquals(50.0614, parsed.points[0].lat, 0.0001)
         assertEquals(19.9366, parsed.points[0].lon, 0.0001)
+        // Missing sport stays null so ActivityTypeFilter decides instead of bypassing as "walking".
+        assertEquals(null, parsed.activityType)
     }
 }

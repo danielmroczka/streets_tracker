@@ -142,6 +142,7 @@ class AuthState {
     final t = token;
     token = null;
     savePref(_tokenKey, '');
+    savePref(_userKey, '');
     currentUser.value = null;
     if (t != null && t.isNotEmpty) {
       try {

@@ -225,9 +225,9 @@ class AdminController(
     fun mergeDuplicateCities(): Map<String, Int> {
         val dupGroups = jdbcTemplate.query(
             """
-            SELECT LOWER(name) AS lname, MIN(id) AS keep_id, ARRAY_AGG(id ORDER BY id) AS all_ids
+            SELECT LOWER(name) AS lname, LOWER(COALESCE(country, '')) AS lcountry, MIN(id) AS keep_id, ARRAY_AGG(id ORDER BY id) AS all_ids
             FROM cities
-            GROUP BY LOWER(name)
+            GROUP BY LOWER(name), LOWER(COALESCE(country, ''))
             HAVING COUNT(*) > 1
             """.trimIndent()
         ) { rs, _ ->

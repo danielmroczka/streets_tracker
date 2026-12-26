@@ -543,3 +543,16 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Frontend (`Flutter / Dart`):**
   - Reused shared `buildOsmTileLayer()` helper in `activity_map_page.dart` (fixes inconsistent `userAgentPackageName`).
   - Disposed all 4 `MapController` instances (`city_map_page.dart`, `lifemap_page.dart`, `route_planner_page.dart`, `pages/street_check_page.dart`).
+
+## 2026-12-26 — Behavioral Consistency Fixes
+- **Backend:**
+  - `AuthService.findUserByToken`: returned `lastLoginAt`, `activitiesCount`, and `storageBytes` consistently with `listUsers()` (previously `GET /api/v1/auth/me` returned nulls/zeros).
+  - `ActivityService.countActivities`: filtered date ranges using `COALESCE(started_at, imported_at)` matching `listActivities()`.
+  - `ActivityService.uploadFiles`: reported `expanded.size` in `ImportSummary` (counting extracted ZIP entries instead of raw archive count).
+  - `AdminController.mergeDuplicateCities`: grouped by `(LOWER(name), LOWER(COALESCE(country, '')))` so distinct cities sharing a name across countries are never merged.
+  - `FitParser.kt`: preserved missing/unknown sport codes as `null` (so `ActivityTypeFilter` applies consistently across GPX/TCX/FIT) and populated `endedAt`.
+- **Frontend:**
+  - `AuthState.logout()`: cleared cached `auth_user` alongside `auth_token`.
+  - Unified street-completion threshold to `0.995` in `activity_map_page.dart` and `pages/street_check_page.dart` (matching backend `getCityCoverageSummaries`).
+  - `StreetCheckPage`: aligned radius drag clamp (`50..20000`) with text input, applied `cos(lat)` + `pow(2, zoom)` drag scaling, and wrapped banner text in `Flexible`.
+  - `main.dart`: added `/#/street-check` alias for `'streets'`, wrapped `onGenerateRoute` / `onUnknownRoute` in `SelectionArea`, and honored pre-set `tabIndexNotifier.value` in `HomeShell.initState()`.

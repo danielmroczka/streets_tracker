@@ -88,11 +88,12 @@ class StreetsTrackerApp extends StatelessWidget {
           final name = settings.name ?? '';
           final segments = name.split('/').where((s) => s.isNotEmpty).toList();
           if (segments.isNotEmpty) {
-            final idx = _appTabSlugs.indexOf(segments[0]);
+            final normalizedSlug = segments[0] == 'street-check' ? 'streets' : segments[0];
+            final idx = _appTabSlugs.indexOf(normalizedSlug);
             if (idx != -1) {
-              if (segments[0] == 'activities' && segments.length >= 2) {
+              if (normalizedSlug == 'activities' && segments.length >= 2) {
                 initialActivityId = int.tryParse(segments[1]);
-              } else if (segments[0] == 'cities' && segments.length >= 2) {
+              } else if (normalizedSlug == 'cities' && segments.length >= 2) {
                 initialCityId = int.tryParse(segments[1]);
               }
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -102,12 +103,12 @@ class StreetsTrackerApp extends StatelessWidget {
           }
           return MaterialPageRoute<void>(
             settings: settings,
-            builder: (_) => const HomeShell(),
+            builder: (_) => const SelectionArea(child: HomeShell()),
           );
         },
         onUnknownRoute: (settings) => MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) => const HomeShell(),
+          builder: (_) => const SelectionArea(child: HomeShell()),
         ),
         darkTheme: ThemeData(
           colorScheme: darkScheme,
@@ -321,6 +322,11 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    final pendingTab = tabIndexNotifier.value;
+    if (pendingTab != null && pendingTab >= 0 && pendingTab < _tabSlugs.length) {
+      _selectedIndex = pendingTab;
+      tabIndexNotifier.value = null;
+    }
     tabIndexNotifier.addListener(_onTabIndexRequested);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final hasDetailRoute =

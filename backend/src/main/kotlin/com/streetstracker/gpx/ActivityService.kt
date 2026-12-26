@@ -89,11 +89,11 @@ class ActivityService(
             runCatching { Timestamp.from(java.time.LocalDate.parse(it.take(10)).plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()) }.getOrNull()
         }
         if (fromTs != null) {
-            clauses.add("started_at >= ?")
+            clauses.add("COALESCE(started_at, imported_at) >= ?")
             params.add(fromTs)
         }
         if (toTs != null) {
-            clauses.add("started_at < ?")
+            clauses.add("COALESCE(started_at, imported_at) < ?")
             params.add(toTs)
         }
         val where = if (clauses.isEmpty()) "" else " WHERE " + clauses.joinToString(" AND ")
@@ -235,7 +235,9 @@ class ActivityService(
             userId
         ).toHashSet()
 
-        for ((fileName, bytes) in expandUploadedFiles(files)) {
+        val expanded = expandUploadedFiles(files)
+
+        for ((fileName, bytes) in expanded) {
             val hash = MessageDigest.getInstance("SHA-256")
                 .digest(bytes)
                 .joinToString("") { "%02x".format(it) }
@@ -381,7 +383,7 @@ class ActivityService(
         if (importedIds.isNotEmpty()) {
             eventPublisher?.publishEvent(ActivitiesImportedEvent(importedIds))
         }
-        return ImportSummary(files.size, imported, duplicates, invalid)
+        return ImportSummary(expanded.size, imported, duplicates, invalid)
     }
 
     fun deleteActivities(ids: List<Long>): Int {

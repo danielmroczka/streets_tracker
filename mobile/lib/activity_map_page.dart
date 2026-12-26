@@ -115,7 +115,7 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
   @override
   Widget build(BuildContext context) {
     final title = widget.activity.name ?? 'Activity #${widget.activity.id}';
-    final closedCount = _streets.where((s) => s.coveredRatio >= 0.99).length;
+    final closedCount = _streets.where((s) => s.coveredRatio >= 0.995).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -239,7 +239,7 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
                                     itemCount: _streets.length,
                                     itemBuilder: (context, index) {
                                       final s = _streets[index];
-                                      final isClosed = s.coveredRatio >= 0.99;
+                                      final isClosed = s.coveredRatio >= 0.995;
                                       return ListTile(
                                         dense: true,
                                         leading: Icon(

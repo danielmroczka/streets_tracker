@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -516,10 +517,13 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                                   cursor: SystemMouseCursors.resizeLeftRight,
                                   child: GestureDetector(
                                     onPanUpdate: (details) {
+                                      final lat = double.tryParse(_latController.text.trim()) ?? 0.0;
                                       final zoom = _streetMapController.camera.zoom;
-                                      final metersPerPx = 156543.03392 / (1 << zoom.floor().clamp(0, 22));
+                                      final metersPerPx = 156543.03392 *
+                                          math.cos(lat * math.pi / 180.0) /
+                                          math.pow(2, zoom.clamp(0, 22));
                                       final deltaM = details.delta.dx * metersPerPx;
-                                      final next = (_radiusM + deltaM).round().clamp(100, 5000);
+                                      final next = (_radiusM + deltaM).round().clamp(50, 20000);
                                       if (next != _radiusM) {
                                         setState(() {
                                           _radiusM = next;
@@ -606,7 +610,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                             decoration: BoxDecoration(
-                              color: _currentStreet!.coveredRatio >= 0.99
+                              color: _currentStreet!.coveredRatio >= 0.995
                                   ? Colors.green.shade800.withValues(alpha: 0.92)
                                   : Colors.amber.shade900.withValues(alpha: 0.92),
                               borderRadius: BorderRadius.circular(20),
@@ -615,16 +619,19 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  _currentStreet!.coveredRatio >= 0.99 ? Icons.check_circle : Icons.flag_circle,
+                                  _currentStreet!.coveredRatio >= 0.995 ? Icons.check_circle : Icons.flag_circle,
                                   color: Colors.white,
                                   size: 16,
                                 ),
                                 const SizedBox(width: 6),
-                                Text(
-                                  _currentStreet!.coveredRatio >= 0.99
-                                      ? '${_currentStreet!.streetName} — Completed (100%)!'
-                                      : '${_currentStreet!.streetName} — Almost done (${(_currentStreet!.coveredRatio * 100).round()}%, ${_currentStreet!.remainingLengthM.round()} m left)',
-                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                Flexible(
+                                  child: Text(
+                                    _currentStreet!.coveredRatio >= 0.995
+                                        ? '${_currentStreet!.streetName} — Completed (100%)!'
+                                        : '${_currentStreet!.streetName} — Almost done (${(_currentStreet!.coveredRatio * 100).round()}%, ${_currentStreet!.remainingLengthM.round()} m left)',
+                                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ],
                             ),
@@ -781,7 +788,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
     );
   }
   List<StreetCoverage> get _visibleNearbyStreets {
-    final incomplete = _nearbyStreets.where((s) => s.coveredRatio < 0.99).toList();
+    final incomplete = _nearbyStreets.where((s) => s.coveredRatio < 0.995).toList();
     incomplete.sort((a, b) => b.coveredRatio.compareTo(a.coveredRatio));
     return incomplete;
   }
