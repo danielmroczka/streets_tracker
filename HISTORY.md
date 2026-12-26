@@ -578,3 +578,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-27 — Scope All Route Optimizer Coverage Joins by `user_id`
 - **Root cause:** After fixing `complete_city` islands/penalties, live Kraków still stopped at `80.3% (2242 / 2791)` despite connecting all 69 disconnected islands. All 5 `street_coverage` joins in `RouteOptimizerService.kt` lacked `AND sc.user_id = ?`, causing rows from both `daniel` (`id=1`) and `strava` (`id=3`) to duplicate `GraphSegment` lengths and halve computed street completion ratios.
 - **Fix (`RouteOptimizerService.kt`, `RouteController.kt`):** Passed `AuthRequestHelper.currentUser(request)?.id ?: 1L` through `/optimize`, `/optimize/stream`, `/optimize/gpx`, `/walked-segments`, and `/evaluate`; added `AND sc.user_id = ?` to `cityIncompleteCount`, `getWalkedSegmentsNear`, `evaluateRoute`, `loadAllSegmentsForCity`, and `loadSegmentsNear`; included `u:$userId` in `segmentCache` keys; and logged a diagnostic warning with sample missing street names if `complete_city` ever finishes below `100%`.
+
+## 2026-12-27 — Route Disconnected `complete_city` Islands via Valhalla Pedestrian Paths
+- Live Kraków jumped to **`99.6% (589 → 2781 / 2791)`** after fixing `user_id` scoping, with 65 disconnected street islands previously drawn as straight-line red connectors over rivers/fields.
+- Updated `jumpToNearestDisconnectedUncovered()` in `RouteOptimizerService.kt` to route disconnected island jumps via `ValhallaMapMatchingService.routePedestrian(...)` (with lazy tile availability check and honest straight-line fallback warning only when Valhalla is unavailable).
+- Added unit test verifying Valhalla intermediate pedestrian path points are used when bridging disconnected islands.

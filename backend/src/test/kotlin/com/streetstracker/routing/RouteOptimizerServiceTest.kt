@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyDouble
+import org.mockito.ArgumentMatchers.anyList
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
@@ -645,5 +646,40 @@ class RouteOptimizerServiceTest {
         assertTrue(result.completedStreets.contains("Far Island St"), "Far Island St missing: ${result.completedStreets}")
         assertEquals(3, result.completedStreets.size)
         assertTrue(result.warnings.any { it.contains("disconnected") })
+    }
+
+    @Test
+    fun `complete_city routes disconnected island jumps along Valhalla pedestrian path when available`() {
+        val valhalla = mock(com.streetstracker.coverage.ValhallaMapMatchingService::class.java)
+        val curvedPath = listOf(
+            TrackPoint(50.032, 19.820),
+            TrackPoint(50.035, 19.825),
+            TrackPoint(50.040, 19.828),
+            TrackPoint(50.045, 19.830)
+        )
+        `when`(valhalla.hasTilesAt(anyDouble(), anyDouble())).thenReturn(true)
+        `when`(valhalla.routePedestrian(anyList())).thenReturn(curvedPath)
+
+        val valhallaService = RouteOptimizerService(
+            jdbcTemplate = JdbcTemplate(),
+            objectMapper = ObjectMapper(),
+            valhallaMapMatchingService = valhalla
+        )
+        val segments = listOf(
+            GraphSegment(1L, "Island A", 200.0, 0.0, listOf(TrackPoint(50.030, 19.820), TrackPoint(50.032, 19.820))),
+            GraphSegment(2L, "Island B", 200.0, 0.0, listOf(TrackPoint(50.045, 19.830), TrackPoint(50.047, 19.830)))
+        )
+
+        val result = valhallaService.optimizeFromSegments(
+            segments = segments,
+            startLat = 50.030,
+            startLon = 19.820,
+            targetKm = 1.0,
+            mode = "complete_city"
+        )
+
+        assertEquals(2, result.completedStreets.size)
+        assertTrue(result.points.contains(TrackPoint(50.035, 19.825)), "Expected Valhalla intermediate point")
+        assertTrue(result.warnings.any { it.contains("Valhalla pedestrian paths") })
     }
 }

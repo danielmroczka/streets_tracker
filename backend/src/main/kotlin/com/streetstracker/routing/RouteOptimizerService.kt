@@ -741,6 +741,9 @@ class RouteOptimizerService(
         var localRingM = 200.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
         var disconnectedJumps = 0
+        var valhallaRoutedJumps = 0
+        var straightLineJumps = 0
+        var valhallaAvailable: Boolean? = if (isCompleteCityMode && valhallaMapMatchingService != null) null else false
 
         val completedStreetSet = mutableSetOf<String>()
         val streetTotalUncovered = mutableMapOf<String, Double>()
@@ -863,17 +866,33 @@ class RouteOptimizerService(
             val destKey = bestNodeKey ?: return false
             val destNode = nodes[destKey] ?: return false
             val firstEdge = bestEdge ?: return false
+            val curPt = TrackPoint(curNode.lat, curNode.lon)
+            val destPt = TrackPoint(destNode.lat, destNode.lon)
+            if (valhallaAvailable == null) {
+                valhallaAvailable = runCatching {
+                    valhallaMapMatchingService?.hasTilesAt(curPt.lat, curPt.lon) == true
+                }.getOrDefault(false)
+            }
+            val routedPoints = if (valhallaAvailable == true) {
+                runCatching {
+                    valhallaMapMatchingService?.routePedestrian(listOf(curPt, destPt))
+                }.getOrNull()
+            } else null
+            val useValhalla = routedPoints != null && routedPoints.size >= 2
+            val connectorPoints = if (useValhalla) routedPoints else listOf(curPt, destPt)
+            val connectorLengthM = if (useValhalla) polylineLengthMeters(connectorPoints) else bestDist
             val connectorEdge = GraphEdge(
                 segmentId = -1L - disconnectedJumps,
                 streetName = "",
                 from = currentKey,
                 to = destKey,
-                lengthM = bestDist,
+                lengthM = connectorLengthM,
                 coveredRatio = 1.0,
-                points = listOf(TrackPoint(curNode.lat, curNode.lon), TrackPoint(destNode.lat, destNode.lon)),
-                highway = "connector"
+                points = connectorPoints,
+                highway = if (useValhalla) "footway" else "connector"
             )
             disconnectedJumps++
+            if (useValhalla) valhallaRoutedJumps++ else straightLineJumps++
             recordEdge(connectorEdge)
             recordEdge(firstEdge)
             return true
@@ -1034,11 +1053,16 @@ class RouteOptimizerService(
             graphStreetPreCoveredM = streetGraphPreCoveredM,
             adjacency = adjacency
         )
-        return if (disconnectedJumps > 0) {
-            built.copy(
-                warnings = built.warnings +
-                    "Connected $disconnectedJumps disconnected street island(s) via straight-line link to reach 100% city coverage."
-            )
+        val extraWarnings = buildList {
+            if (valhallaRoutedJumps > 0) {
+                add("Routed $valhallaRoutedJumps disconnected street island(s) via Valhalla pedestrian paths.")
+            }
+            if (straightLineJumps > 0) {
+                add("Connected $straightLineJumps disconnected street island(s) via straight-line fallback (Valhalla unavailable).")
+            }
+        }
+        return if (extraWarnings.isNotEmpty()) {
+            built.copy(warnings = built.warnings + extraWarnings)
         } else {
             built
         }
