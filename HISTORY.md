@@ -563,3 +563,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-27 — Complete City Progress Indicator in Route Optimizer
 - **Backend (`RouteOptimizerModels.kt`, `RouteOptimizerService.kt`):** Added optional `cityTotalStreets`, `cityCompletedBefore`, `cityCompletedAfter`, `cityProgressBeforePct`, and `cityProgressAfterPct` fields to `OptimalRouteDto`, computed for `complete_city` using the unified `>= 0.995` street-completion threshold.
 - **Frontend (`mobile/lib/route_planner_page.dart`):** Displayed a top-right `City: X% → Y% (before → after / total)` badge above `Walked roads` in `complete_city` mode (green when projected progress is `>= 99.95%`, amber warning otherwise).
+
+## 2026-12-27 — Route Planner Memory & Render Performance Improvements
+- Merged consecutive route segments sharing the same `(isRepetition, isDeadEndReturn)` style via `_mergeRouteSegments(...)` so CanvasKit renders dramatically fewer `Polyline` objects on large `complete_city` / `complete_radius` routes with identical visuals.
+- Capped `_routeHistory` to `_maxRouteHistory = 5` entries to stop unbounded retention of multi-MB JSON payloads in browser RAM.
+- Increased SSE chunk flush cadence from `120 ms` to `250 ms` and stopped quadratic full-list copying of `streamedPoints` during live route streaming.

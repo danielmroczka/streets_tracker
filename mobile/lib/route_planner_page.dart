@@ -700,11 +700,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                 }
               }
               final nowMs = DateTime.now().millisecondsSinceEpoch;
-              if (addedAny && nowMs - lastFlushMs >= 120) {
+              if (addedAny && nowMs - lastFlushMs >= 250) {
                 lastFlushMs = nowMs;
+                final merged = _mergeRouteSegments(streamedSegments);
                 setState(() {
-                  _routeSegments = List.of(streamedSegments);
-                  _routePoints = List.of(streamedPoints);
+                  _routeSegments = merged;
+                  _routePoints = streamedPoints.length <= 4000
+                      ? List.of(streamedPoints)
+                      : streamedPoints.sublist(streamedPoints.length - 4000);
                 });
               }
             } else if (currentEvent == 'done') {
@@ -738,6 +741,41 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         }
       }
     }
+  }
+
+  static const int _maxRouteHistory = 5;
+
+  /// Merges consecutive segments sharing the same style flags so CanvasKit
+  /// draws far fewer polylines on large city/radius routes with identical visuals.
+  List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})> _mergeRouteSegments(
+    List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})> raw,
+  ) {
+    if (raw.length <= 1) return raw;
+    final merged = <({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})>[];
+    var curPoints = List<LatLng>.of(raw.first.points);
+    var curRep = raw.first.isRepetition;
+    var curDead = raw.first.isDeadEndReturn;
+    for (int i = 1; i < raw.length; i++) {
+      final seg = raw[i];
+      if (seg.points.length < 2) continue;
+      if (seg.isRepetition == curRep &&
+          seg.isDeadEndReturn == curDead &&
+          curPoints.isNotEmpty &&
+          curPoints.last == seg.points.first) {
+        curPoints.addAll(seg.points.skip(1));
+      } else {
+        if (curPoints.length >= 2) {
+          merged.add((points: curPoints, isRepetition: curRep, isDeadEndReturn: curDead));
+        }
+        curPoints = List<LatLng>.of(seg.points);
+        curRep = seg.isRepetition;
+        curDead = seg.isDeadEndReturn;
+      }
+    }
+    if (curPoints.length >= 2) {
+      merged.add((points: curPoints, isRepetition: curRep, isDeadEndReturn: curDead));
+    }
+    return merged;
   }
 
   String _routeSignature(Map<String, dynamic> data) {
@@ -782,6 +820,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _routeHistory.removeRange(_historyIndex + 1, _routeHistory.length);
         }
         _routeHistory.add(data);
+        if (_routeHistory.length > _maxRouteHistory) {
+          _routeHistory.removeAt(0);
+        }
         _historyIndex = _routeHistory.length - 1;
       }
       _totalDistanceKm = (data['totalDistanceKm'] as num?)?.toDouble();
@@ -817,16 +858,18 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             return '${e['name']}||+$delta%';
           })
           .toList();
-      _routeSegments = (data['segments'] as List<dynamic>? ?? [])
-          .map((seg) => (
-                points: (seg['points'] as List<dynamic>? ?? [])
-                    .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
-                    .toList(),
-                isRepetition: seg['isRepetition'] == true,
-                isDeadEndReturn: seg['isDeadEndReturn'] == true,
-              ))
-          .where((seg) => seg.points.length >= 2)
-          .toList();
+      _routeSegments = _mergeRouteSegments(
+        (data['segments'] as List<dynamic>? ?? [])
+            .map((seg) => (
+                  points: (seg['points'] as List<dynamic>? ?? [])
+                      .map((p) => LatLng((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()))
+                      .toList(),
+                  isRepetition: seg['isRepetition'] == true,
+                  isDeadEndReturn: seg['isDeadEndReturn'] == true,
+                ))
+            .where((seg) => seg.points.length >= 2)
+            .toList(),
+      );
       _routePoints = points;
       final rawCenters = data['streetCenters'] as Map<String, dynamic>? ?? {};
       _streetCenters = rawCenters.map(
