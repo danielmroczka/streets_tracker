@@ -466,3 +466,20 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Scoped activities list/count/upload/LifeMap, city coverage summaries, and Admin Segments summary by authenticated `user_id`; added browser `AutofillGroup` support on `AuthPage`.
 - Added `docker-compose.native.yml` override, optimized JVM and GraalVM Dockerfiles (non-root user, healthcheck `wget`, Gradle dependency caching), and added Flutter/Dart rules to `AGENTS.md`.
 - Added `AuthFilterTest.kt` unit tests covering public allowlist, 401 rejection, and valid bearer token forwarding.
+
+## 2026-12-26 — Per-User Coverage SQL Fix, Complete Auth Headers Audit, Dynamic Build Time & Security Hardening
+- **Per-user coverage recalculation (`StreetCoverageService.kt`):**
+  - Updated `buildCoverageUpsertSql` to group by `act.user_id` and upsert on `ON CONFLICT (user_id, segment_id)` (matching `V12__street_coverage_per_user.sql`), resolving `bad SQL grammar` errors on every recalc chunk.
+  - Wrapped the cosmetic `currentRecalcCity` lookup in `runCatching { ... }.getOrNull()` so transient Postgres I/O disconnects no longer abort the entire recalculation job.
+- **Auth header coverage across Flutter Web/mobile:**
+  - Wired `AuthState.authHeaders()` into `cities_page.dart` (`/cities/discover`, `/cities/discover/status`, `/coverage/recalculate`, `/coverage/status`, `/coverage/stop`), `admin_page.dart` (all remaining button actions), `route_planner_page.dart` (`/routes/optimize`, `/routes/optimize/stream`, `/routes/learning/*`, `/routes/evaluate`, `/routes/cities-near`, walked roads overlay), `city_map_page.dart` (tracks & `/cities/{id}/timeline`), `street_check_page.dart`, and `ApiClient.getJson()`.
+  - Added shared `mobile/lib/services/auth_http.dart` helpers (`authGet`, `authPost`, `authPut`, `authPatch`, `authDelete`).
+- **Dynamic OS-independent `BUILD_TIME` (`mobile/lib/main.dart`, `mobile/lib/app_config.dart`, `mobile/tool/run_web.dart`):**
+  - Displayed `appBuildTime` under `v$appVersion` in the bottom-left `NavigationRail` using `FittedBox(fit: BoxFit.scaleDown)` with tooltip.
+  - Replaced hardcoded timestamp default with `'dev'` and added cross-platform `dart run tool/run_web.dart` launcher injecting `BUILD_TIME` automatically.
+- **Users `last_login_at`, Strava isolation & Route heuristic:**
+  - Added `V15__users_last_login_at.sql` and updated `AuthService.kt` + `AdminPage` (`Users` tab) to persist and display `Last login` timestamps.
+  - Scoped `StravaSyncService.kt` `file_hash` duplicate checks and inserts by `user_id`.
+  - Scaled `finishInRingBonus` in `LocalStrategy` (`RouteModeStrategy.kt`) by `streetRemainingUncoveredM` and closed remaining `PLAN.md` items.
+- **Security hardening:**
+  - Capped `PasswordHasher.verify()` iterations (`MAX_ITERATIONS = 2_000_000`), added `Cache-Control: no-store` / `Pragma: no-cache` on `AuthFilter` `401` responses, and reused `AuthRequestHelper.currentUser(request)` inside `AdminUsersController.requireAdmin`.
