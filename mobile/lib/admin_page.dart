@@ -598,82 +598,144 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Data Maintenance',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                setState(() => _statusMessage = 'Merging duplicate cities... Please wait.');
+                                try {
+                                  final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'), headers: AuthState.authHeaders());
+                                  if (!mounted) return;
+                                  if (res.statusCode == 200) {
+                                    final data = jsonDecode(res.body) as Map<String, dynamic>;
+                                    setState(() => _statusMessage = 'Merged ${data['merged'] ?? 0} duplicate cities.');
+                                  } else {
+                                    setState(() => _statusMessage = 'Merge duplicate cities failed (HTTP ${res.statusCode}).');
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    setState(() => _statusMessage = 'Error merging duplicate cities: $e');
+                                  }
+                                }
+                              },
+                              icon: const Icon(Icons.merge_type),
+                              label: const Text('Merge Duplicate Cities'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _openDuplicateActivitiesDialog,
+                              icon: const Icon(Icons.find_replace),
+                              label: const Text('Find Duplicate Activities'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                setState(() => _statusMessage = 'Backfilling generic activity names... Please wait.');
+                                try {
+                                  final res = await http.post(
+                                    Uri.parse('${widget.apiBaseUrl}/admin/activities/backfill-names'),
+                                    headers: AuthState.authHeaders(),
+                                  );
+                                  if (!mounted) return;
+                                  if (res.statusCode == 200) {
+                                    final data = jsonDecode(res.body) as Map<String, dynamic>;
+                                    setState(() => _statusMessage = 'Updated ${data['updated'] ?? 0} / ${data['scanned'] ?? 0} generic activity names.');
+                                  } else {
+                                    setState(() => _statusMessage = 'Backfill activity names failed (HTTP ${res.statusCode}).');
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    setState(() => _statusMessage = 'Error backfilling activity names: $e');
+                                  }
+                                }
+                              },
+                              icon: const Icon(Icons.auto_fix_high),
+                              label: const Text('Backfill Activity Names'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        setState(() => _statusMessage = 'Merging duplicate cities... Please wait.');
-                        try {
-                          final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/cities/merge-duplicates'), headers: AuthState.authHeaders());
-                          if (!mounted) return;
-                          if (res.statusCode == 200) {
-                            final data = jsonDecode(res.body) as Map<String, dynamic>;
-                            setState(() => _statusMessage = 'Merged ${data['merged'] ?? 0} duplicate cities.');
-                          } else {
-                            setState(() => _statusMessage = 'Merge duplicate cities failed (HTTP ${res.statusCode}).');
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            setState(() => _statusMessage = 'Error merging duplicate cities: $e');
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.merge_type),
-                      label: const Text('Merge Duplicate Cities'),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Diagnostics & Statistics',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _openLogsDialog,
+                              icon: const Icon(Icons.article_outlined),
+                              label: const Text('View Server Logs'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _openCityAnomaliesDialog,
+                              icon: const Icon(Icons.warning_amber_outlined),
+                              label: const Text('City Boundary Anomalies'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _openStatsOverviewDialog,
+                              icon: const Icon(Icons.bar_chart),
+                              label: const Text('Stats & Streaks'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    OutlinedButton.icon(
-                      onPressed: _openLogsDialog,
-                      icon: const Icon(Icons.article_outlined),
-                      label: const Text('View Server Logs'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: Colors.red.withValues(alpha: 0.35)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.dangerous_outlined, color: Colors.red, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Danger Zone',
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.red,
+                                ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _confirmDeleteAllActivities,
+                          icon: const Icon(Icons.delete_forever, color: Colors.red),
+                          label: const Text('Delete All Activities', style: TextStyle(color: Colors.red)),
+                        ),
+                      ],
                     ),
-                    OutlinedButton.icon(
-                      onPressed: _openDuplicateActivitiesDialog,
-                      icon: const Icon(Icons.find_replace),
-                      label: const Text('Find Duplicate Activities'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _confirmDeleteAllActivities,
-                      icon: const Icon(Icons.delete_forever, color: Colors.red),
-                      label: const Text('Delete All Activities', style: TextStyle(color: Colors.red)),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        setState(() => _statusMessage = 'Backfilling generic activity names... Please wait.');
-                        try {
-                          final res = await http.post(
-                            Uri.parse('${widget.apiBaseUrl}/admin/activities/backfill-names'),
-                            headers: AuthState.authHeaders(),
-                          );
-                          if (!mounted) return;
-                          if (res.statusCode == 200) {
-                            final data = jsonDecode(res.body) as Map<String, dynamic>;
-                            setState(() => _statusMessage = 'Updated ${data['updated'] ?? 0} / ${data['scanned'] ?? 0} generic activity names.');
-                          } else {
-                            setState(() => _statusMessage = 'Backfill activity names failed (HTTP ${res.statusCode}).');
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            setState(() => _statusMessage = 'Error backfilling activity names: $e');
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.auto_fix_high),
-                      label: const Text('Backfill Activity Names'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _openCityAnomaliesDialog,
-                      icon: const Icon(Icons.warning_amber_outlined),
-                      label: const Text('City Boundary Anomalies'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _openStatsOverviewDialog,
-                      icon: const Icon(Icons.bar_chart),
-                      label: const Text('Stats & Streaks'),
-                    ),
-                  ],
+                  ),
                 ),
                 if (_mirrors.isNotEmpty) ...[
                   const SizedBox(height: 16),
