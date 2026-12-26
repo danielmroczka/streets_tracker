@@ -624,7 +624,7 @@ class RouteOptimizerServiceTest {
     }
 
     @Test
-    fun `complete_city reaches 100 percent across disconnected islands and near-done streets`() {
+    fun `complete_city completes near-done streets and never draws straight-line links when Valhalla is unavailable`() {
         val segments = listOf(
             // Island 1 near start
             GraphSegment(1L, "Near St", 200.0, 0.0, listOf(TrackPoint(50.030, 19.820), TrackPoint(50.032, 19.820))),
@@ -643,9 +643,9 @@ class RouteOptimizerServiceTest {
 
         assertTrue(result.completedStreets.contains("Near St"), "Near St missing: ${result.completedStreets}")
         assertTrue(result.completedStreets.contains("Almost Done St"), "Almost Done St (0.992) missing: ${result.completedStreets}")
-        assertTrue(result.completedStreets.contains("Far Island St"), "Far Island St missing: ${result.completedStreets}")
-        assertEquals(3, result.completedStreets.size)
-        assertTrue(result.warnings.any { it.contains("disconnected") })
+        assertTrue(!result.completedStreets.contains("Far Island St"), "Should not teleport to disconnected island without Valhalla")
+        assertTrue(result.points.none { it.lat >= 50.10 }, "Route must never contain straight-line jump to far island")
+        assertTrue(result.warnings.any { it.contains("No straight-line links") })
     }
 
     @Test

@@ -740,9 +740,8 @@ class RouteOptimizerService(
         val isLocalMode = normalizedMode == "local"
         var localRingM = 200.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
-        var disconnectedJumps = 0
         var valhallaRoutedJumps = 0
-        var straightLineJumps = 0
+        var unreachableIslands = 0
         var valhallaAvailable: Boolean? = if (isCompleteCityMode && valhallaMapMatchingService != null) null else false
 
         val completedStreetSet = mutableSetOf<String>()
@@ -878,21 +877,22 @@ class RouteOptimizerService(
                     valhallaMapMatchingService?.routePedestrian(listOf(curPt, destPt))
                 }.getOrNull()
             } else null
-            val useValhalla = routedPoints != null && routedPoints.size >= 2
-            val connectorPoints = if (useValhalla) routedPoints else listOf(curPt, destPt)
-            val connectorLengthM = if (useValhalla) polylineLengthMeters(connectorPoints) else bestDist
+            if (routedPoints == null || routedPoints.size < 2) {
+                // Never draw an unwalkable straight-line connector across rivers or buildings.
+                unreachableIslands++
+                return false
+            }
             val connectorEdge = GraphEdge(
-                segmentId = -1L - disconnectedJumps,
+                segmentId = -1L - valhallaRoutedJumps,
                 streetName = "",
                 from = currentKey,
                 to = destKey,
-                lengthM = connectorLengthM,
+                lengthM = polylineLengthMeters(routedPoints),
                 coveredRatio = 1.0,
-                points = connectorPoints,
-                highway = if (useValhalla) "footway" else "connector"
+                points = routedPoints,
+                highway = "footway"
             )
-            disconnectedJumps++
-            if (useValhalla) valhallaRoutedJumps++ else straightLineJumps++
+            valhallaRoutedJumps++
             recordEdge(connectorEdge)
             recordEdge(firstEdge)
             return true
@@ -1057,8 +1057,8 @@ class RouteOptimizerService(
             if (valhallaRoutedJumps > 0) {
                 add("Routed $valhallaRoutedJumps disconnected street island(s) via Valhalla pedestrian paths.")
             }
-            if (straightLineJumps > 0) {
-                add("Connected $straightLineJumps disconnected street island(s) via straight-line fallback (Valhalla unavailable).")
+            if (unreachableIslands > 0) {
+                add("Skipped disconnected street island(s) because no walkable path was available (Valhalla unavailable or missing route). No straight-line links were drawn.")
             }
         }
         return if (extraWarnings.isNotEmpty()) {

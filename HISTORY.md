@@ -583,3 +583,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Live Kraków jumped to **`99.6% (589 → 2781 / 2791)`** after fixing `user_id` scoping, with 65 disconnected street islands previously drawn as straight-line red connectors over rivers/fields.
 - Updated `jumpToNearestDisconnectedUncovered()` in `RouteOptimizerService.kt` to route disconnected island jumps via `ValhallaMapMatchingService.routePedestrian(...)` (with lazy tile availability check and honest straight-line fallback warning only when Valhalla is unavailable).
 - Added unit test verifying Valhalla intermediate pedestrian path points are used when bridging disconnected islands.
+
+## 2026-12-27 — Forbid Straight-Line Fallback Links in `complete_city`
+- Removed the straight-line fallback connector from `jumpToNearestDisconnectedUncovered()` in `RouteOptimizerService.kt`: disconnected street islands are now bridged **exclusively** via real Valhalla pedestrian paths; when Valhalla is unavailable, routing stops cleanly without drawing unwalkable lines and emits an honest warning.
+- Updated `RouteOptimizerServiceTest.kt` to enforce that no straight-line jump is emitted without Valhalla.
