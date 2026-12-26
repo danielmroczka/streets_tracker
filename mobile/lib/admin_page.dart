@@ -66,6 +66,7 @@ class _AdminPageState extends State<AdminPage> {
   final _routeSegmentLimitCtrl = TextEditingController(text: '12000');
   final _completeNMaxKmCtrl = TextEditingController(text: '150.0');
   final _approxBoundaryConcavityCtrl = TextEditingController(text: '0.75');
+  bool _batchStreamingImport = false;
 
   @override
   void initState() {
@@ -267,6 +268,7 @@ class _AdminPageState extends State<AdminPage> {
         _routeSegmentLimitCtrl.text = '${cfg['routeSegmentLimit'] ?? 12000}';
         _completeNMaxKmCtrl.text = '${cfg['completeNMaxKm'] ?? 150.0}';
         _approxBoundaryConcavityCtrl.text = '${cfg['approxBoundaryConcavity'] ?? 0.75}';
+        _batchStreamingImport = cfg['batchStreamingImport'] as bool? ?? false;
       }
     } catch (e) {
       if (mounted) setState(() => _statusMessage = 'Failed to load config: $e');
@@ -286,10 +288,11 @@ class _AdminPageState extends State<AdminPage> {
         'routeSegmentLimit': int.tryParse(_routeSegmentLimitCtrl.text.trim()) ?? 12000,
         'completeNMaxKm': double.tryParse(_completeNMaxKmCtrl.text.trim()) ?? 150.0,
         'approxBoundaryConcavity': double.tryParse(_approxBoundaryConcavityCtrl.text.trim()) ?? 0.75,
+        'batchStreamingImport': _batchStreamingImport,
       });
       final res = await http.put(
         Uri.parse('${widget.apiBaseUrl}/admin/config'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', ...AuthState.authHeaders()},
         body: body,
       );
       if (res.statusCode == 200 && mounted) {
@@ -1025,6 +1028,13 @@ class _AdminPageState extends State<AdminPage> {
                 _numField(_routeSegmentLimitCtrl, 'Route Graph Segment Limit (2000 - 50000)'),
                 _numField(_completeNMaxKmCtrl, 'Complete-N Mode Safety Cap km (10 - 500)'),
                 _numField(_approxBoundaryConcavityCtrl, 'Approx. City Boundary Concavity (0.5 tight - 1.0 convex)'),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Streaming ZIP Import'),
+                  subtitle: const Text('Unzip and process entries on the fly to save disk/RAM'),
+                  value: _batchStreamingImport,
+                  onChanged: (v) => setState(() => _batchStreamingImport = v),
+                ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _saveConfig,
