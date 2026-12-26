@@ -1,5 +1,5 @@
 # Stage 1: Build GraalVM Native Image executable
-FROM ghcr.io/graalvm/native-image-community:21 AS builder
+FROM ghcr.io/graalvm/native-image-community:25 AS builder
 WORKDIR /app
 
 RUN microdnf install -y findutils && microdnf clean all
