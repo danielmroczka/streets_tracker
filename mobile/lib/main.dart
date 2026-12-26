@@ -378,12 +378,19 @@ class _HomeShellState extends State<HomeShell> {
       if (res.statusCode == 200 && mounted) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final remoteBuild = (data['buildNumber'] as num?)?.toInt() ?? appBuildNumber;
-        if (remoteBuild > appBuildNumber) {
+        final apkAvailable = data['apkAvailable'] == true;
+        final remoteApkBuiltAt = DateTime.tryParse(data['apkBuiltAt']?.toString() ?? '');
+        final localBuiltAt = DateTime.tryParse(appBuildTime.replaceFirst(' ', 'T'));
+        final hasNewerApk = apkAvailable &&
+            remoteApkBuiltAt != null &&
+            localBuiltAt != null &&
+            remoteApkBuiltAt.isAfter(localBuiltAt.add(const Duration(minutes: 2)));
+        if (remoteBuild > appBuildNumber || hasNewerApk) {
           setState(() {
             _availableUpdate = (
               version: data['version']?.toString() ?? '',
               notes: data['releaseNotes']?.toString() ?? '',
-              apkAvailable: data['apkAvailable'] == true,
+              apkAvailable: apkAvailable,
               apkUrl: '$apiBaseUrl/app/android/latest.apk',
             );
           });
