@@ -14,6 +14,20 @@ class ReleaseNote {
 
 const List<ReleaseNote> appReleaseNotes = [
   ReleaseNote(
+    version: 'v0.9.1',
+    date: '2026-12-26',
+    title: 'Multi-User Authentication, Per-User Coverage & Security Hardening',
+    changes: [
+      'Added multi-user authentication with PBKDF2-HMAC-SHA256 password hashing (310,000 iterations), SHA-256-hashed session tokens, AuthFilter, AuthPage with autofill support, and Admin Users tab with persisted last_login_at.',
+      'Scoped activities, Strava sync, street coverage (V12 per-user PK), and duplicate hash checks (V14) per user.',
+      'Wired Authorization headers across all frontend pages/actions and added shared auth_http.dart helpers.',
+      'Fixed per-user coverage upsert SQL in StreetCoverageService and guarded recalc city-name lookups against transient DB disconnects.',
+      'Added dynamic OS-independent BUILD_TIME display via mobile/tool/run_web.dart.',
+      'Added per-user MCP tools (list_users, count_user_activities defaulting to userId=1) and refined LocalStrategy heuristic.',
+      'Hardened PasswordHasher iteration limits, AuthFilter no-store cache headers, and AdminUsersController request user reuse.',
+    ],
+  ),
+  ReleaseNote(
     version: 'v0.9.0',
     date: '2026-12-23',
     title: 'MCP Server, Sequential Import Pipeline, Valhalla City Border & Duplicate Tools',
