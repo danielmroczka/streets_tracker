@@ -483,3 +483,21 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Scaled `finishInRingBonus` in `LocalStrategy` (`RouteModeStrategy.kt`) by `streetRemainingUncoveredM` and closed remaining `PLAN.md` items.
 - **Security hardening:**
   - Capped `PasswordHasher.verify()` iterations (`MAX_ITERATIONS = 2_000_000`), added `Cache-Control: no-store` / `Pragma: no-cache` on `AuthFilter` `401` responses, and reused `AuthRequestHelper.currentUser(request)` inside `AdminUsersController.requireAdmin`.
+
+## 2026-12-26 — Release v0.9.1, Batch Import Overhaul, Per-User MCP Tools & Coverage Consistency
+- **Release `v0.9.1` (build `10`):**
+  - Bumped versions across `backend/build.gradle`, `AppVersionController.kt`, `mobile/pubspec.yaml`, `mobile/lib/app_config.dart`, and added `v0.9.1` notes to `mobile/lib/data/release_notes.dart`.
+  - Configured stable `archiveFileName = 'streets-tracker.jar'` for `bootJar` in `backend/build.gradle`.
+  - Documented GitHub Flow branching/release workflow in `AGENTS.md`.
+- **MCP per-user tools (`McpToolService.kt`, `ActivityService.kt`):**
+  - Added `list_users` and `count_user_activities` (supports `username`/`userId` defaulting to `userId = 1`, plus optional `year` or `from`/`to` date range).
+- **Batch Import performance, controls & diagnostics (`BatchUploadWatcherService.kt`, `ImportController.kt`, `batch_upload_page.dart`):**
+  - Added parallel file parsing on bounded virtual threads (`Semaphore(8)`), chronological sorting, and per-user `HashSet<String>` preload of existing `file_hash` values.
+  - Added `OTHER`/missing activity heuristic (`< 25 km`, avg speed `< 6 km/h` incl. pauses) with `WARN` logging, `endedAt` extraction in both `GpxParser.kt` and `TcxParser.kt`, and detailed rejection diagnostics (`distance`, `elapsed`, `avgSpeed`).
+  - Added live status counters (`Processing`, `Added`, `Ignored`, `Duplicated`), `Elapsed` + `Speed (act/s)`, and `Stop` button (`POST /api/v1/batch-upload/stop`).
+- **Consistency, Observability, Auth & UI polish:**
+  - Fixed `getCityCoverageSummaries` in `StreetCoverageService.kt` to aggregate coverage per street before counting `covered_streets` (`>= 0.995`), matching `CityMapPage`.
+  - Wired HTTP `401` and `5xx` recording into `AppAlertService` inside `RequestLoggingFilter.kt`.
+  - Grouped **Admin → Tasks & Logs** actions into **Data Maintenance**, **Diagnostics & Statistics**, and **Danger Zone** cards; cleaned up APK button label.
+  - Cached `auth_user` on `login()`/`register()` and kept the session active across transient backend restarts/`5xx` in `auth_service.dart`.
+  - Enabled JaCoCo in `backend/build.gradle` and added unit tests in `ActivityTypeFilterTest.kt` and `mobile/test/auth_service_test.dart`.
