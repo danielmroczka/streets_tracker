@@ -1199,17 +1199,24 @@ class _AdminPageState extends State<AdminPage> {
                                       : 'APK not uploaded on server',
                                 ),
                               ),
-                              if (AuthState.currentUser.value?.isAdmin == true || AuthState.currentUser.value?.id == 1)
-                                FilledButton.icon(
-                                  onPressed: _apkBuilding ? null : _triggerApkBuild,
-                                icon: _apkBuilding
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
-                                      )
-                                    : const Icon(Icons.build, size: 18),
-                                label: Text(_apkBuilding ? 'Building APK...' : 'Build Android APK'),
+                              ValueListenableBuilder<AuthUser?>(
+                                valueListenable: AuthState.currentUser,
+                                builder: (_, user, _) {
+                                  if (user == null || (!user.isAdmin && user.id != 1)) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return FilledButton.icon(
+                                    onPressed: _apkBuilding ? null : _triggerApkBuild,
+                                    icon: _apkBuilding
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          )
+                                        : const Icon(Icons.build, size: 18),
+                                    label: Text(_apkBuilding ? 'Building APK...' : 'Build Android APK'),
+                                  );
+                                },
                               ),
                               OutlinedButton.icon(
                                 onPressed: _loadAppVersion,
