@@ -120,7 +120,10 @@ internal class CompleteStreetsStrategy : BaseRouteModeStrategy() {
             val remainingBonus = if (ctx.streetRemainingUncoveredM in 1.0..250.0) 800.0 else 0.0
             ratioBonus + remainingBonus
         } else 0.0
-        return streetCloseBonus + baseComponents(
+        val gainEfficiency = if (hasNewWork) {
+            (ctx.edge.uncoveredLengthM / ctx.edge.lengthM.coerceAtLeast(10.0)) * 600.0
+        } else 0.0
+        return streetCloseBonus + gainEfficiency + baseComponents(
             ctx = ctx,
             newRewardMultiplier = 3.0,
             nearCompletionBonusHigh = 1500.0,
@@ -142,7 +145,10 @@ internal class MinRepeatStrategy : BaseRouteModeStrategy() {
         val freshBonus = if (!ctx.alreadyInRoute && edge.coveredRatio < 0.1 && edge.uncoveredLengthM > 0.0) {
             600.0
         } else 0.0
-        return freshBonus + baseComponents(
+        val gainEfficiency = if (!ctx.alreadyInRoute && edge.uncoveredLengthM > 0.0) {
+            (edge.uncoveredLengthM / edge.lengthM.coerceAtLeast(10.0)) * 450.0
+        } else 0.0
+        return freshBonus + gainEfficiency + baseComponents(
             ctx = ctx,
             newRewardMultiplier = 3.0,
             nearCompletionBonusHigh = 0.0,
@@ -225,7 +231,12 @@ internal class PointToPointStrategy : BaseRouteModeStrategy() {
             val progressRatio = (ctx.nextDist / ctx.effectiveMaxBudgetM).coerceIn(0.0, 1.0)
             val expectedRemaining = totalStartToEnd * (1.0 - progressRatio)
             val pacingPenalty = (ctx.returnDist - expectedRemaining).coerceAtLeast(0.0) * 0.35 * detourScale
-            localDetour * 2.2 * detourScale + pacingPenalty
+            // QualityRatio from s-t AOP / ILS* (Souffriau et al. 2011; Vansteenwegen et al. 2011):
+            // reward edges that yield high marginal coverage per extra detour meter when slack exists.
+            val qualityRatioBonus = if (!ctx.alreadyInRoute && ctx.edge.uncoveredLengthM > 0.0 && slackRatio > 0.08) {
+                (ctx.edge.uncoveredLengthM / (localDetour + 25.0)) * 220.0 * slackRatio
+            } else 0.0
+            localDetour * 2.2 * detourScale + pacingPenalty - qualityRatioBonus
         } else 0.0
         return base - detourPenalty
     }
