@@ -31,6 +31,7 @@ class AuthState {
   AuthState._();
 
   static const _tokenKey = 'auth_token';
+  static const _userKey = 'auth_user';
   static final ValueNotifier<AuthUser?> currentUser = ValueNotifier<AuthUser?>(null);
   static String? token;
 
@@ -41,6 +42,20 @@ class AuthState {
       headers['Authorization'] = 'Bearer $t';
     }
     return headers;
+  }
+
+  static void _saveCachedUser(Map<String, dynamic> userJson) {
+    savePref(_userKey, jsonEncode(userJson));
+  }
+
+  static void _restoreCachedUser(String savedToken) {
+    final raw = loadPref(_userKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final body = jsonDecode(raw) as Map<String, dynamic>;
+      token = savedToken;
+      currentUser.value = AuthUser.fromJson(body);
+    } catch (_) {}
   }
 
   static Future<void> restoreSession() async {
@@ -57,11 +72,19 @@ class AuthState {
         final body = jsonDecode(res.body) as Map<String, dynamic>;
         token = saved;
         currentUser.value = AuthUser.fromJson(body);
-      } else {
+        _saveCachedUser(body);
+      } else if (res.statusCode == 401) {
         savePref(_tokenKey, '');
+        savePref(_userKey, '');
+        token = null;
+        currentUser.value = null;
+      } else {
+        // Backend restarting / 5xx — keep last logged-in user
+        _restoreCachedUser(saved);
       }
     } catch (_) {
-      // Keep saved token for retry when backend is temporarily unreachable
+      // Backend temporarily unreachable — keep last logged-in user
+      _restoreCachedUser(saved);
     }
   }
 
