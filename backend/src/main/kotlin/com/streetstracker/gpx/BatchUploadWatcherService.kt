@@ -29,6 +29,7 @@ data class BatchUploadStatusDto(
     val completedCount: Int,
     val ignoredCount: Int = 0,
     val duplicatedCount: Int = 0,
+    val addedCount: Int = 0,
     val errorCount: Int,
     val lastProcessedFile: String?,
     val lastError: String?,
@@ -56,6 +57,7 @@ class BatchUploadWatcherService(
     private val batchProcessing = AtomicInteger(0)
     private val batchIgnored = AtomicInteger(0)
     private val batchDuplicated = AtomicInteger(0)
+    private val batchAdded = AtomicInteger(0)
     private val currentBatchUserId = java.util.concurrent.atomic.AtomicLong(1L)
 
     fun setBatchUserId(userId: Long) {
@@ -94,6 +96,7 @@ class BatchUploadWatcherService(
             completedCount = batchCompleted.get(),
             ignoredCount = batchIgnored.get(),
             duplicatedCount = batchDuplicated.get(),
+            addedCount = batchAdded.get(),
             errorCount = batchErrors.get(),
             lastProcessedFile = lastProcessedFile,
             lastError = lastError,
@@ -117,6 +120,7 @@ class BatchUploadWatcherService(
         batchCompleted.set(0)
         batchIgnored.set(0)
         batchDuplicated.set(0)
+        batchAdded.set(0)
         batchErrors.set(0)
         lastProcessedFile = null
         lastError = null
@@ -195,6 +199,7 @@ class BatchUploadWatcherService(
         batchCompleted.set(0)
         batchIgnored.set(0)
         batchDuplicated.set(0)
+        batchAdded.set(0)
         batchErrors.set(0)
         lastError = null
         recentErrors.clear()
@@ -378,7 +383,10 @@ class BatchUploadWatcherService(
                         wkt,
                         currentBatchUserId.get()
                     )
-                    if (insertedId != null) importedIds.add(insertedId)
+                    if (insertedId != null) {
+                        importedIds.add(insertedId)
+                        batchAdded.incrementAndGet()
+                    }
                     }
                 }
 

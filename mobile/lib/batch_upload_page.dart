@@ -27,6 +27,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
   int _completed = 0;
   int _ignored = 0;
   int _duplicated = 0;
+  int _added = 0;
   int _errorCount = 0;
   String? _lastFile;
   String? _lastError;
@@ -86,6 +87,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
       _completed = (data['completedCount'] as num?)?.toInt() ?? 0;
       _ignored = (data['ignoredCount'] as num?)?.toInt() ?? 0;
       _duplicated = (data['duplicatedCount'] as num?)?.toInt() ?? 0;
+      _added = (data['addedCount'] as num?)?.toInt() ?? 0;
       _errorCount = (data['errorCount'] as num?)?.toInt() ?? 0;
       _lastFile = data['lastProcessedFile'] as String?;
       _lastError = data['lastError'] as String?;
@@ -259,7 +261,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                   ],
                   const SizedBox(height: 8),
                   Text(
-                    'Pending: $_pending • Processing: $_processing • Completed: $_completed • Ignored: $_ignored • Duplicated: $_duplicated • Errors: $_errorCount',
+                    'Pending: $_pending • Processing: $_processing • Completed: $_completed • Added: $_added • Ignored: $_ignored • Duplicated: $_duplicated • Errors: $_errorCount',
                   ),
                   Text('Disk usage: ${(_diskUsageBytes / (1024 * 1024)).toStringAsFixed(2)} MB'),
                   if (_lastFile != null) Text('Last file: $_lastFile'),
