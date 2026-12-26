@@ -25,7 +25,10 @@ data class BatchUploadStatusDto(
     val running: Boolean,
     val uploadDir: String,
     val pendingCount: Int,
+    val processingCount: Int = 0,
     val completedCount: Int,
+    val ignoredCount: Int = 0,
+    val duplicatedCount: Int = 0,
     val errorCount: Int,
     val lastProcessedFile: String?,
     val lastError: String?,
@@ -50,6 +53,9 @@ class BatchUploadWatcherService(
     private val running = AtomicBoolean(false)
     private val batchTotal = AtomicInteger(0)
     private val batchCompleted = AtomicInteger(0)
+    private val batchProcessing = AtomicInteger(0)
+    private val batchIgnored = AtomicInteger(0)
+    private val batchDuplicated = AtomicInteger(0)
     private val currentBatchUserId = java.util.concurrent.atomic.AtomicLong(1L)
 
     fun setBatchUserId(userId: Long) {
@@ -84,7 +90,10 @@ class BatchUploadWatcherService(
             running = running.get(),
             uploadDir = uploadDir.toString(),
             pendingCount = countGpxFiles(uploadDir),
+            processingCount = batchProcessing.get(),
             completedCount = batchCompleted.get(),
+            ignoredCount = batchIgnored.get(),
+            duplicatedCount = batchDuplicated.get(),
             errorCount = batchErrors.get(),
             lastProcessedFile = lastProcessedFile,
             lastError = lastError,
@@ -104,7 +113,10 @@ class BatchUploadWatcherService(
             }
         }
         batchTotal.set(0)
+        batchProcessing.set(0)
         batchCompleted.set(0)
+        batchIgnored.set(0)
+        batchDuplicated.set(0)
         batchErrors.set(0)
         lastProcessedFile = null
         lastError = null
@@ -179,7 +191,10 @@ class BatchUploadWatcherService(
 
         // Reset counters at the start of each new batch run
         batchTotal.set(files.size)
+        batchProcessing.set(0)
         batchCompleted.set(0)
+        batchIgnored.set(0)
+        batchDuplicated.set(0)
         batchErrors.set(0)
         lastError = null
         recentErrors.clear()
