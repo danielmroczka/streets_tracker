@@ -104,7 +104,9 @@ class AuthState {
       if (newToken != null && newToken.isNotEmpty) {
         savePref(_tokenKey, newToken);
       }
-      currentUser.value = AuthUser.fromJson(body['user'] as Map<String, dynamic>);
+      final userJson = body['user'] as Map<String, dynamic>;
+      _saveCachedUser(userJson);
+      currentUser.value = AuthUser.fromJson(userJson);
       return null;
     } catch (e) {
       return 'Connection error: $e';
@@ -127,7 +129,9 @@ class AuthState {
       if (newToken != null && newToken.isNotEmpty) {
         savePref(_tokenKey, newToken);
       }
-      currentUser.value = AuthUser.fromJson(body['user'] as Map<String, dynamic>);
+      final userJson = body['user'] as Map<String, dynamic>;
+      _saveCachedUser(userJson);
+      currentUser.value = AuthUser.fromJson(userJson);
       return null;
     } catch (e) {
       return 'Connection error: $e';
