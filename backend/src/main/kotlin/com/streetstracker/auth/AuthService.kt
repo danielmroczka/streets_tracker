@@ -23,7 +23,9 @@ data class UserDto(
     val role: String,
     val enabled: Boolean,
     val createdAt: String,
-    val lastLoginAt: String? = null
+    val lastLoginAt: String? = null,
+    val activitiesCount: Long = 0L,
+    val storageBytes: Long = 0L
 )
 
 data class AuthResponseDto(
@@ -163,7 +165,20 @@ class AuthService(
     }
 
     fun listUsers(): List<UserDto> = jdbcTemplate.query(
-        "SELECT id, username, role, enabled, created_at, last_login_at FROM users ORDER BY id ASC"
+        """
+        SELECT u.id, u.username, u.role, u.enabled, u.created_at, u.last_login_at,
+               COALESCE(a.cnt, 0) AS activities_count,
+               COALESCE(a.bytes, 0) AS storage_bytes
+        FROM users u
+        LEFT JOIN (
+            SELECT user_id,
+                   COUNT(*) AS cnt,
+                   COALESCE(SUM(pg_column_size(act.*)), 0) AS bytes
+            FROM activities act
+            GROUP BY user_id
+        ) a ON a.user_id = u.id
+        ORDER BY u.id ASC
+        """.trimIndent()
     ) { rs, _ ->
         UserDto(
             id = rs.getLong("id"),
@@ -171,7 +186,9 @@ class AuthService(
             role = rs.getString("role"),
             enabled = rs.getBoolean("enabled"),
             createdAt = rs.getTimestamp("created_at").toInstant().toString(),
-            lastLoginAt = rs.getTimestamp("last_login_at")?.toInstant()?.toString()
+            lastLoginAt = rs.getTimestamp("last_login_at")?.toInstant()?.toString(),
+            activitiesCount = rs.getLong("activities_count"),
+            storageBytes = rs.getLong("storage_bytes")
         )
     }
 

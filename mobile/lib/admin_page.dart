@@ -2188,6 +2188,11 @@ class _UsersTabState extends State<_UsersTab> {
         final username = u['username']?.toString() ?? '';
         final role = u['role']?.toString() ?? 'USER';
         final enabled = u['enabled'] as bool? ?? true;
+        final activitiesCount = (u['activitiesCount'] as num?)?.toInt() ?? 0;
+        final storageBytes = (u['storageBytes'] as num?)?.toInt() ?? 0;
+        final storageLabel = storageBytes >= 1024 * 1024
+            ? '${(storageBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
+            : '${(storageBytes / 1024).toStringAsFixed(0)} KB';
         final lastLoginRaw = u['lastLoginAt']?.toString();
         String lastLoginLabel = 'Never';
         if (lastLoginRaw != null && lastLoginRaw.isNotEmpty) {
@@ -2206,7 +2211,7 @@ class _UsersTabState extends State<_UsersTab> {
           ),
           title: Text(username),
           subtitle: Text(
-            'ID: $id • $role • ${enabled ? "Enabled" : "Disabled"} • Last login: $lastLoginLabel',
+            'ID: $id • $role • ${enabled ? "Enabled" : "Disabled"} • Activities: $activitiesCount (~$storageLabel) • Last login: $lastLoginLabel',
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
