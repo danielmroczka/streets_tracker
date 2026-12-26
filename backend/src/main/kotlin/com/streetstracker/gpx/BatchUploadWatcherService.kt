@@ -219,6 +219,12 @@ class BatchUploadWatcherService(
         }.sortedBy { it.sortTime }
 
         val importedIds = mutableListOf<Long>()
+        val batchUserId = currentBatchUserId.get()
+        val existingHashes = jdbcTemplate.queryForList(
+            "SELECT file_hash FROM activities WHERE user_id = ? AND started_at IS NOT NULL",
+            String::class.java,
+            batchUserId
+        ).toHashSet()
         for (candidate in candidates) {
             val file = candidate.path
             val parsed = candidate.parsed
@@ -249,12 +255,7 @@ class BatchUploadWatcherService(
 
             runCatching {
                 val hash = sha256Hex(candidate.bytes)
-                val exists = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND user_id = ? AND started_at IS NOT NULL",
-                    Int::class.java,
-                    hash,
-                    currentBatchUserId.get()
-                ) ?: 0
+                val exists = if (hash in existingHashes) 1 else 0
 
                 var rejectDetails: String? = null
                 val resolvedType = if (ActivityTypeFilter.isAllowed(parsed.activityType)) {
