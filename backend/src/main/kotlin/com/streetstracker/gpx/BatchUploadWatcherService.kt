@@ -244,9 +244,11 @@ class BatchUploadWatcherService(
         val parsePermits = java.util.concurrent.Semaphore(maxParsers)
         val candidates = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor().use { pool ->
             files.map { file ->
-                pool.submit<CandidateFile> {
+                pool.submit<CandidateFile?> {
+                    if (stopRequested.get()) return@submit null
                     parsePermits.acquire()
                     try {
+                        if (stopRequested.get()) return@submit null
                         val bytes = Files.readAllBytes(file)
                         val lower = file.fileName.toString().lowercase()
                         val parsed = runCatching {
@@ -281,7 +283,7 @@ class BatchUploadWatcherService(
                         parsePermits.release()
                     }
                 }
-            }.map { it.get() }
+            }.mapNotNull { it.get() }
         }.sortedBy { it.sortTime }
 
         val importedIds = mutableListOf<Long>()
