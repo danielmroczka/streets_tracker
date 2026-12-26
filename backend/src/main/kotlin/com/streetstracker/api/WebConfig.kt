@@ -9,7 +9,7 @@ class WebConfig : WebMvcConfigurer {
     override fun addCorsMappings(registry: CorsRegistry) {
         registry.addMapping("/api/**")
             .allowedOriginPatterns("*")
-            .allowedMethods("GET", "POST", "DELETE", "PUT", "OPTIONS")
+            .allowedMethods("GET", "POST", "PATCH", "DELETE", "PUT", "OPTIONS")
             .allowedHeaders("*")
     }
 }
