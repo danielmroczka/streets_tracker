@@ -75,12 +75,30 @@ class ActivityService(
         }
     }
 
-    fun countActivities(userId: Long? = null): Long =
+    fun countActivities(userId: Long? = null, from: String? = null, to: String? = null): Long {
+        val clauses = mutableListOf<String>()
+        val params = mutableListOf<Any>()
         if (userId != null) {
-            jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities WHERE user_id = ?", Long::class.java, userId) ?: 0L
-        } else {
-            jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities", Long::class.java) ?: 0L
+            clauses.add("user_id = ?")
+            params.add(userId)
         }
+        val fromTs = from?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { Timestamp.from(java.time.LocalDate.parse(it.take(10)).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()) }.getOrNull()
+        }
+        val toTs = to?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { Timestamp.from(java.time.LocalDate.parse(it.take(10)).plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()) }.getOrNull()
+        }
+        if (fromTs != null) {
+            clauses.add("started_at >= ?")
+            params.add(fromTs)
+        }
+        if (toTs != null) {
+            clauses.add("started_at < ?")
+            params.add(toTs)
+        }
+        val where = if (clauses.isEmpty()) "" else " WHERE " + clauses.joinToString(" AND ")
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activities$where", Long::class.java, *params.toTypedArray()) ?: 0L
+    }
 
     fun listActivities(
         limit: Int = 200,

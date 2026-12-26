@@ -3,6 +3,7 @@ package com.streetstracker.mcp
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.admin.AppAlertService
 import com.streetstracker.admin.ImportPipelineService
+import com.streetstracker.auth.AuthService
 import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.gpx.ActivityService
 import com.streetstracker.gpx.BatchUploadWatcherService
@@ -26,6 +27,7 @@ class McpToolService(
     private val batchUploadWatcherService: BatchUploadWatcherService,
     private val appAlertService: AppAlertService,
     private val importPipelineService: ImportPipelineService,
+    private val authService: AuthService,
     private val objectMapper: ObjectMapper
 ) {
 
@@ -163,6 +165,28 @@ class McpToolService(
                 "type" to "object",
                 "properties" to emptyMap<String, Any>()
             )
+        ),
+        McpToolDefinition(
+            name = "list_users",
+            description = "Lists registered users (id, username, role, enabled, createdAt, lastLoginAt) without passwords or tokens.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to emptyMap<String, Any>()
+            )
+        ),
+        McpToolDefinition(
+            name = "count_user_activities",
+            description = "Returns the exact activity count for a specific user (by username or userId), optionally filtered by year or ISO-8601 from/to dates.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "username" to mapOf("type" to "string", "description" to "Username (case-insensitive)."),
+                    "userId" to mapOf("type" to "integer", "description" to "User ID (alternative to username)."),
+                    "year" to mapOf("type" to "integer", "description" to "Optional year filter (e.g. 2026)."),
+                    "from" to mapOf("type" to "string", "description" to "Optional start date (ISO-8601)."),
+                    "to" to mapOf("type" to "string", "description" to "Optional end date (ISO-8601).")
+                )
+            )
         )
     )
 
@@ -269,6 +293,33 @@ class McpToolService(
             val trimmedErrors = status.recentErrors.takeLast(20)
             toJsonResult(
                 status.copy(recentErrors = trimmedErrors)
+            )
+        }
+        "list_users" -> toJsonResult(authService.listUsers())
+        "count_user_activities" -> {
+            val explicitUserId = (arguments["userId"] as? Number)?.toLong()
+            val username = (arguments["username"] as? String)?.trim()
+            val users = authService.listUsers()
+            val user = when {
+                explicitUserId != null -> users.firstOrNull { it.id == explicitUserId }
+                !username.isNullOrEmpty() -> users.firstOrNull { it.username.equals(username, ignoreCase = true) }
+                else -> return McpToolResult.Error("Provide either username or userId")
+            } ?: return McpToolResult.Error("User not found")
+            val year = (arguments["year"] as? Number)?.toInt()
+            val from = (arguments["from"] as? String)?.trim()?.ifEmpty { null }
+                ?: year?.let { "$it-01-01" }
+            val to = (arguments["to"] as? String)?.trim()?.ifEmpty { null }
+                ?: year?.let { "$it-12-31" }
+            val count = activityService.countActivities(userId = user.id, from = from, to = to)
+            toJsonResult(
+                mapOf(
+                    "userId" to user.id,
+                    "username" to user.username,
+                    "year" to year,
+                    "from" to from,
+                    "to" to to,
+                    "count" to count
+                )
             )
         }
         else -> McpToolResult.Error("Unknown tool: $name")

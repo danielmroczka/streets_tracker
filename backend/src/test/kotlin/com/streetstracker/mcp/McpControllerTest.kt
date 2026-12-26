@@ -3,6 +3,7 @@ package com.streetstracker.mcp
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.streetstracker.admin.AppAlertService
 import com.streetstracker.admin.ImportPipelineService
+import com.streetstracker.auth.AuthService
 import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.gpx.ActivityService
 import com.streetstracker.gpx.BatchUploadStatusDto
@@ -23,12 +24,14 @@ class McpControllerTest {
     private val batchUploadWatcherService: BatchUploadWatcherService = mock(BatchUploadWatcherService::class.java)
     private val appAlertService: AppAlertService = AppAlertService()
     private val importPipelineService: ImportPipelineService = mock(ImportPipelineService::class.java)
+    private val authService: AuthService = mock(AuthService::class.java)
     private val toolService = McpToolService(
         streetCoverageService = streetCoverageService,
         activityService = activityService,
         batchUploadWatcherService = batchUploadWatcherService,
         appAlertService = appAlertService,
         importPipelineService = importPipelineService,
+        authService = authService,
         objectMapper = jacksonObjectMapper()
     )
     private val controller = McpController(toolService)
@@ -60,7 +63,9 @@ class McpControllerTest {
         assertTrue(tools.any { it.name == "get_recalculate_status" })
         assertTrue(tools.any { it.name == "get_pipeline_status" })
         assertTrue(tools.any { it.name == "get_recent_alerts" })
-        assertEquals(13, tools.size)
+        assertTrue(tools.any { it.name == "list_users" })
+        assertTrue(tools.any { it.name == "count_user_activities" })
+        assertEquals(15, tools.size)
     }
 
     @Test
