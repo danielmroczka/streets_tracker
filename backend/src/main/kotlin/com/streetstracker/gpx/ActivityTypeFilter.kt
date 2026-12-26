@@ -6,7 +6,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 object ActivityTypeFilter {
-    const val MAX_OTHER_DISTANCE_M = 50_000.0
+    const val MAX_OTHER_DISTANCE_M = 25_000.0
     const val MAX_OTHER_AVG_SPEED_KMH = 6.0
 
     private val allowedTypes = setOf(
