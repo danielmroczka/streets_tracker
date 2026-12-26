@@ -599,3 +599,6 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Removed all 65 disconnected-island connector jumps (both Valhalla pedestrian jumps and straight-line fallbacks) from both the `RuralPostmanSolver` fast path and greedy fallback loop in `RouteOptimizerService.kt`.
 - `complete_city` now stays strictly inside the connected `street_segments` graph reachable from `Start`, with zero synthetic/jump lines and a clear warning listing how many unreachable island streets were skipped.
 - Updated `RouteOptimizerServiceTest.kt` to enforce no jump connectors even when Valhalla is available.
+
+## 2026-12-27 — Visual Road-Type Breakdown Bar & Legend in Route Optimizer
+- Upgraded `_roadTypeBreakdown` in `mobile/lib/route_planner_page.dart` from plain gray pills to a color-coded proportional stacked bar plus tinted legend badges showing capitalized road type labels, bold `%`, `km` distance, tooltips, and an aggregated `Other` bucket summing to `100%`.

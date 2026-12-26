@@ -778,6 +778,158 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     return merged;
   }
 
+  Color _roadTypeColor(String type) => switch (type.toLowerCase()) {
+        'residential' => const Color(0xFF38BDF8),
+        'tertiary' || 'tertiary_link' => const Color(0xFF34D399),
+        'secondary' || 'secondary_link' => const Color(0xFFFBBF24),
+        'primary' || 'primary_link' || 'trunk' || 'trunk_link' => const Color(0xFFF87171),
+        'footway' || 'pedestrian' || 'steps' => const Color(0xFFA78BFA),
+        'path' || 'track' || 'bridleway' => const Color(0xFF4ADE80),
+        'cycleway' => const Color(0xFF22D3EE),
+        'service' || 'living_street' => const Color(0xFF94A3B8),
+        _ => const Color(0xFF64748B),
+      };
+
+  String _roadTypeLabel(String raw) {
+    final cleaned = raw.replaceAll('_', ' ').trim();
+    if (cleaned.isEmpty) return 'Other';
+    return cleaned[0].toUpperCase() + cleaned.substring(1);
+  }
+
+  Widget _buildRoadTypeBreakdown(BuildContext context) {
+    final entries = <({String type, String label, int pct, double km, Color color})>[];
+    final top = _roadTypeBreakdown.take(5).toList();
+    int sumPct = 0;
+    double sumKm = 0.0;
+    for (final item in top) {
+      final type = item['roadType']?.toString() ?? 'other';
+      final pct = (item['pct'] as num?)?.toInt() ?? 0;
+      final km = (item['lengthKm'] as num?)?.toDouble() ?? 0.0;
+      if (pct <= 0 && km <= 0.0) continue;
+      sumPct += pct;
+      sumKm += km;
+      entries.add((
+        type: type,
+        label: _roadTypeLabel(type),
+        pct: pct,
+        km: km,
+        color: _roadTypeColor(type),
+      ));
+    }
+    if (_roadTypeBreakdown.length > 5 || sumPct < 100) {
+      double extraKm = 0.0;
+      for (final item in _roadTypeBreakdown.skip(5)) {
+        extraKm += (item['lengthKm'] as num?)?.toDouble() ?? 0.0;
+      }
+      final remPct = (100 - sumPct).clamp(0, 100);
+      if (remPct > 0 || extraKm > 0.0) {
+        entries.add((
+          type: 'other',
+          label: 'Other',
+          pct: remPct,
+          km: extraKm > 0.0 ? extraKm : math.max(0.0, (_totalDistanceKm ?? sumKm) - sumKm),
+          color: _roadTypeColor('other'),
+        ));
+      }
+    }
+    if (entries.isEmpty) return const SizedBox.shrink();
+
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Icon(Icons.alt_route, size: 13, color: cs.onSurfaceVariant),
+            const SizedBox(width: 4),
+            Text(
+              'Road types',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.3,
+                  ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: SizedBox(
+            height: 8,
+            child: Row(
+              children: [
+                for (int i = 0; i < entries.length; i++)
+                  if (entries[i].pct > 0)
+                    Expanded(
+                      flex: entries[i].pct,
+                      child: Tooltip(
+                        message: '${entries[i].label}: ${entries[i].pct}% (${entries[i].km.toStringAsFixed(1)} km)',
+                        child: Container(
+                          margin: EdgeInsets.only(right: i == entries.length - 1 ? 0 : 1.5),
+                          color: entries[i].color,
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final e in entries)
+              Tooltip(
+                message: '${e.label}: ${e.km.toStringAsFixed(2)} km (${e.pct}%)',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: e.color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: e.color.withValues(alpha: 0.45), width: 0.8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(color: e.color, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        e.label,
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${e.pct}%',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: e.color,
+                        ),
+                      ),
+                      if (e.km >= 0.1) ...[
+                        const SizedBox(width: 3),
+                        Text(
+                          '${e.km >= 100 ? e.km.round() : e.km.toStringAsFixed(1)} km',
+                          style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   String _routeSignature(Map<String, dynamic> data) {
     final dist = ((data['totalDistanceKm'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(3);
     final cov = ((data['newCoverageRatio'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(4);
@@ -2260,28 +2412,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                       style: Theme.of(context).textTheme.bodySmall,
                                     ),
                                   ),
-                                if (_roadTypeBreakdown.isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Wrap(
-                                    spacing: 4,
-                                    runSpacing: 4,
-                                    children: _roadTypeBreakdown.take(5).map((item) {
-                                      final type = item['roadType']?.toString() ?? 'other';
-                                      final pct = (item['pct'] as num?)?.toInt() ?? 0;
-                                      return Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          '$type $pct%',
-                                          style: const TextStyle(fontSize: 10),
-                                        ),
-                                      );
-                                    }).toList(),
-                                  ),
-                                ],
+                                if (_roadTypeBreakdown.isNotEmpty)
+                                  _buildRoadTypeBreakdown(context),
                                 if (_routeHistory.length > 1) ...[
                                   const SizedBox(height: 8),
                                   DropdownButtonFormField<int>(
