@@ -479,10 +479,31 @@ class _HomeShellState extends State<HomeShell> {
                 );
               },
             ),
+            ValueListenableBuilder<AuthUser?>(
+              valueListenable: AuthState.currentUser,
+              builder: (_, user, _) {
+                if (user == null) return const SizedBox.shrink();
+                return ListTile(
+                  leading: Icon(
+                    user.isAdmin ? Icons.admin_panel_settings : Icons.person_outline,
+                  ),
+                  title: Text(user.username),
+                  subtitle: Text(user.role),
+                  trailing: IconButton(
+                    tooltip: 'Sign out',
+                    icon: const Icon(Icons.logout),
+                    onPressed: () {
+                      Navigator.pop(sheetCtx);
+                      AuthState.logout();
+                    },
+                  ),
+                );
+              },
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
-                'Streets Tracker v$appVersion',
+                'Streets Tracker v$appVersion ($appBuildTime)',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
