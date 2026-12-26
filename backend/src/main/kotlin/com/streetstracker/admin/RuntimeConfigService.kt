@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -20,7 +21,8 @@ data class RuntimeConfigDto(
     val routeMaxKm: Double = 50.0,
     val routeSegmentLimit: Int = 12000,
     val completeNMaxKm: Double = 150.0,
-    val approxBoundaryConcavity: Double = 0.75
+    val approxBoundaryConcavity: Double = 0.75,
+    val batchStreamingImport: Boolean = false
 )
 
 @Service
@@ -40,6 +42,7 @@ class RuntimeConfigService(
     private val routeSegmentLimit = AtomicInteger(12000)
     private val completeNMaxKm = AtomicReference(150.0)
     private val approxBoundaryConcavity = AtomicReference(0.75)
+    private val batchStreamingImport = AtomicBoolean(false)
 
     @PostConstruct
     fun loadFromDisk() {
@@ -65,6 +68,7 @@ class RuntimeConfigService(
         routeSegmentLimit.set(update.routeSegmentLimit.coerceIn(2000, 50000))
         completeNMaxKm.set(update.completeNMaxKm.coerceIn(10.0, 500.0))
         approxBoundaryConcavity.set(update.approxBoundaryConcavity.coerceIn(0.5, 1.0))
+        batchStreamingImport.set(update.batchStreamingImport)
     }
 
     fun getConfig(): RuntimeConfigDto = RuntimeConfigDto(
@@ -77,7 +81,8 @@ class RuntimeConfigService(
         routeMaxKm = routeMaxKm.get(),
         routeSegmentLimit = routeSegmentLimit.get(),
         completeNMaxKm = completeNMaxKm.get(),
-        approxBoundaryConcavity = approxBoundaryConcavity.get()
+        approxBoundaryConcavity = approxBoundaryConcavity.get(),
+        batchStreamingImport = batchStreamingImport.get()
     )
 
     fun updateConfig(update: RuntimeConfigDto): RuntimeConfigDto {
@@ -105,4 +110,5 @@ class RuntimeConfigService(
     fun getRouteSegmentLimit(): Int = routeSegmentLimit.get()
     fun getCompleteNMaxKm(): Double = completeNMaxKm.get()
     fun getApproxBoundaryConcavity(): Double = approxBoundaryConcavity.get()
+    fun isBatchStreamingImport(): Boolean = batchStreamingImport.get()
 }
