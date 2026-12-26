@@ -89,3 +89,10 @@ Before implementing a feature:
 - `docs/adr/` — Architecture Decision Records for major technical choices
 - `.editorconfig` — Consistent formatting across JVM and Dart
 - `docker-compose.yml` — Local PostgreSQL + PostGIS + optional pgAdmin/Valhalla/OSRM
+
+## 6. Branching & Release Workflow (GitHub Flow)
+- **`main`** is always deployable and represents the latest released/verified state.
+- For every new feature, fix, or refactor, create a short-lived descriptive branch from `main` (e.g., `feat/<topic>`, `fix/<topic>`, `chore/<topic>`).
+- Open a Pull Request into `main`; require CI checks (backend tests, `flutter analyze`, `flutter test`) and review before merging.
+- Tag releases directly on `main` using semantic versioning (`vX.Y.Z`) and publish release notes on GitHub.
+- Delete feature/fix branches after they are merged into `main`.
