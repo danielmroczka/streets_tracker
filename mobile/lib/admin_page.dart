@@ -152,7 +152,10 @@ class _AdminPageState extends State<AdminPage> {
       _apkBuildError = null;
     });
     try {
-      await http.post(Uri.parse('${widget.apiBaseUrl}/app/android/build'));
+      await http.post(
+        Uri.parse('${widget.apiBaseUrl}/app/android/build'),
+        headers: AuthState.authHeaders(),
+      );
       while (mounted) {
         await Future<void>.delayed(const Duration(seconds: 3));
         if (!mounted) return;
@@ -1196,8 +1199,9 @@ class _AdminPageState extends State<AdminPage> {
                                       : 'APK not uploaded on server',
                                 ),
                               ),
-                              FilledButton.icon(
-                                onPressed: _apkBuilding ? null : _triggerApkBuild,
+                              if (AuthState.currentUser.value?.isAdmin == true || AuthState.currentUser.value?.id == 1)
+                                FilledButton.icon(
+                                  onPressed: _apkBuilding ? null : _triggerApkBuild,
                                 icon: _apkBuilding
                                     ? const SizedBox(
                                         width: 16,

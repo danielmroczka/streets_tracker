@@ -81,10 +81,14 @@ class AppVersionController(
     }
 
     @org.springframework.web.bind.annotation.PostMapping("/android/build")
-    fun triggerApkBuild(): ApkBuildStatusDto {
+    fun triggerApkBuild(request: jakarta.servlet.http.HttpServletRequest): ResponseEntity<Any> {
+        val user = com.streetstracker.auth.AuthRequestHelper.currentUser(request)
+        if (user == null || (user.id != 1L && !user.role.equals("ADMIN", ignoreCase = true))) {
+            return ResponseEntity.status(403).body(mapOf("error" to "Admin access required"))
+        }
         if (!apkBuilding.compareAndSet(false, true)) {
             log.warn("APK build requested while another build is already running (version={} build={})", appVersion, buildNumber)
-            return ApkBuildStatusDto(running = true, lastError = lastBuildError.get())
+            return ResponseEntity.ok(ApkBuildStatusDto(running = true, lastError = lastBuildError.get()))
         }
         lastBuildError.set(null)
         val startedAtMs = System.currentTimeMillis()
@@ -117,7 +121,7 @@ class AppVersionController(
                 apkBuilding.set(false)
             }
         }
-        return ApkBuildStatusDto(running = true, lastError = null)
+        return ResponseEntity.ok(ApkBuildStatusDto(running = true, lastError = null))
     }
 
     @GetMapping("/android/build/status")
