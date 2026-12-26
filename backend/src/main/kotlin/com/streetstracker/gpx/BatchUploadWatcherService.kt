@@ -234,8 +234,14 @@ class BatchUploadWatcherService(
         lastError = null
         recentErrors.clear()
 
-        // Parse in parallel on virtual threads (bounded concurrency) and sort chronologically
-        val parsePermits = java.util.concurrent.Semaphore(8)
+        // Parse in parallel on virtual threads with concurrency scaled to available heap
+        val maxHeapMb = Runtime.getRuntime().maxMemory() / (1024 * 1024)
+        val maxParsers = when {
+            maxHeapMb < 512 -> 2
+            maxHeapMb < 2048 -> 4
+            else -> 8
+        }
+        val parsePermits = java.util.concurrent.Semaphore(maxParsers)
         val candidates = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor().use { pool ->
             files.map { file ->
                 pool.submit<CandidateFile> {
