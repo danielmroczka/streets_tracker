@@ -6,8 +6,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 object ActivityTypeFilter {
-    const val MAX_OTHER_DISTANCE_M = 25_000.0
+    const val MAX_OTHER_DISTANCE_M = 50_000.0
     const val MAX_OTHER_AVG_SPEED_KMH = 6.0
+    const val MAX_OTHER_P95_SPEED_KMH = 10.0
 
     private val allowedTypes = setOf(
         "walk",
@@ -32,11 +33,24 @@ object ActivityTypeFilter {
         return normalized.isNullOrEmpty() || normalized == "other"
     }
 
-    fun isLikelyWalking(distanceMeters: Double, elapsedSeconds: Double): Boolean {
-        if (distanceMeters <= 0.0 || distanceMeters >= MAX_OTHER_DISTANCE_M) return false
-        if (elapsedSeconds <= 0.0) return true
-        val avgSpeedKmh = (distanceMeters / elapsedSeconds) * 3.6
-        return avgSpeedKmh < MAX_OTHER_AVG_SPEED_KMH
+    fun isLikelyWalking(
+        distanceMeters: Double,
+        elapsedSeconds: Double,
+        instantaneousSpeedsKmh: List<Double> = emptyList()
+    ): Boolean {
+        if (distanceMeters <= 0.0 || distanceMeters > MAX_OTHER_DISTANCE_M) return false
+        if (elapsedSeconds > 0.0) {
+            val avgSpeedKmh = (distanceMeters / elapsedSeconds) * 3.6
+            if (avgSpeedKmh >= MAX_OTHER_AVG_SPEED_KMH) return false
+        }
+        if (instantaneousSpeedsKmh.isNotEmpty()) {
+            val sorted = instantaneousSpeedsKmh.filter { it.isFinite() && it >= 0.0 }.sorted()
+            if (sorted.isNotEmpty()) {
+                val p95Index = ((sorted.size - 1) * 0.95).toInt().coerceIn(0, sorted.lastIndex)
+                if (sorted[p95Index] >= MAX_OTHER_P95_SPEED_KMH) return false
+            }
+        }
+        return true
     }
 
     /**

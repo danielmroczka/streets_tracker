@@ -37,16 +37,22 @@ class ActivityTypeFilterTest {
     }
 
     @Test
-    fun `evaluates likely walking threshold under 25km and under 6kmh`() {
+    fun `evaluates likely walking threshold under 50km, avg under 6kmh, and p95 under 10kmh`() {
         // 5 km in 1 hour = 5 km/h -> likely walking
         assertTrue(ActivityTypeFilter.isLikelyWalking(5_000.0, 3_600.0))
+        // 25.59 km with unknown elapsed -> now allowed (<= 50 km)
+        assertTrue(ActivityTypeFilter.isLikelyWalking(25_590.0, 0.0))
         // 10 km in 1 hour = 10 km/h -> too fast
         assertFalse(ActivityTypeFilter.isLikelyWalking(10_000.0, 3_600.0))
-        // 30 km in 10 hours = 3 km/h -> over 25 km limit
-        assertFalse(ActivityTypeFilter.isLikelyWalking(30_000.0, 36_000.0))
-        // Unknown elapsed time still accepted if under 25 km; zero distance rejected
-        assertTrue(ActivityTypeFilter.isLikelyWalking(5_000.0, 0.0))
-        assertFalse(ActivityTypeFilter.isLikelyWalking(30_000.0, 0.0))
+        // 55 km in 20 hours = 2.75 km/h -> over 50 km limit
+        assertFalse(ActivityTypeFilter.isLikelyWalking(55_000.0, 72_000.0))
+        // High instantaneous P95 speed (e.g. cycling with long pauses) -> rejected
+        val bikeWithPauses = List(20) { if (it < 16) 4.0 else 18.0 }
+        assertFalse(ActivityTypeFilter.isLikelyWalking(10_000.0, 10_800.0, bikeWithPauses))
+        // Normal walking with single GPS spike -> still accepted (P95 < 10 km/h)
+        val walkWithSpike = List(20) { if (it == 19) 15.0 else 4.5 }
+        assertTrue(ActivityTypeFilter.isLikelyWalking(5_000.0, 3_600.0, walkWithSpike))
+        // Zero distance -> rejected
         assertFalse(ActivityTypeFilter.isLikelyWalking(0.0, 3_600.0))
     }
 
