@@ -62,3 +62,7 @@ graalvmNative {
         }
     }
 }
+
+tasks.named('bootJar') {
+    archiveFileName = 'streets-tracker.jar'
+}

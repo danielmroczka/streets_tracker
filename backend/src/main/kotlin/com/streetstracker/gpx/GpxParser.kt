@@ -15,7 +15,8 @@ data class ParsedGpx(
     val name: String?,
     val activityType: String?,
     val startedAt: Instant?,
-    val points: List<TrackPoint>
+    val points: List<TrackPoint>,
+    val endedAt: Instant? = null
 )
 
 @Component
@@ -31,6 +32,7 @@ class GpxParser {
         var name: String? = null
         var activityType: String? = null
         var startedAt: Instant? = null
+        var endedAt: Instant? = null
         val points = mutableListOf<TrackPoint>()
 
         var currentElement: String? = null
@@ -60,8 +62,16 @@ class GpxParser {
                         when (currentElement) {
                             "name" -> if (inTrk && name == null) name = text
                             "type" -> if (inTrk && activityType == null) activityType = text
-                            "time" -> if ((inMetadata || inTrk) && startedAt == null) {
-                                startedAt = parseTimestamp(text)
+                            "time" -> {
+                                val ts = parseTimestamp(text)
+                                if (ts != null) {
+                                    if ((inMetadata || inTrk) && startedAt == null) {
+                                        startedAt = ts
+                                    }
+                                    if (inTrk) {
+                                        endedAt = ts
+                                    }
+                                }
                             }
                         }
                     }
@@ -81,7 +91,8 @@ class GpxParser {
             name = name,
             activityType = activityType,
             startedAt = startedAt,
-            points = points
+            points = points,
+            endedAt = endedAt
         )
     }
 
