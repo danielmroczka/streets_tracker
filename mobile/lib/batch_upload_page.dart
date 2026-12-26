@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'services/auth_service.dart';
 
@@ -330,24 +331,47 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _errorCount > _recentErrors.length
-                          ? 'Recent Errors (${_recentErrors.length} of $_errorCount)'
-                          : 'Errors (${_recentErrors.length})',
-                      style: TextStyle(
-                        color: Colors.red.shade900,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _errorCount > _recentErrors.length
+                                ? 'Recent Errors (${_recentErrors.length} of $_errorCount)'
+                                : 'Errors (${_recentErrors.length})',
+                            style: TextStyle(
+                              color: Colors.red.shade900,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Copy all errors',
+                          icon: Icon(Icons.copy, size: 18, color: Colors.red.shade900),
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: _recentErrors.join('\n')));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Errors copied to clipboard')),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
-                    for (final err in _recentErrors)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          '• $err',
-                          style: TextStyle(color: Colors.red.shade800),
-                        ),
+                    SelectionArea(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final err in _recentErrors)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(
+                                '• $err',
+                                style: TextStyle(color: Colors.red.shade800),
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),
