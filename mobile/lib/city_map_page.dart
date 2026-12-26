@@ -774,7 +774,14 @@ class _CityMapPageState extends State<CityMapPage> {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Text(
-                                  '${widget.city.coveredPercent}% • ${(_completedStreets.isNotEmpty || _inProgressStreets.isNotEmpty) ? _completedStreets.length : widget.city.coveredStreets}/${widget.city.totalStreets} streets',
+                                  () {
+                                    final doneCount = (_completedStreets.isNotEmpty || _inProgressStreets.isNotEmpty)
+                                        ? _completedStreets.length
+                                        : widget.city.coveredStreets;
+                                    final totalCount = widget.city.totalStreets;
+                                    final streetPct = totalCount > 0 ? ((doneCount / totalCount) * 100).round() : 0;
+                                    return '$streetPct% • $doneCount/$totalCount streets • ${widget.city.coveredPercent}% dist';
+                                  }(),
                                   style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
                                 ),
                               ),
@@ -805,7 +812,11 @@ class _CityMapPageState extends State<CityMapPage> {
                                       onSelected: (_) => setState(() => _showActivitiesTab = false),
                                     ),
                                     ChoiceChip(
-                                      label: Text('Activities (${_activities.length})'),
+                                      label: Text(
+                                        _tracks.length > _activities.length
+                                            ? 'Activities (${_activities.length}/${_tracks.length})'
+                                            : 'Activities (${_activities.length})',
+                                      ),
                                       selected: _showActivitiesTab,
                                       visualDensity: VisualDensity.compact,
                                       onSelected: (_) => setState(() => _showActivitiesTab = true),
