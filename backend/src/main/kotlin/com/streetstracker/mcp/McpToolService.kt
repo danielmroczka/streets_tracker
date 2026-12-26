@@ -176,7 +176,7 @@ class McpToolService(
         ),
         McpToolDefinition(
             name = "count_user_activities",
-            description = "Returns the exact activity count for a specific user (by username or userId), optionally filtered by year or ISO-8601 from/to dates.",
+            description = "Returns the exact activity count for a specific user (by username or userId, defaulting to userId=1 if omitted), optionally filtered by year or ISO-8601 from/to dates.",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
@@ -303,7 +303,7 @@ class McpToolService(
             val user = when {
                 explicitUserId != null -> users.firstOrNull { it.id == explicitUserId }
                 !username.isNullOrEmpty() -> users.firstOrNull { it.username.equals(username, ignoreCase = true) }
-                else -> return McpToolResult.Error("Provide either username or userId")
+                else -> users.firstOrNull { it.id == 1L }
             } ?: return McpToolResult.Error("User not found")
             val year = (arguments["year"] as? Number)?.toInt()
             val from = (arguments["from"] as? String)?.trim()?.ifEmpty { null }
