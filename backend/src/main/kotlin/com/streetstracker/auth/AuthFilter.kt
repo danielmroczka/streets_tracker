@@ -56,6 +56,6 @@ class AuthFilter(
             path == "/api/v1/auth/register" ||
             path == "/api/v1/auth/logout" ||
             path == "/api/v1/health" ||
-            path.startsWith("/api/v1/app/")
+            (path.startsWith("/api/v1/app/") && path != "/api/v1/app/android/build")
     }
 }
