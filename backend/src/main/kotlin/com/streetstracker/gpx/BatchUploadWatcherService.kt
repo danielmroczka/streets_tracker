@@ -153,9 +153,13 @@ class BatchUploadWatcherService(
 
     private fun folderSizeBytes(dir: Path): Long {
         if (!Files.isDirectory(dir)) return 0L
-        return Files.list(dir).use { stream ->
-            stream.asSequence().filter { Files.isRegularFile(it) }.sumOf { Files.size(it) }
-        }
+        return runCatching {
+            Files.list(dir).use { stream ->
+                stream.asSequence()
+                    .filter { Files.isRegularFile(it) }
+                    .sumOf { runCatching { Files.size(it) }.getOrDefault(0L) }
+            }
+        }.getOrDefault(0L)
     }
 
     fun retryErrors(): BatchUploadStatusDto {
