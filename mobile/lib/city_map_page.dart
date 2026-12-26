@@ -61,6 +61,7 @@ class _CityMapPageState extends State<CityMapPage> {
   @override
   void dispose() {
     _timelinePlayTimer?.cancel();
+    _mapController.dispose();
     super.dispose();
   }
 

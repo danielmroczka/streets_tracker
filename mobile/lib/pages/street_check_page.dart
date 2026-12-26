@@ -151,6 +151,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
     _latController.dispose();
     _lonController.dispose();
     _radiusController.dispose();
+    _streetMapController.dispose();
     super.dispose();
   }
 

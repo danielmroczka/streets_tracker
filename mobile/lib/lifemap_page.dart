@@ -69,6 +69,12 @@ class _LifeMapPageState extends State<LifeMapPage> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     final gen = ++_loadGen;
     setState(() {

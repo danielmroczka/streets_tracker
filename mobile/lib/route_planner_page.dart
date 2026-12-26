@@ -248,6 +248,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     _autocompleteTimer?.cancel();
     _walkedPanDebounce?.cancel();
     _optimizeClient?.close();
+    _mapController.dispose();
     super.dispose();
   }
 

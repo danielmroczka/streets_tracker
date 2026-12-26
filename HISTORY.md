@@ -535,3 +535,11 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Parallelized `AdminPage._loadTasks()` with `Future.wait`, added status `Chip` to `City Auto-Discovery`, and expanded `Overpass Mirrors Health` card to full width.
   - Replaced O(N²) `_completedStreetsInfo.any/firstWhere` lookups inside `CityMapPage.build()` with a `Map<String, double>`.
   - Added thousand-separator formatting (`_fmtInt`, `_fmtKm`) in `CitiesPage`, full upload format list in `ActivitiesPage`, color-coded status chips and secret visibility toggle in `StravaSyncPage`, `SingleChildScrollView` + password visibility toggle in `AuthPage`, `targetPlaceNotifier` clearing + `cos(lat)` arrow bearings + bounded legend in `RoutePlannerPage`, and updated stale doc comment in `osm_tile_layer.dart`.
+
+## 2026-12-26 — Code Cleanup
+- **Backend (`Kotlin`):**
+  - Removed unused `ConcurrentHashMap` import from `RouteOptimizerService.kt` and unused `ActivitiesImportedEvent` import + redundant FQN from `CityAutoDiscoveryService.kt`.
+  - Cleaned up `RouteController.kt`: imported `DeleteMapping`/`PathVariable` instead of FQNs and returned `404 Not Found` from `DELETE /api/v1/routes/saved/{id}` when no row was deleted.
+- **Frontend (`Flutter / Dart`):**
+  - Reused shared `buildOsmTileLayer()` helper in `activity_map_page.dart` (fixes inconsistent `userAgentPackageName`).
+  - Disposed all 4 `MapController` instances (`city_map_page.dart`, `lifemap_page.dart`, `route_planner_page.dart`, `pages/street_check_page.dart`).

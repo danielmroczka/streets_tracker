@@ -7,6 +7,7 @@ import 'models/activity_summary.dart';
 import 'models/map_colors.dart';
 import 'models/street_coverage.dart';
 import 'services/auth_service.dart';
+import 'widgets/osm_tile_layer.dart';
 
 class ActivityMapPage extends StatefulWidget {
   final ActivitySummary activity;
@@ -153,10 +154,7 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
                                   initialZoom: 14,
                                 ),
                                 children: [
-                                  TileLayer(
-                                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                    userAgentPackageName: 'com.streetstracker.app',
-                                  ),
+                                  buildOsmTileLayer(),
                                   ValueListenableBuilder<MapColorsConfig>(
                                     valueListenable: mapColorsNotifier,
                                     builder: (context, colors, _) {

@@ -2,7 +2,6 @@ package com.streetstracker.osm
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.coverage.StreetCoverageService
-import com.streetstracker.events.ActivitiesImportedEvent
 import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
 import org.springframework.context.event.EventListener
@@ -153,7 +152,7 @@ class CityAutoDiscoveryService(
             currentCity = null
 
             var importedAny = false
-            val seenCityNames = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+            val seenCityNames = ConcurrentHashMap.newKeySet<String>()
             val retryQueue = LinkedBlockingQueue<Triple<String, String, String?>>()
             val mainDone = AtomicBoolean(false)
             val retryExecutor = Executors.newFixedThreadPool(1)
