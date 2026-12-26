@@ -298,6 +298,12 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('Run Now'),
                       ),
+                      if (_running)
+                        OutlinedButton.icon(
+                          onPressed: _uploading ? null : () => _post('stop'),
+                          icon: const Icon(Icons.stop_circle_outlined, color: Colors.orange),
+                          label: const Text('Stop', style: TextStyle(color: Colors.orange)),
+                        ),
                       if (_errorCount > 0)
                         OutlinedButton.icon(
                           onPressed: _uploading ? null : () => _post('retry-errors'),

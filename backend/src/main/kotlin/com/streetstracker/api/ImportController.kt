@@ -49,6 +49,9 @@ class ImportController(
     @PostMapping("/batch-upload/retry-errors")
     fun batchRetryErrors(): BatchUploadStatusDto = batchUploadWatcherService.retryErrors()
 
+    @PostMapping("/batch-upload/stop")
+    fun batchStop(): BatchUploadStatusDto = batchUploadWatcherService.requestStop()
+
     @PostMapping("/batch-upload/enqueue")
     fun batchEnqueue(
         @RequestParam("files") files: List<MultipartFile>,

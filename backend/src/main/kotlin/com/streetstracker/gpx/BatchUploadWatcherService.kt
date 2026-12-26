@@ -54,6 +54,7 @@ class BatchUploadWatcherService(
     private val fitParser = FitParser()
     private val enabled = AtomicBoolean(initialEnabled)
     private val running = AtomicBoolean(false)
+    private val stopRequested = AtomicBoolean(false)
     private val batchTotal = AtomicInteger(0)
     private val batchCompleted = AtomicInteger(0)
     private val batchProcessing = AtomicInteger(0)
@@ -66,6 +67,11 @@ class BatchUploadWatcherService(
 
     fun setBatchUserId(userId: Long) {
         currentBatchUserId.set(userId)
+    }
+
+    fun requestStop(): BatchUploadStatusDto {
+        stopRequested.set(true)
+        return getStatus()
     }
     private val batchErrors = AtomicInteger(0)
     private val recentErrors = Collections.synchronizedList(mutableListOf<String>())
@@ -211,6 +217,7 @@ class BatchUploadWatcherService(
         if (files.isEmpty()) return
 
         // Reset counters at the start of each new batch run
+        stopRequested.set(false)
         batchStartedAtMs = System.currentTimeMillis()
         batchFinishedAtMs = 0L
         batchTotal.set(files.size)
@@ -275,6 +282,10 @@ class BatchUploadWatcherService(
             batchUserId
         ).toHashSet()
         for (candidate in candidates) {
+            if (stopRequested.get()) {
+                log.info("Batch upload stopped by user request after {} processed file(s)", batchCompleted.get())
+                break
+            }
             val file = candidate.path
             val parsed = candidate.parsed
             if (parsed == null || parsed.points.size < 2) {
