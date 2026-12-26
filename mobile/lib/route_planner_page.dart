@@ -109,6 +109,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
   List<LatLng> _cityBoundary = [];
+  int? _cityTotalStreets;
+  int? _cityCompletedBefore;
+  int? _cityCompletedAfter;
+  double? _cityProgressBeforePct;
+  double? _cityProgressAfterPct;
   List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})> _routeSegments = [];
   Map<String, LatLng> _streetCenters = {};
   Map<String, List<List<LatLng>>> _streetPolylines = {};
@@ -793,6 +798,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _cityBoundary = (data['cityBoundary'] as List<dynamic>? ?? [])
           .map((pt) => LatLng((pt['lat'] as num).toDouble(), (pt['lon'] as num).toDouble()))
           .toList();
+      _cityTotalStreets = (data['cityTotalStreets'] as num?)?.toInt();
+      _cityCompletedBefore = (data['cityCompletedBefore'] as num?)?.toInt();
+      _cityCompletedAfter = (data['cityCompletedAfter'] as num?)?.toInt();
+      _cityProgressBeforePct = (data['cityProgressBeforePct'] as num?)?.toDouble();
+      _cityProgressAfterPct = (data['cityProgressAfterPct'] as num?)?.toDouble();
       _routeWarnings = (data['warnings'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList();
@@ -947,6 +957,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _cityBoundary = (data['cityBoundary'] as List<dynamic>? ?? [])
           .map((pt) => LatLng((pt['lat'] as num).toDouble(), (pt['lon'] as num).toDouble()))
           .toList();
+      _cityTotalStreets = (data['cityTotalStreets'] as num?)?.toInt();
+      _cityCompletedBefore = (data['cityCompletedBefore'] as num?)?.toInt();
+      _cityCompletedAfter = (data['cityCompletedAfter'] as num?)?.toInt();
+      _cityProgressBeforePct = (data['cityProgressBeforePct'] as num?)?.toDouble();
+      _cityProgressAfterPct = (data['cityProgressAfterPct'] as num?)?.toDouble();
       _routeWarnings = (data['warnings'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList();
@@ -1987,43 +2002,90 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       Positioned(
                         top: 10,
                         right: 10,
-                        child: Material(
-                          color: Colors.black.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(20),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () {
-                              final next = !_showWalkedRoads;
-                              setState(() => _showWalkedRoads = next);
-                              if (next) _loadWalkedSegments();
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _showWalkedRoads ? Icons.layers : Icons.layers_outlined,
-                                    size: 16,
-                                    color: _showWalkedRoads ? mapColors.walked : Colors.white,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_optimizeMode == 'complete_city' &&
+                                _cityTotalStreets != null &&
+                                _cityTotalStreets! > 0) ...[
+                              Builder(builder: (_) {
+                                final beforePct = _cityProgressBeforePct ?? 0.0;
+                                final afterPct = _cityProgressAfterPct ?? 0.0;
+                                final beforeCnt = _cityCompletedBefore ?? 0;
+                                final afterCnt = _cityCompletedAfter ?? 0;
+                                final totalCnt = _cityTotalStreets!;
+                                final isComplete = afterPct >= 99.95;
+                                final accent = isComplete ? Colors.greenAccent : Colors.amberAccent;
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.78),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: accent.withValues(alpha: 0.8), width: 1.2),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _showWalkedRoads
-                                        ? (_walkedLoading
-                                            ? 'Walked roads (${_walkedSegments.length}...)'
-                                            : 'Walked roads (${_walkedSegments.length})')
-                                        : 'Walked roads',
-                                    style: TextStyle(
-                                      color: _showWalkedRoads ? mapColors.walked : Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        isComplete ? Icons.verified : Icons.warning_amber_rounded,
+                                        size: 16,
+                                        color: accent,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'City: ${beforePct.toStringAsFixed(1)}% → ${afterPct.toStringAsFixed(1)}% ($beforeCnt → $afterCnt / $totalCnt)',
+                                        style: TextStyle(
+                                          color: accent,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                );
+                              }),
+                            ],
+                            Material(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(20),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () {
+                                  final next = !_showWalkedRoads;
+                                  setState(() => _showWalkedRoads = next);
+                                  if (next) _loadWalkedSegments();
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _showWalkedRoads ? Icons.layers : Icons.layers_outlined,
+                                        size: 16,
+                                        color: _showWalkedRoads ? mapColors.walked : Colors.white,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        _showWalkedRoads
+                                            ? (_walkedLoading
+                                                ? 'Walked roads (${_walkedSegments.length}...)'
+                                                : 'Walked roads (${_walkedSegments.length})')
+                                            : 'Walked roads',
+                                        style: TextStyle(
+                                          color: _showWalkedRoads ? mapColors.walked : Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                       if (_routePoints.isNotEmpty || _showWalkedRoads)

@@ -179,7 +179,32 @@ class RouteOptimizerService(
         } else {
             emptyList()
         }
-        val finalResult = if (cityBoundary.isNotEmpty()) result.copy(cityBoundary = cityBoundary) else result
+        val finalResult = if (isCompleteCity) {
+            val streetTotals = mutableMapOf<String, Pair<Double, Double>>()
+            for (seg in segments) {
+                if (seg.streetName.isBlank()) continue
+                val prev = streetTotals[seg.streetName] ?: (0.0 to 0.0)
+                val covM = seg.lengthM * seg.coveredRatio.coerceIn(0.0, 1.0)
+                streetTotals[seg.streetName] = (prev.first + seg.lengthM) to (prev.second + covM)
+            }
+            val totalStreets = streetTotals.size
+            val completedBefore = streetTotals.values.count { (tot, cov) -> tot > 0.0 && cov / tot >= 0.995 }
+            val completedAfter = (completedBefore + result.completedStreets.size).coerceAtMost(totalStreets)
+            val beforePct = if (totalStreets > 0) (completedBefore.toDouble() / totalStreets) * 100.0 else 0.0
+            val afterPct = if (totalStreets > 0) (completedAfter.toDouble() / totalStreets) * 100.0 else 0.0
+            result.copy(
+                cityBoundary = cityBoundary.ifEmpty { result.cityBoundary },
+                cityTotalStreets = totalStreets,
+                cityCompletedBefore = completedBefore,
+                cityCompletedAfter = completedAfter,
+                cityProgressBeforePct = beforePct,
+                cityProgressAfterPct = afterPct
+            )
+        } else if (cityBoundary.isNotEmpty()) {
+            result.copy(cityBoundary = cityBoundary)
+        } else {
+            result
+        }
         if (learningMode && activeWeights != null && finalResult.totalDistanceKm > 0.0) {
             val baseWeights = routeLearningService?.suggestWeights(mode, contextBucket, explore = false)
             val baselineRoute = optimizeFromSegments(

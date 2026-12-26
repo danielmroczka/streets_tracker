@@ -559,3 +559,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 
 ## 2026-12-26 — Project Documentation Sync
 - Updated `README.md`, `RUNBOOK.md`, `ARCHITECTURE.md`, `SPEC.md`, `PLAN.md`, and `LEARNING_DART.md` to reflect `v0.9.1`, Java 25, stable `streets-tracker.jar`, `V16__performance_indexes.sql`, 6 Admin tabs, unified `0.995` completion threshold, Strava numeric GPX `<type>` codes, Phase 10 audit fixes/optimizations/backlog, and Dart lifecycle/notifier patterns.
+
+## 2026-12-27 — Complete City Progress Indicator in Route Optimizer
+- **Backend (`RouteOptimizerModels.kt`, `RouteOptimizerService.kt`):** Added optional `cityTotalStreets`, `cityCompletedBefore`, `cityCompletedAfter`, `cityProgressBeforePct`, and `cityProgressAfterPct` fields to `OptimalRouteDto`, computed for `complete_city` using the unified `>= 0.995` street-completion threshold.
+- **Frontend (`mobile/lib/route_planner_page.dart`):** Displayed a top-right `City: X% → Y% (before → after / total)` badge above `Walked roads` in `complete_city` mode (green when projected progress is `>= 99.95%`, amber warning otherwise).
