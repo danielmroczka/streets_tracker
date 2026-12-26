@@ -532,20 +532,33 @@ class StreetCoverageService(
     fun getCityCoverageSummaries(userId: Long = 1L): List<CityCoverageDto> {
         if (userId != 1L) {
             val userSql = """
+                WITH per_street AS (
+                    SELECT
+                        c.id AS city_id,
+                        c.name AS city_name,
+                        c.country AS country,
+                        s.id AS street_id,
+                        COALESCE(SUM(seg.length_m), 0.0) AS street_total_m,
+                        COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS street_covered_m
+                    FROM cities c
+                    LEFT JOIN streets s ON s.city_id = c.id
+                    LEFT JOIN street_segments seg ON seg.street_id = s.id
+                    LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
+                    GROUP BY c.id, c.name, c.country, s.id
+                )
                 SELECT
-                    c.id AS city_id,
-                    c.name AS city_name,
-                    c.country AS country,
-                    COUNT(DISTINCT s.id) AS total_streets,
-                    COUNT(DISTINCT s.id) FILTER (WHERE COALESCE(cov.covered_ratio, 0.0) >= 0.99) AS covered_streets,
-                    COALESCE(SUM(seg.length_m), 0.0) AS total_length_m,
-                    COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS covered_length_m
-                FROM cities c
-                LEFT JOIN streets s ON s.city_id = c.id
-                LEFT JOIN street_segments seg ON seg.street_id = s.id
-                LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
-                GROUP BY c.id, c.name, c.country
-                ORDER BY c.name ASC
+                    city_id,
+                    city_name,
+                    country,
+                    COUNT(street_id) AS total_streets,
+                    COUNT(street_id) FILTER (
+                        WHERE street_total_m > 0.0 AND (street_covered_m / street_total_m) >= 0.995
+                    ) AS covered_streets,
+                    COALESCE(SUM(street_total_m), 0.0) AS total_length_m,
+                    COALESCE(SUM(street_covered_m), 0.0) AS covered_length_m
+                FROM per_street
+                GROUP BY city_id, city_name, country
+                ORDER BY city_name ASC
             """.trimIndent()
             return jdbcTemplate.query(userSql, { rs, _ ->
                 val total = rs.getDouble("total_length_m")
