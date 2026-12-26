@@ -284,7 +284,25 @@ class ActivityService(
                 recordIgnored(fileName, "Insufficient trackpoints (${parsed.points.size} < 2)", bytes)
                 continue
             }
-            if (!ActivityTypeFilter.isAllowed(parsed.activityType)) {
+            val resolvedType = if (ActivityTypeFilter.isAllowed(parsed.activityType)) {
+                parsed.activityType
+            } else if (ActivityTypeFilter.isOtherOrMissing(parsed.activityType)) {
+                val distM = ActivityTypeFilter.estimateDistanceMeters(parsed.points)
+                if (distM > 0.0 && distM < ActivityTypeFilter.MAX_OTHER_DISTANCE_M) {
+                    org.slf4j.LoggerFactory.getLogger(ActivityService::class.java).warn(
+                        "Activity type '{}' treated as 'walking' for verification (file={}, distance={} km; elapsed time unavailable for speed check)",
+                        parsed.activityType ?: "none",
+                        fileName,
+                        "%.2f".format(distM / 1000.0)
+                    )
+                    "walking"
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+            if (resolvedType == null) {
                 invalid++
                 recordIgnored(fileName, "Non-walking activity type: ${parsed.activityType ?: "unknown"}", bytes)
                 continue
