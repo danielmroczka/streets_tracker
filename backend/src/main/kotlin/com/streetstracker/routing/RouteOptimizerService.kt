@@ -758,9 +758,6 @@ class RouteOptimizerService(
         val isLocalMode = normalizedMode == "local"
         var localRingM = 200.0
         val rng = if (variant > 0) java.util.Random(variant.toLong() * 31L) else null
-        var valhallaRoutedJumps = 0
-        var unreachableIslands = 0
-        var valhallaAvailable: Boolean? = if (isCompleteCityMode && valhallaMapMatchingService != null) null else false
 
         val completedStreetSet = mutableSetOf<String>()
         val streetTotalUncovered = mutableMapOf<String, Double>()
@@ -798,7 +795,7 @@ class RouteOptimizerService(
 
         // Fast path: Frederickson (1979) / Edmonds-Johnson (1973) Rural Postman Problem solver
         // for complete_city and complete_radius (when no waypoints, default variant, no learning exploration).
-        // Uses ONLY real walkable graph edges (plus Valhalla pedestrian paths for disconnected islands).
+        // Stays strictly inside the connected street graph reachable from startKey (no synthetic/jump links).
         if ((normalizedMode == "complete_city" || normalizedMode == "complete_radius") &&
             waypoints.isEmpty() &&
             variant == 0 &&
@@ -806,96 +803,38 @@ class RouteOptimizerService(
             isCancelled?.invoke() != true
         ) {
             val requiredKeys = HashSet<String>()
+            val requiredStreetByKey = HashMap<String, String>()
             for (edgeList in adjacency.values) {
                 for (edge in edgeList) {
                     if (edge.coveredRatio < 0.995 && edge.uncoveredLengthM > 0.0) {
                         requiredKeys.add(edge.edgeKey)
+                        if (edge.streetName.isNotBlank()) {
+                            requiredStreetByKey[edge.edgeKey] = edge.streetName
+                        }
                     }
                 }
             }
             if (requiredKeys.isNotEmpty()) {
-                val rppEdges = mutableListOf<GraphEdge>()
-                val coveredReqKeys = HashSet<String>()
-                var activeStart = startKey
                 val rppTarget = if (hasExplicitEnd) targetKey else null
-                var valhallaJumps = 0
-                var unreachableIslands = 0
-                var valhallaAvail: Boolean? = if (normalizedMode == "complete_city" && valhallaMapMatchingService != null) null else false
-
-                while (isCancelled?.invoke() != true) {
-                    val remaining = requiredKeys - coveredReqKeys
-                    if (remaining.isEmpty()) break
-                    val componentTour = RuralPostmanSolver.solve(
-                        adjacency = adjacency,
-                        startKey = activeStart,
-                        targetKey = if (rppTarget != null && remaining.size == requiredKeys.size) rppTarget else null,
-                        requiredEdgeKeys = remaining,
-                        isCancelled = isCancelled
-                    )
-                    if (componentTour.isNotEmpty()) {
-                        for (edge in componentTour) {
-                            rppEdges.add(edge)
-                            if (edge.edgeKey in requiredKeys) coveredReqKeys.add(edge.edgeKey)
-                            if (streamBuffer != null && edge.points.size >= 2) {
-                                val isRep = edge.coveredRatio >= 0.995 || rppEdges.count { it.edgeKey == edge.edgeKey } > 1
-                                streamBuffer.add(RouteSegmentDto(edge.points, isRep))
-                                flushStreamBuffer(force = false)
-                            }
-                        }
-                        activeStart = componentTour.last().to
-                    }
-                    if (normalizedMode != "complete_city") break
-                    val stillRemaining = requiredKeys - coveredReqKeys
-                    if (stillRemaining.isEmpty()) break
-                    val curNode = nodes[activeStart] ?: break
-                    var bestIslandKey: String? = null
-                    var bestIslandDist = Double.POSITIVE_INFINITY
-                    for ((u, eList) in adjacency) {
-                        if (u == activeStart) continue
-                        if (eList.none { it.edgeKey in stillRemaining }) continue
-                        val tNode = nodes[u] ?: continue
-                        val d = haversineMeters(curNode.lat, curNode.lon, tNode.lat, tNode.lon)
-                        if (d < bestIslandDist) {
-                            bestIslandDist = d
-                            bestIslandKey = u
-                        }
-                    }
-                    val destKey = bestIslandKey ?: break
-                    val destNode = nodes[destKey] ?: break
-                    val curPt = TrackPoint(curNode.lat, curNode.lon)
-                    val destPt = TrackPoint(destNode.lat, destNode.lon)
-                    if (valhallaAvail == null) {
-                        valhallaAvail = runCatching {
-                            valhallaMapMatchingService?.hasTilesAt(curPt.lat, curPt.lon) == true
-                        }.getOrDefault(false)
-                    }
-                    val routed = if (valhallaAvail == true) {
-                        runCatching { valhallaMapMatchingService?.routePedestrian(listOf(curPt, destPt)) }.getOrNull()
-                    } else null
-                    if (routed == null || routed.size < 2) {
-                        unreachableIslands++
-                        break
-                    }
-                    val connector = GraphEdge(
-                        segmentId = -1L - valhallaJumps,
-                        streetName = "",
-                        from = activeStart,
-                        to = destKey,
-                        lengthM = polylineLengthMeters(routed),
-                        coveredRatio = 1.0,
-                        points = routed,
-                        highway = "footway"
-                    )
-                    valhallaJumps++
-                    rppEdges.add(connector)
-                    if (streamBuffer != null) {
-                        streamBuffer.add(RouteSegmentDto(routed, isRepetition = true))
-                        flushStreamBuffer(force = false)
-                    }
-                    activeStart = destKey
-                }
-
+                val rppEdges = RuralPostmanSolver.solve(
+                    adjacency = adjacency,
+                    startKey = startKey,
+                    targetKey = rppTarget,
+                    requiredEdgeKeys = requiredKeys,
+                    isCancelled = isCancelled
+                )
                 if (rppEdges.isNotEmpty()) {
+                    val coveredReqKeys = HashSet<String>()
+                    val seenInStream = HashSet<String>()
+                    for (edge in rppEdges) {
+                        if (edge.edgeKey in requiredKeys) coveredReqKeys.add(edge.edgeKey)
+                        if (streamBuffer != null && edge.points.size >= 2) {
+                            val firstTime = seenInStream.add(edge.edgeKey)
+                            val isRep = !firstTime || edge.coveredRatio >= 0.995
+                            streamBuffer.add(RouteSegmentDto(edge.points, isRep))
+                            flushStreamBuffer(force = false)
+                        }
+                    }
                     flushStreamBuffer(force = true)
                     val startPt = TrackPoint(startLat, startLon)
                     val explicitEndPt = if (endLat != null && endLon != null) TrackPoint(endLat, endLon) else null
@@ -907,15 +846,16 @@ class RouteOptimizerService(
                         graphStreetPreCoveredM = streetGraphPreCoveredM,
                         adjacency = adjacency
                     )
-                    val extraWarnings = buildList {
-                        if (valhallaJumps > 0) {
-                            add("Routed $valhallaJumps disconnected street island(s) via Valhalla pedestrian paths.")
-                        }
-                        if (unreachableIslands > 0) {
-                            add("Skipped disconnected street island(s) because no walkable path was available (Valhalla unavailable or missing route). No straight-line links were drawn.")
-                        }
+                    val coveredStreetNames = coveredReqKeys.mapNotNull { requiredStreetByKey[it] }.toSet()
+                    val skippedStreets = requiredStreetByKey.values.toSet() - coveredStreetNames
+                    return if (normalizedMode == "complete_city" && skippedStreets.isNotEmpty()) {
+                        built.copy(
+                            warnings = built.warnings +
+                                "Skipped ${skippedStreets.size} unreachable street(s) on disconnected OSM island(s) (no connecting road in the street graph; no jump links added)."
+                        )
+                    } else {
+                        built
                     }
-                    return if (extraWarnings.isNotEmpty()) built.copy(warnings = built.warnings + extraWarnings) else built
                 }
             }
         }
@@ -986,59 +926,7 @@ class RouteOptimizerService(
         var stepsSinceNewWork = 0
         var lastTotalUncovered = 0.0
 
-        fun jumpToNearestDisconnectedUncovered(): Boolean {
-            if (!isCompleteCityMode) return false
-            val curNode = nodes[currentKey] ?: return false
-            var bestNodeKey: String? = null
-            var bestEdge: GraphEdge? = null
-            var bestDist = Double.POSITIVE_INFINITY
-            for ((u, edges) in adjacency) {
-                if (u == currentKey) continue
-                val hasUncovered = edges.any { e -> e.edgeKey !in visitedEdgeKeys && e.uncoveredLengthM > 0.0 && e.coveredRatio < 0.995 }
-                if (!hasUncovered) continue
-                val targetNode = nodes[u] ?: continue
-                val d = haversineMeters(curNode.lat, curNode.lon, targetNode.lat, targetNode.lon)
-                if (d < bestDist) {
-                    bestDist = d
-                    bestNodeKey = u
-                    bestEdge = edges.first { e -> e.edgeKey !in visitedEdgeKeys && e.uncoveredLengthM > 0.0 && e.coveredRatio < 0.995 }
-                }
-            }
-            val destKey = bestNodeKey ?: return false
-            val destNode = nodes[destKey] ?: return false
-            val firstEdge = bestEdge ?: return false
-            val curPt = TrackPoint(curNode.lat, curNode.lon)
-            val destPt = TrackPoint(destNode.lat, destNode.lon)
-            if (valhallaAvailable == null) {
-                valhallaAvailable = runCatching {
-                    valhallaMapMatchingService?.hasTilesAt(curPt.lat, curPt.lon) == true
-                }.getOrDefault(false)
-            }
-            val routedPoints = if (valhallaAvailable == true) {
-                runCatching {
-                    valhallaMapMatchingService?.routePedestrian(listOf(curPt, destPt))
-                }.getOrNull()
-            } else null
-            if (routedPoints == null || routedPoints.size < 2) {
-                // Never draw an unwalkable straight-line connector across rivers or buildings.
-                unreachableIslands++
-                return false
-            }
-            val connectorEdge = GraphEdge(
-                segmentId = -1L - valhallaRoutedJumps,
-                streetName = "",
-                from = currentKey,
-                to = destKey,
-                lengthM = polylineLengthMeters(routedPoints),
-                coveredRatio = 1.0,
-                points = routedPoints,
-                highway = "footway"
-            )
-            valhallaRoutedJumps++
-            recordEdge(connectorEdge)
-            recordEdge(firstEdge)
-            return true
-        }
+        // Keep routing strictly within the connected street graph (no disconnected-island jump links).
         for (step in 0 until maxSteps) {
             if (isCancelled?.invoke() == true) break
             val candidates = adjacency[currentKey].orEmpty()
@@ -1128,14 +1016,7 @@ class RouteOptimizerService(
                     partialCoveredMultiplier = strategy.bridgePartialCoveredMultiplier,
                     startBiasMultiplier = strategy.bridgeStartBiasMultiplier
                 )
-                if (bridge.isEmpty()) {
-                    if (jumpToNearestDisconnectedUncovered()) {
-                        stepsSinceNewWork = 0
-                        lastTotalUncovered = streetWalkedUncovered.values.sum()
-                        continue
-                    }
-                    break
-                }
+                if (bridge.isEmpty()) break
                 val bridgeKey = bridge.joinToString("->") { it.edgeKey }
                 if (!isCompleteCityMode && !seenBridgeKeys.add(bridgeKey)) break
                 for (edge in bridge) {
@@ -1148,14 +1029,7 @@ class RouteOptimizerService(
                     stepsSinceNewWork = 0
                 } else {
                     stepsSinceNewWork += bridge.size
-                    if (stepsSinceNewWork >= maxStepsSinceNewWork) {
-                        if (jumpToNearestDisconnectedUncovered()) {
-                            stepsSinceNewWork = 0
-                            lastTotalUncovered = streetWalkedUncovered.values.sum()
-                            continue
-                        }
-                        break
-                    }
+                    if (stepsSinceNewWork >= maxStepsSinceNewWork) break
                 }
                 continue
             }
@@ -1266,19 +1140,27 @@ class RouteOptimizerService(
         } else {
             greedyResult
         }
-        val extraWarnings = buildList {
-            if (valhallaRoutedJumps > 0) {
-                add("Routed $valhallaRoutedJumps disconnected street island(s) via Valhalla pedestrian paths.")
+        if (isCompleteCityMode) {
+            val skipped = HashSet<String>()
+            for (edgeList in adjacency.values) {
+                for (e in edgeList) {
+                    if (e.streetName.isNotBlank() &&
+                        e.coveredRatio < 0.995 &&
+                        e.uncoveredLengthM > 0.0 &&
+                        e.edgeKey !in visitedEdgeKeys
+                    ) {
+                        skipped.add(e.streetName)
+                    }
+                }
             }
-            if (unreachableIslands > 0) {
-                add("Skipped disconnected street island(s) because no walkable path was available (Valhalla unavailable or missing route). No straight-line links were drawn.")
+            if (skipped.isNotEmpty()) {
+                return built.copy(
+                    warnings = built.warnings +
+                        "Skipped ${skipped.size} unreachable street(s) on disconnected OSM island(s) (no connecting road in the street graph; no jump links added)."
+                )
             }
         }
-        return if (extraWarnings.isNotEmpty()) {
-            built.copy(warnings = built.warnings + extraWarnings)
-        } else {
-            built
-        }
+        return built
     }
 
     private fun buildResult(

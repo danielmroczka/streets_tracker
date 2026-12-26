@@ -594,3 +594,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Strategy & Geometry Fixes (`RouteOptimizerService.kt`):** Bounded `variant` `jitterScale` to `3.5×` (was `31×`), added dynamic `localRingM` expansion for `local`, and selected the largest polygon by `ST_Area` for `MultiPolygon` city boundaries in `city_border` / `loadCityBoundary`.
 - **Benchmarks (`RouteModesStressTest`):** Bielany `complete_city` `4.84 → 3.82 km` (`58.4% → 74.0% new`); Scenario A `complete_city` `18.64 → 17.00 km` (`-18% repeat`); Scenario B `complete_city` `19.42 → 17.92 km` (`-22.8% repeat`); Scenario E `complete_city` `4.69 → 4.14 km` (`-20.1% repeat`); Scenario B `p2p 8km` `1.75 → 8.73 km` (`+47` streets).
 - **Tests:** Added `RuralPostmanSolverTest.kt`.
+
+## 2026-12-27 — Remove All Disconnected-Island Jump Connectors in `complete_city`
+- Removed all 65 disconnected-island connector jumps (both Valhalla pedestrian jumps and straight-line fallbacks) from both the `RuralPostmanSolver` fast path and greedy fallback loop in `RouteOptimizerService.kt`.
+- `complete_city` now stays strictly inside the connected `street_segments` graph reachable from `Start`, with zero synthetic/jump lines and a clear warning listing how many unreachable island streets were skipped.
+- Updated `RouteOptimizerServiceTest.kt` to enforce no jump connectors even when Valhalla is available.

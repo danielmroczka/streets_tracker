@@ -643,22 +643,18 @@ class RouteOptimizerServiceTest {
 
         assertTrue(result.completedStreets.contains("Near St"), "Near St missing: ${result.completedStreets}")
         assertTrue(result.completedStreets.contains("Almost Done St"), "Almost Done St (0.992) missing: ${result.completedStreets}")
-        assertTrue(!result.completedStreets.contains("Far Island St"), "Should not teleport to disconnected island without Valhalla")
-        assertTrue(result.points.none { it.lat >= 50.10 }, "Route must never contain straight-line jump to far island")
-        assertTrue(result.warnings.any { it.contains("No straight-line links") })
+        assertTrue(!result.completedStreets.contains("Far Island St"), "Should not jump to disconnected island")
+        assertTrue(result.points.none { it.lat >= 50.10 }, "Route must never contain jump links to far island")
+        assertTrue(result.warnings.any { it.contains("no jump links added") })
     }
 
     @Test
-    fun `complete_city routes disconnected island jumps along Valhalla pedestrian path when available`() {
+    fun `complete_city stays inside connected street graph even when Valhalla is present`() {
         val valhalla = mock(com.streetstracker.coverage.ValhallaMapMatchingService::class.java)
-        val curvedPath = listOf(
-            TrackPoint(50.032, 19.820),
-            TrackPoint(50.035, 19.825),
-            TrackPoint(50.040, 19.828),
-            TrackPoint(50.045, 19.830)
-        )
         `when`(valhalla.hasTilesAt(anyDouble(), anyDouble())).thenReturn(true)
-        `when`(valhalla.routePedestrian(anyList())).thenReturn(curvedPath)
+        `when`(valhalla.routePedestrian(anyList())).thenReturn(
+            listOf(TrackPoint(50.032, 19.820), TrackPoint(50.045, 19.830))
+        )
 
         val valhallaService = RouteOptimizerService(
             jdbcTemplate = JdbcTemplate(),
@@ -678,8 +674,8 @@ class RouteOptimizerServiceTest {
             mode = "complete_city"
         )
 
-        assertEquals(2, result.completedStreets.size)
-        assertTrue(result.points.contains(TrackPoint(50.035, 19.825)), "Expected Valhalla intermediate point")
-        assertTrue(result.warnings.any { it.contains("Valhalla pedestrian paths") })
+        assertEquals(listOf("Island A"), result.completedStreets)
+        assertTrue(result.points.none { it.lat >= 50.040 }, "Must not insert disconnected-island jump connectors")
+        assertTrue(result.warnings.any { it.contains("no jump links added") })
     }
 }
