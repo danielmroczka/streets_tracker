@@ -38,7 +38,8 @@ class RouteControllerTest {
             learningMode: Boolean,
             cityId: Long?,
             onChunk: ((List<RouteSegmentDto>) -> Unit)?,
-            isCancelled: (() -> Boolean)?
+            isCancelled: (() -> Boolean)?,
+            userId: Long
         ): OptimalRouteDto {
             lastMode = mode
             lastVariant = variant

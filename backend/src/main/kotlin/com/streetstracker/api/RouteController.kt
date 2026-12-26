@@ -1,6 +1,8 @@
 package com.streetstracker.api
 
+import com.streetstracker.auth.AuthRequestHelper
 import com.streetstracker.gpx.TrackPoint
+import jakarta.servlet.http.HttpServletRequest
 import com.streetstracker.routing.OptimalRouteDto
 import com.streetstracker.routing.RouteOptimizerService
 import org.slf4j.LoggerFactory
@@ -41,8 +43,10 @@ class RouteController(
         @RequestParam(required = false) targetStreets: Int?,
         @RequestParam(required = false) radiusMeters: Double?,
         @RequestParam(defaultValue = "false") learningMode: Boolean,
-        @RequestParam(required = false) cityId: Long?
+        @RequestParam(required = false) cityId: Long?,
+        request: HttpServletRequest
     ): OptimalRouteDto {
+        val userId = AuthRequestHelper.currentUser(request)?.id ?: 1L
         val startedAtMs = System.currentTimeMillis()
         val result = routeOptimizerService.optimizeRoute(
             startLat = startLat,
@@ -56,7 +60,8 @@ class RouteController(
             targetStreets = targetStreets,
             radiusMeters = radiusMeters,
             learningMode = learningMode,
-            cityId = cityId
+            cityId = cityId,
+            userId = userId
         )
         log.info(
             "Route optimized (mode={} cityId={} totalKm={} newKm={} completed={} progressed={} warnings={} duration={}ms)",
@@ -115,9 +120,13 @@ class RouteController(
         @RequestParam(defaultValue = "2500") radiusM: Double,
         @RequestParam(defaultValue = "300") limit: Int,
         @RequestParam(defaultValue = "0") offset: Int,
-        @RequestParam(defaultValue = "0.00004") tolerance: Double
+        @RequestParam(defaultValue = "0.00004") tolerance: Double,
+        request: HttpServletRequest
     ): List<List<com.streetstracker.gpx.TrackPoint>> =
-        routeOptimizerService.getWalkedSegmentsNear(lat, lon, radiusM, limit, offset, tolerance)
+        routeOptimizerService.getWalkedSegmentsNear(
+            lat, lon, radiusM, limit, offset, tolerance,
+            userId = AuthRequestHelper.currentUser(request)?.id ?: 1L
+        )
 
     private fun parseWaypoints(raw: String?): List<com.streetstracker.gpx.TrackPoint> {
         if (raw.isNullOrBlank()) return emptyList()
@@ -143,8 +152,10 @@ class RouteController(
         @RequestParam(required = false) targetStreets: Int?,
         @RequestParam(required = false) radiusMeters: Double?,
         @RequestParam(defaultValue = "false") learningMode: Boolean,
-        @RequestParam(required = false) cityId: Long?
+        @RequestParam(required = false) cityId: Long?,
+        request: HttpServletRequest
     ): SseEmitter {
+        val userId = AuthRequestHelper.currentUser(request)?.id ?: 1L
         val emitter = SseEmitter(120_000L)
         val cancelled = AtomicBoolean(false)
         emitter.onCompletion { cancelled.set(true) }
@@ -186,7 +197,8 @@ class RouteController(
                     onChunk = { chunk ->
                         sendSafe("chunk", mapOf("routeSegments" to chunk))
                     },
-                    isCancelled = { cancelled.get() }
+                    isCancelled = { cancelled.get() },
+                    userId = userId
                 )
                 if (!cancelled.get()) {
                     if (sendSafe("done", result)) {
@@ -215,8 +227,10 @@ class RouteController(
         @RequestParam(required = false) targetStreets: Int?,
         @RequestParam(required = false) radiusMeters: Double?,
         @RequestParam(defaultValue = "false") learningMode: Boolean,
-        @RequestParam(required = false) cityId: Long?
+        @RequestParam(required = false) cityId: Long?,
+        request: HttpServletRequest
     ): ResponseEntity<String> {
+        val userId = AuthRequestHelper.currentUser(request)?.id ?: 1L
         val route = routeOptimizerService.optimizeRoute(
             startLat = startLat,
             startLon = startLon,
@@ -229,7 +243,8 @@ class RouteController(
             targetStreets = targetStreets,
             radiusMeters = radiusMeters,
             learningMode = learningMode,
-            cityId = cityId
+            cityId = cityId,
+            userId = userId
         )
         val gpx = routeOptimizerService.toGpx(route)
         val rawCity = routeOptimizerService.findNearestCityName(startLat, startLon) ?: "route"
@@ -246,8 +261,11 @@ class RouteController(
     data class EvaluateRouteRequest(val points: List<TrackPoint>)
 
     @PostMapping("/evaluate")
-    fun evaluateRoute(@RequestBody request: EvaluateRouteRequest): OptimalRouteDto =
-        routeOptimizerService.evaluateRoute(request.points)
+    fun evaluateRoute(@RequestBody request: EvaluateRouteRequest, httpRequest: HttpServletRequest): OptimalRouteDto =
+        routeOptimizerService.evaluateRoute(
+            request.points,
+            userId = AuthRequestHelper.currentUser(httpRequest)?.id ?: 1L
+        )
 
     data class SaveRouteRequest(
         val name: String,

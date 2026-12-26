@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyDouble
+import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
@@ -267,21 +268,24 @@ class RouteOptimizerServiceTest {
             jdbc.query(
                 anyString(),
                 any<RowMapper<GraphSegment>>(),
+                anyLong(),
                 anyDouble(), anyDouble(), anyDouble(), anyDouble(),
                 anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDouble()
             )
         ).thenReturn(emptyList())
 
         val mockService = RouteOptimizerService(jdbc, ObjectMapper())
-        mockService.optimizeRoute(52.24389, 20.96684, 15.0, mode = "local")
+        mockService.optimizeRoute(52.24389, 20.96684, 15.0, mode = "local", userId = 42L)
 
         val sqlCaptor = ArgumentCaptor.forClass(String::class.java)
         verify(jdbc).query(
             sqlCaptor.capture(),
             any<RowMapper<GraphSegment>>(),
+            org.mockito.ArgumentMatchers.eq(42L),
             anyDouble(), anyDouble(), anyDouble(), anyDouble(),
             anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDouble()
         )
+        assertTrue(sqlCaptor.value.contains("AND sc.user_id = ?"))
         assertTrue(sqlCaptor.value.contains("ss.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)"))
         assertTrue(sqlCaptor.value.contains("ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)"))
         assertTrue(sqlCaptor.value.contains("LIMIT 12000"))
@@ -603,15 +607,17 @@ class RouteOptimizerServiceTest {
         val jdbc = mock(JdbcTemplate::class.java)
         val mockService = RouteOptimizerService(jdbc, ObjectMapper())
 
-        mockService.evaluateRoute(listOf(TrackPoint(52.23, 21.01), TrackPoint(52.24, 21.02)))
+        mockService.evaluateRoute(listOf(TrackPoint(52.23, 21.01), TrackPoint(52.24, 21.02)), userId = 7L)
 
         val sqlCaptor = ArgumentCaptor.forClass(String::class.java)
         verify(jdbc).query(
             sqlCaptor.capture(),
             any<org.springframework.jdbc.core.RowCallbackHandler>(),
+            org.mockito.ArgumentMatchers.eq(7L),
             anyString(),
             anyString()
         )
+        assertTrue(sqlCaptor.value.contains("AND sc.user_id = ?"))
         assertTrue(sqlCaptor.value.contains("ST_GeomFromText(?, 4326)"))
         assertTrue(!sqlCaptor.value.contains("52.23"))
     }

@@ -27,6 +27,8 @@ class RouteOptimizerService(
     private val valhallaMapMatchingService: ValhallaMapMatchingService? = null
 ) {
 
+    private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
+
     private val segmentGeometryCache: MutableMap<Long, List<TrackPoint>> =
         java.util.Collections.synchronizedMap(
             object : LinkedHashMap<Long, List<TrackPoint>>(1024, 0.75f, true) {
@@ -49,7 +51,8 @@ class RouteOptimizerService(
         learningMode: Boolean = false,
         cityId: Long? = null,
         onChunk: ((List<RouteSegmentDto>) -> Unit)? = null,
-        isCancelled: (() -> Boolean)? = null
+        isCancelled: (() -> Boolean)? = null,
+        userId: Long = 1L
     ): OptimalRouteDto {
         val maxRouteKm = runtimeConfigService?.getRouteMaxKm() ?: 50.0
         val clampedTargetKm = targetKm.coerceIn(0.5, maxRouteKm)
@@ -59,7 +62,7 @@ class RouteOptimizerService(
         val isCompleteCity = normalizedInputMode == "complete_city"
         val isCompleteN = normalizedInputMode == "complete_n" || isCompleteCity || isCompleteRadius
         if (isCityBorder) {
-            return buildCityBorderRoute(startLat, startLon, cityId, onChunk)
+            return buildCityBorderRoute(startLat, startLon, cityId, onChunk, userId)
         }
         val effectiveEndLat = endLat
         val effectiveEndLon = endLon
@@ -83,11 +86,12 @@ class RouteOptimizerService(
                         SELECT COUNT(DISTINCT s.id)
                         FROM streets s
                         JOIN street_segments seg ON seg.street_id = s.id
-                        LEFT JOIN street_coverage sc ON sc.segment_id = seg.id
+                        LEFT JOIN street_coverage sc ON sc.segment_id = seg.id AND sc.user_id = ?
                         WHERE s.city_id = ?
                           AND COALESCE(sc.covered_ratio, 0.0) < 0.995
                         """.trimIndent(),
                         Int::class.java,
+                        userId,
                         targetCityId
                     ) ?: 50
                 } else 50
@@ -114,7 +118,7 @@ class RouteOptimizerService(
         val centerLon = if (effectiveEndLon != null) (startLon + effectiveEndLon) / 2.0 else startLon
 
         val rawSegments = if (isCompleteCity && targetCityId != null) {
-            loadAllSegmentsForCity(targetCityId)
+            loadAllSegmentsForCity(targetCityId, userId)
         } else {
             loadSegmentsNear(
                 lat = centerLat,
@@ -122,7 +126,8 @@ class RouteOptimizerService(
                 radiusMeters = searchRadiusM,
                 orderLat = centerLat,
                 orderLon = centerLon,
-                cityId = targetCityId
+                cityId = targetCityId,
+                userId = userId
             )
         }
         val segments = if (isCompleteRadius && clampedAreaRadiusM != null) {
@@ -190,6 +195,19 @@ class RouteOptimizerService(
             val totalStreets = streetTotals.size
             val completedBefore = streetTotals.values.count { (tot, cov) -> tot > 0.0 && cov / tot >= 0.995 }
             val completedAfter = (completedBefore + result.completedStreets.size).coerceAtMost(totalStreets)
+            if (completedAfter < totalStreets) {
+                val doneBeforeSet = streetTotals.entries
+                    .filter { (_, pair) -> pair.first > 0.0 && pair.second / pair.first >= 0.995 }
+                    .map { it.key }
+                    .toSet()
+                val doneAfterSet = doneBeforeSet + result.completedStreets
+                val missingSample = streetTotals.keys.filter { it !in doneAfterSet }.take(10)
+                log.warn(
+                    "complete_city finished below 100% (cityId={} userId={} before={}/{} completed={} after={}/{} progressed={} missingSample={})",
+                    targetCityId, userId, completedBefore, totalStreets, result.completedStreets.size,
+                    completedAfter, totalStreets, result.progressedStreets.size, missingSample
+                )
+            }
             val beforePct = if (totalStreets > 0) (completedBefore.toDouble() / totalStreets) * 100.0 else 0.0
             val afterPct = if (totalStreets > 0) (completedAfter.toDouble() / totalStreets) * 100.0 else 0.0
             result.copy(
@@ -261,7 +279,8 @@ class RouteOptimizerService(
         radiusMeters: Double = 2500.0,
         limit: Int = 300,
         offset: Int = 0,
-        tolerance: Double = 0.00004
+        tolerance: Double = 0.00004,
+        userId: Long = 1L
     ): List<List<TrackPoint>> {
         val clampedRadius = radiusMeters.coerceIn(200.0, 10000.0)
         val safeLimit = limit.coerceIn(50, 1500)
@@ -272,7 +291,7 @@ class RouteOptimizerService(
         val sql = """
             SELECT ST_AsGeoJSON(ST_Simplify(ss.geom, ?)) AS geojson
             FROM street_segments ss
-            JOIN street_coverage sc ON sc.segment_id = ss.id
+            JOIN street_coverage sc ON sc.segment_id = ss.id AND sc.user_id = ?
             WHERE sc.covered_ratio >= 0.5
               AND ss.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)
               AND ST_DWithin(
@@ -287,6 +306,7 @@ class RouteOptimizerService(
             sql,
             { rs, _ -> parseLineStringGeoJson(rs.getString("geojson")) },
             safeTolerance,
+            userId,
             lon - dLon,
             lat - dLat,
             lon + dLon,
@@ -362,7 +382,8 @@ class RouteOptimizerService(
         startLat: Double,
         startLon: Double,
         explicitCityId: Long?,
-        onChunk: ((List<RouteSegmentDto>) -> Unit)?
+        onChunk: ((List<RouteSegmentDto>) -> Unit)?,
+        userId: Long = 1L
     ): OptimalRouteDto {
         val cityId = explicitCityId ?: runCatching {
             jdbcTemplate.query(
@@ -522,7 +543,7 @@ class RouteOptimizerService(
             val segment = RouteSegmentDto(points = valhallaPoints, isRepetition = false, isDeadEndReturn = false)
             onChunk?.invoke(listOf(segment))
             val totalKm = (totalM / 1000.0 * 100.0).roundToLong() / 100.0
-            val evaluated = runCatching { evaluateRoute(valhallaPoints) }.getOrNull()
+            val evaluated = runCatching { evaluateRoute(valhallaPoints, userId = userId) }.getOrNull()
             val allWarnings = approxBoundaryWarning + valhallaWarning
             return if (evaluated != null) {
                 val evalSum = evaluated.newCoverageKm + evaluated.repetitionKm
@@ -569,7 +590,8 @@ class RouteOptimizerService(
             orderLon = centerLon,
             cityId = cityId,
             maxSegments = 30000,
-            borderBufferMeters = 250.0
+            borderBufferMeters = 250.0,
+            userId = userId
         )
         if (citySegments.isNotEmpty()) {
             val (nodes, adjacency) = buildGraph(citySegments)
@@ -1167,7 +1189,7 @@ class RouteOptimizerService(
         )
     }
 
-    fun evaluateRoute(points: List<TrackPoint>): OptimalRouteDto {
+    fun evaluateRoute(points: List<TrackPoint>, userId: Long = 1L): OptimalRouteDto {
         if (points.size < 2) {
             return OptimalRouteDto(
                 totalDistanceKm = 0.0,
@@ -1194,7 +1216,7 @@ class RouteOptimizerService(
                 ST_AsGeoJSON(ss.geom) AS geojson
             FROM street_segments ss
             JOIN streets s ON s.id = ss.street_id
-            LEFT JOIN street_coverage sc ON sc.segment_id = ss.id
+            LEFT JOIN street_coverage sc ON sc.segment_id = ss.id AND sc.user_id = ?
             WHERE ss.geom && ST_Expand(ST_GeomFromText(?, 4326), 0.0003)
               AND ST_DWithin(ss.geom, ST_GeomFromText(?, 4326), 0.00025)
         """.trimIndent()
@@ -1232,7 +1254,7 @@ class RouteOptimizerService(
                     streetTotalM[name] = (streetTotalM[name] ?: 0.0) + lengthM
                 }
             }
-        }, lineWkt, lineWkt)
+        }, userId, lineWkt, lineWkt)
 
         val completedStreets = mutableListOf<String>()
         val progressedStreets = mutableListOf<String>()
@@ -1654,8 +1676,8 @@ class RouteOptimizerService(
         segmentCache.clear()
     }
 
-    private fun loadAllSegmentsForCity(cityId: Long): List<GraphSegment> {
-        val cacheKey = "city:$cityId"
+    private fun loadAllSegmentsForCity(cityId: Long, userId: Long = 1L): List<GraphSegment> {
+        val cacheKey = "city:$cityId:u:$userId"
         val now = System.currentTimeMillis()
         segmentCache[cacheKey]?.let { cached ->
             if (cached.expiresAtMs > now) return cached.segments
@@ -1671,7 +1693,7 @@ class RouteOptimizerService(
                 ST_AsGeoJSON(ss.geom) AS geojson
             FROM street_segments ss
             JOIN streets s ON s.id = ss.street_id
-            LEFT JOIN street_coverage sc ON sc.segment_id = ss.id
+            LEFT JOIN street_coverage sc ON sc.segment_id = ss.id AND sc.user_id = ?
             WHERE s.city_id = ?
         """.trimIndent()
 
@@ -1690,7 +1712,7 @@ class RouteOptimizerService(
                 }
             }
             GraphSegment(id, name, lengthM, coveredRatio, points, highway)
-        }, cityId)
+        }, userId, cityId)
 
         segmentCache[cacheKey] = CachedSegments(segments, now + 60_000L)
         return segments
@@ -1704,11 +1726,12 @@ class RouteOptimizerService(
         orderLon: Double = lon,
         cityId: Long? = null,
         maxSegments: Int? = null,
-        borderBufferMeters: Double? = null
+        borderBufferMeters: Double? = null,
+        userId: Long = 1L
     ): List<GraphSegment> {
         val segLimit = maxSegments ?: (runtimeConfigService?.getRouteSegmentLimit() ?: 12000)
         val bufferTag = borderBufferMeters?.roundToLong()?.toString() ?: "0"
-        val cacheKey = "${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()},${cityId ?: "all"},$segLimit,$bufferTag"
+        val cacheKey = "u:$userId,${(lat * 100).roundToLong()},${(lon * 100).roundToLong()},${(orderLat * 100).roundToLong()},${(orderLon * 100).roundToLong()},${(radiusMeters / 500).roundToLong()},${cityId ?: "all"},$segLimit,$bufferTag"
         val now = System.currentTimeMillis()
         segmentCache[cacheKey]?.let { cached ->
             if (cached.expiresAtMs > now) return cached.segments
@@ -1733,7 +1756,7 @@ class RouteOptimizerService(
                 ST_AsGeoJSON(ss.geom, 6) AS geojson
             FROM street_segments ss
             JOIN streets s ON s.id = ss.street_id
-            LEFT JOIN street_coverage sc ON sc.segment_id = ss.id
+            LEFT JOIN street_coverage sc ON sc.segment_id = ss.id AND sc.user_id = ?
             WHERE ss.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)
               AND ST_DWithin(
                 ss.geom::geography,
@@ -1748,16 +1771,19 @@ class RouteOptimizerService(
         val queryArgs = when {
             cityId != null && borderBufferMeters != null ->
                 arrayOf<Any>(
+                    userId,
                     lon - dLonDeg, lat - dLatDeg, lon + dLonDeg, lat + dLatDeg,
                     lon, lat, radiusMeters, cityId, cityId, borderBufferMeters, orderLon, orderLat
                 )
             cityId != null ->
                 arrayOf<Any>(
+                    userId,
                     lon - dLonDeg, lat - dLatDeg, lon + dLonDeg, lat + dLatDeg,
                     lon, lat, radiusMeters, cityId, orderLon, orderLat
                 )
             else ->
                 arrayOf<Any>(
+                    userId,
                     lon - dLonDeg, lat - dLatDeg, lon + dLonDeg, lat + dLatDeg,
                     lon, lat, radiusMeters, orderLon, orderLat
                 )
