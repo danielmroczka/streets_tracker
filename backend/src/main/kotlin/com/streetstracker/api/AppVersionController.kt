@@ -87,16 +87,18 @@ class AppVersionController(
     ): ResponseEntity<Any> {
         val user = com.streetstracker.auth.AuthRequestHelper.currentUser(request)
         if (user == null || (user.id != 1L && !user.role.equals("ADMIN", ignoreCase = true))) {
+            log.warn("APK build denied (user={} remoteAddr={} apiUrlParam={})", user?.username ?: "anonymous", request.remoteAddr, apiUrl)
             return ResponseEntity.status(403).body(mapOf("error" to "Admin access required"))
-        }
-        if (!apkBuilding.compareAndSet(false, true)) {
-            log.warn("APK build requested while another build is already running (version={} build={})", appVersion, buildNumber)
-            return ResponseEntity.ok(ApkBuildStatusDto(running = true, lastError = lastBuildError.get()))
         }
         val inferredApiUrl = "${request.scheme}://${request.serverName}:${request.serverPort}/api/v1"
         val targetApiUrl = apiUrl?.trim()
             ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
             ?: inferredApiUrl
+        log.info("APK build requested (user={} remoteAddr={} apiUrlParam={} targetApiUrl={})", user.username, request.remoteAddr, apiUrl, targetApiUrl)
+        if (!apkBuilding.compareAndSet(false, true)) {
+            log.warn("APK build requested while another build is already running (version={} build={})", appVersion, buildNumber)
+            return ResponseEntity.ok(ApkBuildStatusDto(running = true, lastError = lastBuildError.get()))
+        }
         lastBuildError.set(null)
         val startedAtMs = System.currentTimeMillis()
         Thread.startVirtualThread {
