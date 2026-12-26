@@ -287,6 +287,7 @@ class _LifeMapPageState extends State<LifeMapPage> {
                                   onPressed: () async {
                                     final res = await http.post(
                                       Uri.parse('${widget.apiBaseUrl}/activities/${t.id}/trim-spikes?maxJumpKm=20'),
+                                      headers: AuthState.authHeaders(),
                                     );
                                     if (!mounted) return;
                                     if (res.statusCode == 200) {

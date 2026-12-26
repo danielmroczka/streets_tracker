@@ -39,4 +39,30 @@ class GpxParserTest {
         assertEquals(52.2297, result.points[0].lat)
         assertEquals(21.0122, result.points[0].lon)
     }
+
+    @Test
+    fun `maps Strava numeric activity types and drops out-of-range coordinates`() {
+        val gpx = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <gpx version="1.1" creator="StravaGPX">
+              <trk>
+                <name>Numeric Walk</name>
+                <type>10</type>
+                <trkseg>
+                  <trkpt lat="50.0647" lon="19.9450" />
+                  <trkpt lat="95.0" lon="19.9450" />
+                  <trkpt lat="50.0650" lon="19.9460" />
+                </trkseg>
+              </trk>
+            </gpx>
+        """.trimIndent()
+
+        val result = parser.parse(gpx.byteInputStream())
+        assertEquals("walk", result.activityType)
+        assertEquals(2, result.points.size)
+        assertEquals("run", parser.parse("<gpx><trk><type>9</type></trk></gpx>".byteInputStream()).activityType)
+        assertEquals("hike", parser.parse("<gpx><trk><type>4</type></trk></gpx>".byteInputStream()).activityType)
+        assertEquals("ride", parser.parse("<gpx><trk><type>1</type></trk></gpx>".byteInputStream()).activityType)
+        assertEquals("virtualrun", parser.parse("<gpx><trk><type>53</type></trk></gpx>".byteInputStream()).activityType)
+    }
 }

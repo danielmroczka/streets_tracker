@@ -166,6 +166,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
     try {
       final res = await http.get(
         Uri.parse('$apiBaseUrl/geocode?q=${Uri.encodeQueryComponent(query)}'),
+        headers: AuthState.authHeaders(),
       );
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -249,13 +250,6 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
         current = StreetCoverage.fromJson(
           jsonDecode(responses[0].body) as Map<String, dynamic>,
         );
-        final geomRes = await http.get(
-          Uri.parse('$apiBaseUrl/streets/${current.streetId}/geometry'),
-        );
-        if (geomRes.statusCode == 200) {
-          jsonDecode(geomRes.body);
-          // Geometry is loaded per-street in _streetGeoms when toggled on the map.
-        }
       }
 
       List<StreetCoverage> nearby = const [];

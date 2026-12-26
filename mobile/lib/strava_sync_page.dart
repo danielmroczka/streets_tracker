@@ -99,7 +99,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
   Future<void> _saveConfig({bool? autoSync}) async {
     final res = await http.post(
       Uri.parse('${widget.apiBaseUrl}/strava/config'),
-      headers: {'Content-Type': 'application/json'},
+      headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
       body: jsonEncode({
         'clientId': _clientIdController.text.trim().isEmpty ? null : _clientIdController.text.trim(),
         'clientSecret': _clientSecretController.text.trim().isEmpty ? null : _clientSecretController.text.trim(),

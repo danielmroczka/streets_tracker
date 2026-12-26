@@ -77,6 +77,6 @@ object ActivityTypeFilter {
         val a = sin(dLat / 2) * sin(dLat / 2) +
             cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
             sin(dLon / 2) * sin(dLon / 2)
-        return r * 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
+        return r * 2.0 * atan2(sqrt(a.coerceAtLeast(0.0)), sqrt((1.0 - a).coerceAtLeast(0.0)))
     }
 }

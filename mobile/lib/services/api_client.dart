@@ -44,7 +44,7 @@ class ApiClient {
     final res = await http
         .post(
           uri(path, queryParameters),
-          headers: body != null ? {'Content-Type': 'application/json'} : null,
+          headers: AuthState.authHeaders(body != null ? {'Content-Type': 'application/json'} : null),
           body: body != null ? jsonEncode(body) : null,
         )
         .timeout(timeout);

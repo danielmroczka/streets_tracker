@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'models/activity_summary.dart';
 import 'models/map_colors.dart';
 import 'models/street_coverage.dart';
+import 'services/auth_service.dart';
 
 class ActivityMapPage extends StatefulWidget {
   final ActivitySummary activity;
@@ -38,7 +39,10 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
   Future<void> _loadData() async {
     try {
       final trackRes = await http
-          .get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track?tolerance=0.0005'))
+          .get(
+            Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track?tolerance=0.0005'),
+            headers: AuthState.authHeaders(),
+          )
           .timeout(const Duration(seconds: 10));
 
       if (trackRes.statusCode == 200) {
@@ -58,7 +62,10 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
 
       // Stage 2: load streets and refine track in the background
       http
-          .get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/streets'))
+          .get(
+            Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/streets'),
+            headers: AuthState.authHeaders(),
+          )
           .then((streetsRes) {
         if (!mounted) return;
         if (streetsRes.statusCode == 200) {
@@ -78,7 +85,10 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
 
       // Stage 2: refine track in the background
       http
-          .get(Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track?tolerance=0.00005'))
+          .get(
+            Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/track?tolerance=0.00005'),
+            headers: AuthState.authHeaders(),
+          )
           .then((fineRes) {
         if (!mounted || fineRes.statusCode != 200) return;
         final list = jsonDecode(fineRes.body) as List<dynamic>;
@@ -93,6 +103,7 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
         }
       }).catchError((_) {});
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = 'Error: $e';
         _loading = false;

@@ -21,7 +21,7 @@ class _CitiesPageState extends State<CitiesPage> {
   bool _openedInitialCity = false;
   String? _statusMessage;
   Timer? _retryTimer;
-  final bool _isError = false;
+  bool _isError = false;
   double? _recalcProgress;
   Timer? _pollTimer;
   List<CityCoverage> _cities = const [];
@@ -393,11 +393,27 @@ class _CitiesPageState extends State<CitiesPage> {
                     tooltip: 'Import OSM segments for this city',
                     visualDensity: VisualDensity.compact,
                     onPressed: () async {
-                      await http.post(
-                        Uri.parse('$apiBaseUrl/admin/jobs/segments/start?mode=force&cityId=${c.cityId}'),
-                      );
-                      if (mounted) {
-                        setState(() => _statusMessage = 'Segment import started for ${c.cityName}');
+                      try {
+                        final res = await http.post(
+                          Uri.parse('$apiBaseUrl/admin/jobs/segments/start?mode=force&cityId=${c.cityId}'),
+                          headers: AuthState.authHeaders(),
+                        );
+                        if (!mounted) return;
+                        setState(() {
+                          if (res.statusCode >= 200 && res.statusCode < 300) {
+                            _isError = false;
+                            _statusMessage = 'Segment import started for ${c.cityName}';
+                          } else {
+                            _isError = true;
+                            _statusMessage = 'Segment import failed (HTTP ${res.statusCode})';
+                          }
+                        });
+                      } catch (e) {
+                        if (!mounted) return;
+                        setState(() {
+                          _isError = true;
+                          _statusMessage = 'Segment import error: $e';
+                        });
                       }
                     },
                   ),

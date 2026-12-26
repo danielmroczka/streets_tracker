@@ -82,8 +82,15 @@ class BatchUploadWatcherService(
         val msg = "$fileName: $reason"
         lastError = msg
         synchronized(recentErrors) {
+            if (recentErrors.size >= MAX_RECENT_ERRORS) {
+                recentErrors.removeAt(0)
+            }
             recentErrors.add(msg)
         }
+    }
+
+    companion object {
+        internal const val MAX_RECENT_ERRORS = 50
     }
 
     fun setEnabled(value: Boolean): BatchUploadStatusDto {
@@ -194,6 +201,7 @@ class BatchUploadWatcherService(
     @Scheduled(fixedDelay = 10_000)
     fun processUploadFolder() {
         if (!enabled.get() || !running.compareAndSet(false, true)) return
+        var batchRunStarted = false
         try {
 
         val uploadDir = Path.of(uploadDirPath).toAbsolutePath().normalize()
@@ -221,6 +229,7 @@ class BatchUploadWatcherService(
         if (files.isEmpty()) return
 
         // Reset counters at the start of each new batch run
+        batchRunStarted = true
         stopRequested.set(false)
         batchStartedAtMs = System.currentTimeMillis()
         batchFinishedAtMs = 0L
@@ -325,6 +334,8 @@ class BatchUploadWatcherService(
                 continue
             }
 
+            batchProcessing.incrementAndGet()
+            try {
             runCatching {
                 val hash = sha256Hex(candidate.bytes)
                 val exists = if (hash in existingHashes) 1 else 0
@@ -340,13 +351,13 @@ class BatchUploadWatcherService(
                         0.0
                     }
                     if (ActivityTypeFilter.isLikelyWalking(distM, elapsedSec)) {
-                        val avgKmh = (distM / elapsedSec) * 3.6
+                        val avgKmh = if (elapsedSec > 0.0) (distM / elapsedSec) * 3.6 else 0.0
                         log.warn(
                             "Activity type '{}' treated as 'walking' for verification (file={}, distance={} km, avgSpeed={} km/h incl. pauses)",
                             parsed.activityType ?: "none",
                             file.fileName,
                             "%.2f".format(distM / 1000.0),
-                            "%.2f".format(avgKmh)
+                            if (elapsedSec > 0.0) "%.2f".format(avgKmh) else "unknown"
                         )
                         "walking"
                     } else {
@@ -389,7 +400,7 @@ class BatchUploadWatcherService(
                               AND ST_HausdorffDistance(geom, ST_GeomFromText(?, 4326)) <= 0.001
                             """.trimIndent(),
                             Int::class.java,
-                            currentBatchUserId.get(),
+                            batchUserId,
                             Timestamp.from(parsed.startedAt),
                             Timestamp.from(parsed.startedAt),
                             wkt,
@@ -405,33 +416,37 @@ class BatchUploadWatcherService(
                         jdbcTemplate.update(
                             "DELETE FROM activities WHERE file_hash = ? AND user_id = ? AND started_at IS NULL",
                             hash,
-                            currentBatchUserId.get()
+                            batchUserId
                         )
-                    val insertedId = jdbcTemplate.queryForObject(
-                        """
-                        INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom, user_id)
-                        VALUES (
-                            ?, ?, ?, ?,
-                            ST_Length(ST_GeomFromText(?, 4326)::geography),
-                            ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025),
-                            ?
+                        val insertedId = jdbcTemplate.queryForObject(
+                            """
+                            INSERT INTO activities (file_hash, name, activity_type, started_at, distance_m, geom, user_id)
+                            VALUES (
+                                ?, ?, ?, ?,
+                                ST_Length(ST_GeomFromText(?, 4326)::geography),
+                                ST_SimplifyPreserveTopology(ST_GeomFromText(?, 4326), 0.000025),
+                                ?
+                            )
+                            RETURNING id
+                            """.trimIndent(),
+                            Long::class.java,
+                            hash,
+                            parsed.name ?: file.fileName.toString(),
+                            resolvedType,
+                            parsed.startedAt?.let { Timestamp.from(it) },
+                            wkt,
+                            wkt,
+                            batchUserId
                         )
-                        RETURNING id
-                        """.trimIndent(),
-                        Long::class.java,
-                        hash,
-                        parsed.name ?: file.fileName.toString(),
-                        parsed.activityType,
-                        parsed.startedAt?.let { Timestamp.from(it) },
-                        wkt,
-                        wkt,
-                        currentBatchUserId.get()
-                    )
-                    if (insertedId != null) {
-                        importedIds.add(insertedId)
-                        batchAdded.incrementAndGet()
+                        existingHashes.add(hash)
+                        if (insertedId != null) {
+                            importedIds.add(insertedId)
+                            batchAdded.incrementAndGet()
+                        }
                     }
-                    }
+                } else {
+                    batchDuplicated.incrementAndGet()
+                    log.info("Batch upload skipped (duplicate hash): {}", file.fileName)
                 }
 
                 Files.move(file, completedDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
@@ -446,11 +461,18 @@ class BatchUploadWatcherService(
                     Files.move(file, errorDir.resolve(file.fileName), StandardCopyOption.REPLACE_EXISTING)
                 }
             }
+            } finally {
+                batchProcessing.decrementAndGet()
+            }
         }
         if (importedIds.isNotEmpty()) {
             eventPublisher?.publishEvent(ActivitiesImportedEvent(importedIds))
         }
         } finally {
+            batchProcessing.set(0)
+            if (batchRunStarted) {
+                batchFinishedAtMs = System.currentTimeMillis()
+            }
             running.set(false)
         }
     }

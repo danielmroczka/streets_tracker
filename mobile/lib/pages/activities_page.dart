@@ -465,7 +465,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     try {
       final res = await http.delete(
         Uri.parse('$apiBaseUrl/activities'),
-        headers: {'Content-Type': 'application/json'},
+        headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
         body: jsonEncode({'ids': _selectedIds.toList()}),
       );
       if (res.statusCode == 200) {
@@ -770,13 +770,19 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                                   itemCount: _activities.length + (_hasMore ? 1 : 0),
                                   itemBuilder: (context, index) {
                                     if (index >= _activities.length) {
-                                      _loadMoreActivities();
+                                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                                        if (mounted) _loadMoreActivities();
+                                      });
                                       return const Padding(
                                         padding: EdgeInsets.all(16),
                                         child: Center(child: CircularProgressIndicator()),
                                       );
                                     }
-                                    if (index >= _activities.length - 4) _loadMoreActivities();
+                                    if (index >= _activities.length - 4) {
+                                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                                        if (mounted) _loadMoreActivities();
+                                      });
+                                    }
                                     return _buildActivityCard(context, _activities[index]);
                                   },
                                 );
@@ -787,13 +793,19 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                                 itemCount: rowCount + (_hasMore ? 1 : 0),
                                 itemBuilder: (context, rowIdx) {
                                   if (rowIdx >= rowCount) {
-                                    _loadMoreActivities();
+                                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                                      if (mounted) _loadMoreActivities();
+                                    });
                                     return const Padding(
                                       padding: EdgeInsets.all(16),
                                       child: Center(child: CircularProgressIndicator()),
                                     );
                                   }
-                                  if (rowIdx >= rowCount - 2) _loadMoreActivities();
+                                  if (rowIdx >= rowCount - 2) {
+                                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                                      if (mounted) _loadMoreActivities();
+                                    });
+                                  }
                                   final first = rowIdx * 2;
                                   final second = first + 1;
                                   return IntrinsicHeight(

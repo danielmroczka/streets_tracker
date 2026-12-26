@@ -294,13 +294,13 @@ class ActivityService(
                     0.0
                 }
                 if (ActivityTypeFilter.isLikelyWalking(distM, elapsedSec)) {
-                    val avgKmh = (distM / elapsedSec) * 3.6
+                    val avgKmh = if (elapsedSec > 0.0) (distM / elapsedSec) * 3.6 else 0.0
                     org.slf4j.LoggerFactory.getLogger(ActivityService::class.java).warn(
                         "Activity type '{}' treated as 'walking' for verification (file={}, distance={} km, avgSpeed={} km/h incl. pauses)",
                         parsed.activityType ?: "none",
                         fileName,
                         "%.2f".format(distM / 1000.0),
-                        "%.2f".format(avgKmh)
+                        if (elapsedSec > 0.0) "%.2f".format(avgKmh) else "unknown"
                     )
                     "walking"
                 } else {
@@ -369,7 +369,7 @@ class ActivityService(
                 Long::class.java,
                 hash,
                 parsed.name ?: fileName,
-                parsed.activityType,
+                resolvedType,
                 parsed.startedAt?.let { Timestamp.from(it) },
                 wkt,
                 wkt,

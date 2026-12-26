@@ -501,3 +501,16 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Grouped **Admin → Tasks & Logs** actions into **Data Maintenance**, **Diagnostics & Statistics**, and **Danger Zone** cards; cleaned up APK button label.
   - Cached `auth_user` on `login()`/`register()` and kept the session active across transient backend restarts/`5xx` in `auth_service.dart`.
   - Enabled JaCoCo in `backend/build.gradle` and added unit tests in `ActivityTypeFilterTest.kt` and `mobile/test/auth_service_test.dart`.
+
+## 2026-12-26 — Full Audit & Phase 1 (P0 Quick Wins)
+- **Live & Codebase Audit:** Completed full read-only audit across `http://localhost:3000/`, live MCP status, backend Kotlin/PostGIS, Route Optimizer/Valhalla, and Flutter/Dart (`mobile/lib/`).
+- **Backend P0 Fixes:**
+  - `BatchUploadWatcherService.kt` & `ActivityService.kt`: inserted `resolvedType` (`"walking"` for rescued `OTHER`/missing) instead of raw `parsed.activityType`, guarded `avgKmh` log when `elapsedSec == 0`, used cached `batchUserId` consistently, tracked `batchProcessing` around each candidate, froze `batchFinishedAtMs` in `finally`, added newly inserted hashes to `existingHashes`, incremented `batchDuplicated` for exact-hash duplicates, and capped `recentErrors` at `MAX_RECENT_ERRORS = 50`.
+  - `GpxParser.kt`: mapped Strava numeric `<type>` codes (`1`=`ride`, `4`=`hike`, `9`=`run`, `10`=`walk`, `53`=`virtualrun`), validated finite lat/lon bounds, and closed `XMLStreamReader` in `finally`.
+  - `ActivityTypeFilter.kt`: guarded `sqrt(a)` and `sqrt(1.0 - a)` with `.coerceAtLeast(0.0)`.
+  - Added unit tests in `GpxParserTest.kt` and `BatchUploadWatcherServiceTest.kt`.
+- **Frontend P0 Fixes:**
+  - Wired `AuthState.authHeaders()` into the remaining unauthenticated endpoints across `activity_map_page.dart`, `admin_page.dart`, `lifemap_page.dart`, `strava_sync_page.dart`, `pages/activities_page.dart`, `pages/cities_page.dart`, `pages/street_check_page.dart`, and `services/api_client.dart`; removed the redundant discarded `/streets/{id}/geometry` call in `street_check_page.dart`.
+  - Fixed `_openLogsDialog` infinite loop (`startedLoad` guard + `ctx.mounted`), `_triggerApkBuild` status check & bounded error exit, `_schedulePoll` `.startsWith('running')` / lowercase PBF status checks, `_SegmentsTab` `coveredStreets` ratio, and `_openCityAnomaliesDialog` `coveredLengthM` in `admin_page.dart`.
+  - Fixed `CitiesPage._isError` mutability + error handling on segment import, `BatchUploadPage` `total` including `_processing`, `ActivitiesPage` deferred `_loadMoreActivities()` via `addPostFrameCallback`, and `ActivityMapPage` `mounted` guard.
+  - Fixed `RoutePlannerPage`: stopped `_onAddressChanged` from aborting optimization, enabled mode-specific loading messages, cleared `_routeSegments` on Edit tap, flattened `FlutterMap.children` radius layers with `cos(lat)` scaling, removed nullable force-unwraps on distance summary, and keyed `DropdownButtonFormField` for variant history sync.

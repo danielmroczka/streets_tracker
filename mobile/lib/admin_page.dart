@@ -79,9 +79,12 @@ class _AdminPageState extends State<AdminPage> {
     _pollTimer?.cancel();
     final anyRunning = _recalcRunning ||
         _segRunning ||
-        _cityDiscoveryStatus.toLowerCase() == 'running' ||
+        _cityDiscoveryStatus.toLowerCase().startsWith('running') ||
         _apkBuilding ||
-        _pbfCountries.any((c) => c.status == 'DOWNLOADING' || c.status == 'IMPORTING');
+        _pbfCountries.any((c) {
+          final st = c.status.toLowerCase();
+          return st == 'downloading' || st == 'importing' || st == 'queued';
+        });
     final interval = anyRunning ? const Duration(seconds: 2) : const Duration(seconds: 15);
     _pollTimer = Timer(interval, () async {
       if (!mounted) return;
@@ -152,15 +155,29 @@ class _AdminPageState extends State<AdminPage> {
       _apkBuildError = null;
     });
     try {
-      await http.post(
+      final startRes = await http.post(
         Uri.parse('${widget.apiBaseUrl}/app/android/build?apiUrl=${Uri.encodeQueryComponent(widget.apiBaseUrl)}'),
         headers: AuthState.authHeaders(),
       );
+      if (startRes.statusCode < 200 || startRes.statusCode >= 300) {
+        if (mounted) {
+          setState(() {
+            _apkBuilding = false;
+            _apkBuildError = 'Build start rejected (HTTP ${startRes.statusCode})';
+          });
+        }
+        return;
+      }
+      int consecutiveErrors = 0;
       while (mounted) {
         await Future<void>.delayed(const Duration(seconds: 3));
         if (!mounted) return;
-        final res = await http.get(Uri.parse('${widget.apiBaseUrl}/app/android/build/status'));
+        final res = await http.get(
+          Uri.parse('${widget.apiBaseUrl}/app/android/build/status'),
+          headers: AuthState.authHeaders(),
+        );
         if (res.statusCode == 200) {
+          consecutiveErrors = 0;
           final data = jsonDecode(res.body) as Map<String, dynamic>;
           final running = data['running'] == true;
           final err = data['lastError']?.toString();
@@ -170,6 +187,15 @@ class _AdminPageState extends State<AdminPage> {
               _apkBuildError = err;
             });
             await _loadAppVersion();
+            return;
+          }
+        } else {
+          consecutiveErrors++;
+          if (consecutiveErrors >= 3) {
+            setState(() {
+              _apkBuilding = false;
+              _apkBuildError = 'Build status check failed (HTTP ${res.statusCode})';
+            });
             return;
           }
         }
@@ -911,6 +937,7 @@ class _AdminPageState extends State<AdminPage> {
                                                 try {
                                                   final res = await http.post(
                                                     Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-rebuild?country=${Uri.encodeQueryComponent(p.country)}'),
+                                                    headers: AuthState.authHeaders(),
                                                   );
                                                   if (!mounted) return;
                                                   if (res.statusCode == 200) {
@@ -1291,14 +1318,17 @@ class _AdminPageState extends State<AdminPage> {
     String selectedLevel = 'ALL';
     List<String> logLines = const [];
     bool loading = true;
+    bool startedLoad = false;
 
-    Future<void> fetch(String level, StateSetter setDlg) async {
+    Future<void> fetch(String level, BuildContext ctx, StateSetter setDlg) async {
+      if (!ctx.mounted) return;
       setDlg(() => loading = true);
       try {
         final uri = Uri.parse('${widget.apiBaseUrl}/admin/logs').replace(
           queryParameters: {'lines': '200', 'level': level},
         );
-        final res = await http.get(uri);
+        final res = await http.get(uri, headers: AuthState.authHeaders());
+        if (!ctx.mounted) return;
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body) as Map<String, dynamic>;
           final lines = (data['lines'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
@@ -1309,7 +1339,9 @@ class _AdminPageState extends State<AdminPage> {
           return;
         }
       } catch (_) {}
-      setDlg(() => loading = false);
+      if (ctx.mounted) {
+        setDlg(() => loading = false);
+      }
     }
 
     if (!mounted) return;
@@ -1317,8 +1349,11 @@ class _AdminPageState extends State<AdminPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) {
-          if (loading && logLines.isEmpty) {
-            Future.microtask(() => fetch(selectedLevel, setDlg));
+          if (!startedLoad) {
+            startedLoad = true;
+            Future.microtask(() {
+              if (ctx.mounted) fetch(selectedLevel, ctx, setDlg);
+            });
           }
           return AlertDialog(
             title: Row(
@@ -1336,13 +1371,13 @@ class _AdminPageState extends State<AdminPage> {
                   onChanged: (v) {
                     if (v != null) {
                       selectedLevel = v;
-                      fetch(v, setDlg);
+                      fetch(v, ctx, setDlg);
                     }
                   },
                 ),
                 IconButton(
                   icon: const Icon(Icons.refresh, size: 18),
-                  onPressed: () => fetch(selectedLevel, setDlg),
+                  onPressed: () => fetch(selectedLevel, ctx, setDlg),
                 ),
               ],
             ),
@@ -1468,9 +1503,10 @@ class _AdminPageState extends State<AdminPage> {
               try {
                 final resolveRes = await http.post(
                   Uri.parse('${widget.apiBaseUrl}/admin/activities/duplicates/resolve'),
-                  headers: {'Content-Type': 'application/json'},
+                  headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
                   body: jsonEncode({'keepId': keepId, 'deleteId': deleteId}),
                 );
+                if (!ctx.mounted) return;
                 if (resolveRes.statusCode == 200) {
                   setDialogState(() {
                     pairs = pairs
@@ -1482,9 +1518,9 @@ class _AdminPageState extends State<AdminPage> {
                   setDialogState(() => status = 'Failed (${resolveRes.statusCode}) resolving pair.');
                 }
               } catch (e) {
-                setDialogState(() => status = 'Error: $e');
+                if (ctx.mounted) setDialogState(() => status = 'Error: $e');
               } finally {
-                setDialogState(() => resolving = false);
+                if (ctx.mounted) setDialogState(() => resolving = false);
               }
             }
 
@@ -1512,9 +1548,10 @@ class _AdminPageState extends State<AdminPage> {
               try {
                 final delRes = await http.delete(
                   Uri.parse('${widget.apiBaseUrl}/activities'),
-                  headers: {'Content-Type': 'application/json'},
+                  headers: AuthState.authHeaders({'Content-Type': 'application/json'}),
                   body: jsonEncode({'ids': toDelete.toList()}),
                 );
+                if (!ctx.mounted) return;
                 if (delRes.statusCode == 200) {
                   final data = jsonDecode(delRes.body) as Map<String, dynamic>;
                   final deleted = data['deleted'] ?? toDelete.length;
@@ -1528,9 +1565,9 @@ class _AdminPageState extends State<AdminPage> {
                   setDialogState(() => status = 'Bulk delete failed (${delRes.statusCode}).');
                 }
               } catch (e) {
-                setDialogState(() => status = 'Error: $e');
+                if (ctx.mounted) setDialogState(() => status = 'Error: $e');
               } finally {
-                setDialogState(() => resolving = false);
+                if (ctx.mounted) setDialogState(() => resolving = false);
               }
             }
 
@@ -1653,7 +1690,7 @@ class _AdminPageState extends State<AdminPage> {
                                 totalStreets: totalStreets,
                                 coveredStreets: coveredStreets,
                                 totalLengthM: totalKm * 1000.0,
-                                coveredLengthM: 0,
+                                coveredLengthM: ((r['coveredKm'] as num?)?.toDouble() ?? 0.0) * 1000.0,
                                 coveredRatio: ratio,
                               ),
                               apiBaseUrl: widget.apiBaseUrl,
@@ -2075,7 +2112,7 @@ class _SegmentsTabState extends State<_SegmentsTab> {
                                       cityName: name,
                                       country: country.isNotEmpty ? country : null,
                                       totalStreets: streets,
-                                      coveredStreets: covered,
+                                      coveredStreets: (ratio * streets).round().clamp(0, streets),
                                       totalLengthM: 0,
                                       coveredLengthM: 0,
                                       coveredRatio: ratio,

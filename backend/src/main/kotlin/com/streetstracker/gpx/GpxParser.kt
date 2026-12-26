@@ -39,53 +39,59 @@ class GpxParser {
         var inTrk = false
         var inMetadata = false
 
-        while (reader.hasNext()) {
-            when (reader.next()) {
-                XMLStreamConstants.START_ELEMENT -> {
-                    val localName = reader.localName
-                    currentElement = localName
-                    when (localName) {
-                        "metadata" -> inMetadata = true
-                        "trk" -> inTrk = true
-                        "trkpt" -> {
-                            val lat = reader.getAttributeValue(null, "lat")?.toDoubleOrNull()
-                            val lon = reader.getAttributeValue(null, "lon")?.toDoubleOrNull()
-                            if (lat != null && lon != null) {
-                                points.add(TrackPoint(lat, lon))
+        try {
+            while (reader.hasNext()) {
+                when (reader.next()) {
+                    XMLStreamConstants.START_ELEMENT -> {
+                        val localName = reader.localName
+                        currentElement = localName
+                        when (localName) {
+                            "metadata" -> inMetadata = true
+                            "trk" -> inTrk = true
+                            "trkpt" -> {
+                                val lat = reader.getAttributeValue(null, "lat")?.toDoubleOrNull()
+                                val lon = reader.getAttributeValue(null, "lon")?.toDoubleOrNull()
+                                if (lat != null && lon != null &&
+                                    lat.isFinite() && lon.isFinite() &&
+                                    lat in -90.0..90.0 && lon in -180.0..180.0
+                                ) {
+                                    points.add(TrackPoint(lat, lon))
+                                }
                             }
                         }
                     }
-                }
-                XMLStreamConstants.CHARACTERS -> {
-                    val text = reader.text.trim()
-                    if (text.isNotEmpty()) {
-                        when (currentElement) {
-                            "name" -> if (inTrk && name == null) name = text
-                            "type" -> if (inTrk && activityType == null) activityType = text
-                            "time" -> {
-                                val ts = parseTimestamp(text)
-                                if (ts != null) {
-                                    if ((inMetadata || inTrk) && startedAt == null) {
-                                        startedAt = ts
-                                    }
-                                    if (inTrk) {
-                                        endedAt = ts
+                    XMLStreamConstants.CHARACTERS -> {
+                        val text = reader.text.trim()
+                        if (text.isNotEmpty()) {
+                            when (currentElement) {
+                                "name" -> if (inTrk && name == null) name = text
+                                "type" -> if (inTrk && activityType == null) activityType = normalizeGpxType(text)
+                                "time" -> {
+                                    val ts = parseTimestamp(text)
+                                    if (ts != null) {
+                                        if ((inMetadata || inTrk) && startedAt == null) {
+                                            startedAt = ts
+                                        }
+                                        if (inTrk) {
+                                            endedAt = ts
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-                XMLStreamConstants.END_ELEMENT -> {
-                    when (reader.localName) {
-                        "metadata" -> inMetadata = false
-                        "trk" -> inTrk = false
+                    XMLStreamConstants.END_ELEMENT -> {
+                        when (reader.localName) {
+                            "metadata" -> inMetadata = false
+                            "trk" -> inTrk = false
+                        }
+                        currentElement = null
                     }
-                    currentElement = null
                 }
             }
+        } finally {
+            reader.close()
         }
-        reader.close()
 
         return ParsedGpx(
             name = name,
@@ -96,8 +102,22 @@ class GpxParser {
         )
     }
 
+    private fun normalizeGpxType(raw: String): String =
+        stravaNumericTypes[raw] ?: raw
+
     private fun parseTimestamp(text: String): Instant? =
         runCatching { Instant.parse(text) }.getOrNull()
             ?: runCatching { OffsetDateTime.parse(text).toInstant() }.getOrNull()
             ?: runCatching { LocalDateTime.parse(text).toInstant(ZoneOffset.UTC) }.getOrNull()
+
+    companion object {
+        // Strava GPX export numeric <type> codes (legacy Garmin/Strava activity type IDs).
+        private val stravaNumericTypes = mapOf(
+            "1" to "ride",
+            "4" to "hike",
+            "9" to "run",
+            "10" to "walk",
+            "53" to "virtualrun"
+        )
+    }
 }

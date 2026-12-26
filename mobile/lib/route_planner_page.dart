@@ -211,7 +211,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     return _favoriteAddresses.any((f) => f.label.toLowerCase() == item.label.toLowerCase());
   }
 
-  void _startLoadingTimer(String initialStatus) {
+  void _startLoadingTimer(String? initialStatus) {
     _loadingTimer?.cancel();
     _loadingSeconds = 0;
     _loadingStatus = initialStatus;
@@ -252,8 +252,6 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
 
   void _onAddressChanged(String value) {
     _autocompleteTimer?.cancel();
-    _walkedPanDebounce?.cancel();
-    _optimizeClient?.close();
     final q = value.trim();
     if (q.length < 3) {
       if (_addressSuggestions.isNotEmpty) {
@@ -599,7 +597,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _startLoadingTimer(
         (_optimizeMode == 'city_border' || _optimizeMode == 'complete_city')
             ? 'Checking nearby city boundaries...'
-            : 'Preparing route request...',
+            : null,
       );
     });
 
@@ -1603,7 +1601,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     return;
                   }
                   if (_pickMode == 'edit') {
-                    setState(() => _routePoints = [..._routePoints, point]);
+                    setState(() {
+                      _routeSegments = const [];
+                      _routePoints = [..._routePoints, point];
+                    });
                     _evaluateCustomRoute();
                     return;
                   }
@@ -1648,74 +1649,81 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             ))
                         .toList(),
                   ),
-                if (_optimizeMode == 'complete_radius')
-                  Builder(builder: (_) {
-                    final sLat = double.tryParse(_startLatController.text.trim());
-                    final sLon = double.tryParse(_startLonController.text.trim());
-                    if (sLat == null || sLon == null) return const SizedBox.shrink();
-                    final center = LatLng(sLat, sLon);
-                    final edgePoint = const Distance().offset(center, _radiusMeters.toDouble(), 90);
-                    return Stack(
-                      children: [
-                        CircleLayer(
-                          circles: [
-                            CircleMarker(
-                              point: center,
-                              radius: _radiusMeters.toDouble(),
-                              useRadiusInMeter: true,
-                              color: Colors.lightBlueAccent.withValues(alpha: 0.12),
-                              borderColor: Colors.lightBlueAccent,
-                              borderStrokeWidth: 2,
-                            ),
-                          ],
+                if (_optimizeMode == 'complete_radius' &&
+                    double.tryParse(_startLatController.text.trim()) != null &&
+                    double.tryParse(_startLonController.text.trim()) != null)
+                  CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: LatLng(
+                          double.parse(_startLatController.text.trim()),
+                          double.parse(_startLonController.text.trim()),
                         ),
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: edgePoint,
-                              width: 28,
-                              height: 28,
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.resizeLeftRight,
-                                child: GestureDetector(
-                                  onPanUpdate: (details) {
-                                    final zoom = _mapController.camera.zoom;
-                                    final metersPerPx = 156543.03392 / (1 << zoom.floor().clamp(0, 22));
-                                    final deltaM = details.delta.dx * metersPerPx;
-                                    final next = (_radiusMeters + deltaM).round().clamp(100, 5000);
-                                    if (next != _radiusMeters) {
-                                      setState(() {
-                                        _radiusMeters = next;
-                                        _radiusMetersController.text = '$next';
-                                      });
-                                    }
-                                  },
-                                  child: Tooltip(
-                                    message: 'Drag to resize radius ($_radiusMeters m)',
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: Colors.lightBlueAccent,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(color: Colors.white, width: 2),
-                                        boxShadow: const [
-                                          BoxShadow(color: Colors.black38, blurRadius: 4),
-                                        ],
-                                      ),
-                                      child: const Icon(
-                                        Icons.open_in_full,
-                                        size: 14,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
+                        radius: _radiusMeters.toDouble(),
+                        useRadiusInMeter: true,
+                        color: Colors.lightBlueAccent.withValues(alpha: 0.12),
+                        borderColor: Colors.lightBlueAccent,
+                        borderStrokeWidth: 2,
+                      ),
+                    ],
+                  ),
+                if (_optimizeMode == 'complete_radius' &&
+                    double.tryParse(_startLatController.text.trim()) != null &&
+                    double.tryParse(_startLonController.text.trim()) != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: const Distance().offset(
+                          LatLng(
+                            double.parse(_startLatController.text.trim()),
+                            double.parse(_startLonController.text.trim()),
+                          ),
+                          _radiusMeters.toDouble(),
+                          90,
+                        ),
+                        width: 28,
+                        height: 28,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.resizeLeftRight,
+                          child: GestureDetector(
+                            onPanUpdate: (details) {
+                              final lat = double.tryParse(_startLatController.text.trim()) ?? 0.0;
+                              final zoom = _mapController.camera.zoom;
+                              final metersPerPx = 156543.03392 *
+                                  math.cos(lat * math.pi / 180.0) /
+                                  math.pow(2, zoom.clamp(0, 22));
+                              final deltaM = details.delta.dx * metersPerPx;
+                              final next = (_radiusMeters + deltaM).round().clamp(100, 5000);
+                              if (next != _radiusMeters) {
+                                setState(() {
+                                  _radiusMeters = next;
+                                  _radiusMetersController.text = '$next';
+                                });
+                              }
+                            },
+                            child: Tooltip(
+                              message: 'Drag to resize radius ($_radiusMeters m)',
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.lightBlueAccent,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2),
+                                  boxShadow: const [
+                                    BoxShadow(color: Colors.black38, blurRadius: 4),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.open_in_full,
+                                  size: 14,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ],
-                    );
-                  }),
+                      ),
+                    ],
+                  ),
                 if (_cityBoundary.length >= 2)
                   PolylineLayer(
                     polylines: [
@@ -2096,13 +2104,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${_totalDistanceKm!.toStringAsFixed(2)} km  •  New: ${_newCoverageKm!.toStringAsFixed(2)} km',
+                                  '${(_totalDistanceKm ?? 0).toStringAsFixed(2)} km  •  New: ${(_newCoverageKm ?? 0).toStringAsFixed(2)} km',
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
                                 Text(
-                                  (_deadEndReturnKm != null && _deadEndReturnKm! > 0)
-                                      ? 'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  •  Dead-end: ${_deadEndReturnKm!.toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new'
-                                      : 'Repeat: ${_repetitionKm!.toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new',
+                                  ((_deadEndReturnKm ?? 0) > 0)
+                                      ? 'Repeat: ${(_repetitionKm ?? 0).toStringAsFixed(2)} km  •  Dead-end: ${(_deadEndReturnKm ?? 0).toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new'
+                                      : 'Repeat: ${(_repetitionKm ?? 0).toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 if (_learningMode && _learningBucket != null)
@@ -2165,6 +2173,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 if (_routeHistory.length > 1) ...[
                                   const SizedBox(height: 8),
                                   DropdownButtonFormField<int>(
+                                    key: ValueKey('history-$_historyIndex-${_routeHistory.length}'),
                                     initialValue: _historyIndex.clamp(0, _routeHistory.length - 1),
                                     isDense: true,
                                     decoration: const InputDecoration(

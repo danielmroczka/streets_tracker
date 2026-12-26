@@ -192,7 +192,7 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
 
   @override
   Widget build(BuildContext context) {
-    final total = _pending + _completed + _errorCount;
+    final total = _pending + _processing + _completed + _errorCount;
     final progress = total > 0 ? (_completed / total).clamp(0.0, 1.0) : 0.0;
 
     final content = Stack(
