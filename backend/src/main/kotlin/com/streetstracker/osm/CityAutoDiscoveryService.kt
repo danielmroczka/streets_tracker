@@ -6,6 +6,7 @@ import com.streetstracker.events.ActivitiesImportedEvent
 import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
 import org.springframework.context.event.EventListener
+import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -13,6 +14,7 @@ import org.springframework.web.client.RestClient
 import java.sql.Timestamp
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -53,6 +55,16 @@ class CityAutoDiscoveryService(
     private val importedCities = AtomicInteger(0)
     @Volatile private var currentCity: String? = null
     private val paused = AtomicBoolean(false)
+    private val nominatimClient: RestClient = RestClient.builder()
+        .baseUrl("https://nominatim.openstreetmap.org")
+        .requestFactory(
+            SimpleClientHttpRequestFactory().apply {
+                setConnectTimeout(5_000)
+                setReadTimeout(10_000)
+            }
+        )
+        .defaultHeader("User-Agent", "StreetsTracker/0.1 (local-first)")
+        .build()
 
     @PostConstruct
     fun ensureDiscoveryTable() {
@@ -92,7 +104,7 @@ class CityAutoDiscoveryService(
 
     /**
      * Periodically checks for imported activities whose area has no OSM streets yet,
-     * reverse-geocodes distinct ~11km grid cells via Nominatim, and imports their street
+     * reverse-geocodes distinct ~1.1km grid cells via Nominatim, and imports their street
      * networks. Post-import recalculation is coordinated by ImportPipelineService.
      */
     @Scheduled(fixedDelay = 60_000)
@@ -101,20 +113,39 @@ class CityAutoDiscoveryService(
         try {
             val points = jdbcTemplate.query(
                 """
-                SELECT DISTINCT ON (
-                    ROUND(ST_Y(ST_StartPoint(act.geom))::numeric, 2),
-                    ROUND(ST_X(ST_StartPoint(act.geom))::numeric, 2)
+                WITH start_pts AS (
+                    SELECT ST_StartPoint(act.geom) AS pt
+                    FROM activities act
+                    WHERE act.geom IS NOT NULL
                 )
-                    ST_Y(ST_StartPoint(act.geom)) AS lat,
-                    ST_X(ST_StartPoint(act.geom)) AS lon
-                FROM activities act
-                WHERE NOT EXISTS (
+                SELECT DISTINCT ON (
+                    ROUND(ST_Y(sp.pt)::numeric, 2),
+                    ROUND(ST_X(sp.pt)::numeric, 2)
+                )
+                    ST_Y(sp.pt) AS lat,
+                    ST_X(sp.pt) AS lon
+                FROM start_pts sp
+                WHERE sp.pt IS NOT NULL
+                  AND NOT EXISTS (
                     SELECT 1 FROM street_segments seg
-                    WHERE seg.geom && ST_Expand(ST_StartPoint(act.geom), 0.01)
-                  AND ST_DWithin(seg.geom, ST_StartPoint(act.geom), 0.01)
+                    WHERE seg.geom && ST_Expand(sp.pt, 0.01)
+                      AND ST_DWithin(seg.geom, sp.pt, 0.01)
                 )
                 """.trimIndent()
             ) { rs, _ -> rs.getDouble("lat") to rs.getDouble("lon") }
+
+            // Preload discovery cell state once per run to avoid N per-cell DB lookups
+            val cellStates = HashMap<String, Triple<String, Int, Instant?>>()
+            jdbcTemplate.query(
+                "SELECT cell_key, status, attempt_count, next_retry_at FROM city_discovery_cells"
+            ) { rs ->
+                cellStates[rs.getString("cell_key")] = Triple(
+                    rs.getString("status"),
+                    rs.getInt("attempt_count"),
+                    rs.getTimestamp("next_retry_at")?.toInstant()
+                )
+            }
+            val nowInstant = Instant.now()
 
             totalCandidates.set(points.size)
             processedCandidates.set(0)
@@ -153,9 +184,18 @@ class CityAutoDiscoveryService(
                 if (!running.get()) break
 
                 processedCandidates.incrementAndGet()
-                val cellKey = "${"%.2f".format(lat)},${"%.2f".format(lon)}"
-                if (!shouldAttemptCell(cellKey)) continue
+                val cellKey = String.format(Locale.ROOT, "%.2f,%.2f", lat, lon)
+                val cachedCell = cellStates[cellKey]
+                if (cachedCell != null) {
+                    val (status, attempts, nextRetryAt) = cachedCell
+                    if (status == "SUCCEEDED" || attempts >= MAX_CELL_ATTEMPTS ||
+                        (nextRetryAt != null && nextRetryAt.isAfter(nowInstant))
+                    ) {
+                        continue
+                    }
+                }
 
+                var resolvedCityForCell: String? = null
                 runCatching {
                     Thread.sleep(1100) // Respect Nominatim 1 req/sec policy
                     val resolved = reverseGeocodeCity(lat, lon)
@@ -164,8 +204,9 @@ class CityAutoDiscoveryService(
                         return@runCatching
                     }
                     val (cityName, country) = resolved
+                    resolvedCityForCell = cityName
                     currentCity = cityName
-                    val cityKey = "${cityName.trim().lowercase()}|${country?.trim()?.lowercase().orEmpty()}"
+                    val cityKey = "${cityName.trim().lowercase(Locale.ROOT)}|${country?.trim()?.lowercase(Locale.ROOT).orEmpty()}"
                     if (!seenCityNames.add(cityKey)) return@runCatching
                     val exists = jdbcTemplate.queryForObject(
                         """
@@ -197,7 +238,7 @@ class CityAutoDiscoveryService(
                     val cause = ex.cause?.let { " (cause: ${it.javaClass.simpleName}: ${it.message})" }.orEmpty()
                     val detail = "${ex.javaClass.simpleName}: ${ex.message}$cause"
                     log.warn("Auto-discovery failed for ({}, {}): {}", lat, lon, detail, ex)
-                    recordCellOutcome(cellKey, "FAILED", currentCity, null, detail)
+                    recordCellOutcome(cellKey, "FAILED", resolvedCityForCell, null, detail)
                 }
             }
             mainDone.set(true)
@@ -311,10 +352,9 @@ class CityAutoDiscoveryService(
     }
 
     private fun reverseGeocodeCity(lat: Double, lon: Double): Pair<String, String?>? {
-        val body = RestClient.create("https://nominatim.openstreetmap.org")
+        val body = nominatimClient
             .get()
             .uri("/reverse?lat=$lat&lon=$lon&format=json&zoom=10")
-            .header("User-Agent", "StreetsTracker/0.1 (local-first)")
             .retrieve()
             .body(String::class.java)
             ?: return null

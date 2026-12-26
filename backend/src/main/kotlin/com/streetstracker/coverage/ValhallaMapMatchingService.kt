@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.gpx.TrackPoint
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
@@ -14,6 +15,15 @@ class ValhallaMapMatchingService(
     private val valhallaUrl: String
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val restClient: RestClient = RestClient.builder()
+        .baseUrl(valhallaUrl)
+        .requestFactory(
+            SimpleClientHttpRequestFactory().apply {
+                setConnectTimeout(5_000)
+                setReadTimeout(30_000)
+            }
+        )
+        .build()
 
     /**
      * Checks whether Valhalla has routing tiles covering the given coordinates
@@ -24,7 +34,7 @@ class ValhallaMapMatchingService(
             "locations" to listOf(mapOf("lat" to lat, "lon" to lon)),
             "costing" to "pedestrian"
         )
-        val response = RestClient.create(valhallaUrl)
+        val response = restClient
             .post()
             .uri("/locate")
             .body(payload)
@@ -102,7 +112,7 @@ class ValhallaMapMatchingService(
         )
 
         return runCatching {
-            val response = RestClient.create(valhallaUrl)
+            val response = restClient
                 .post()
                 .uri("/route")
                 .body(payload)
@@ -141,19 +151,21 @@ class ValhallaMapMatchingService(
             var shift = 0
             var result = 0
             do {
+                if (index >= encoded.length) return points
                 b = encoded[index++].code - 63
                 result = result or ((b and 0x1f) shl shift)
                 shift += 5
-            } while (b >= 0x20 && index < encoded.length)
+            } while (b >= 0x20)
             lat += if (result and 1 != 0) (result shr 1).inv() else result shr 1
 
             shift = 0
             result = 0
             do {
+                if (index >= encoded.length) return points
                 b = encoded[index++].code - 63
                 result = result or ((b and 0x1f) shl shift)
                 shift += 5
-            } while (b >= 0x20 && index < encoded.length)
+            } while (b >= 0x20)
             lon += if (result and 1 != 0) (result shr 1).inv() else result shr 1
 
             points.add(TrackPoint(lat / factor, lon / factor))
@@ -181,7 +193,7 @@ class ValhallaMapMatchingService(
         )
 
         return runCatching {
-            val response = RestClient.create(valhallaUrl)
+            val response = restClient
                 .post()
                 .uri("/trace_attributes")
                 .header("Content-Type", "application/json")

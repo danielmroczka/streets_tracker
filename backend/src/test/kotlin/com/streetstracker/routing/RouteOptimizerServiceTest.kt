@@ -267,6 +267,7 @@ class RouteOptimizerServiceTest {
             jdbc.query(
                 anyString(),
                 any<RowMapper<GraphSegment>>(),
+                anyDouble(), anyDouble(), anyDouble(), anyDouble(),
                 anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDouble()
             )
         ).thenReturn(emptyList())
@@ -278,8 +279,10 @@ class RouteOptimizerServiceTest {
         verify(jdbc).query(
             sqlCaptor.capture(),
             any<RowMapper<GraphSegment>>(),
+            anyDouble(), anyDouble(), anyDouble(), anyDouble(),
             anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDouble()
         )
+        assertTrue(sqlCaptor.value.contains("ss.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)"))
         assertTrue(sqlCaptor.value.contains("ORDER BY ss.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)"))
         assertTrue(sqlCaptor.value.contains("LIMIT 12000"))
     }

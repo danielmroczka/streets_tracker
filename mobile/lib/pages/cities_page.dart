@@ -345,9 +345,24 @@ class _CitiesPageState extends State<CitiesPage> {
     }
   }
 
+  String _fmtInt(int value) {
+    final s = value.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+      buf.write(s[i]);
+    }
+    return buf.toString();
+  }
+
+  String _fmtKm(double km) {
+    final parts = km.toStringAsFixed(1).split('.');
+    return '${_fmtInt(int.tryParse(parts[0]) ?? 0)}.${parts[1]}';
+  }
+
   Widget _buildCityCard(BuildContext context, CityCoverage c) {
-    final totalKm = (c.totalLengthM / 1000).toStringAsFixed(1);
-    final coveredKm = (c.coveredLengthM / 1000).toStringAsFixed(1);
+    final totalKm = _fmtKm(c.totalLengthM / 1000);
+    final coveredKm = _fmtKm(c.coveredLengthM / 1000);
     final streetColor = coverageColor(c.streetCoverageRatio);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -769,18 +784,18 @@ class _CitiesPageState extends State<CitiesPage> {
                                       runSpacing: 10,
                                       alignment: WrapAlignment.spaceBetween,
                                       children: [
-                                        _kpiChip(context, Icons.location_city, 'Cities', '${sorted.length}'),
+                                        _kpiChip(context, Icons.location_city, 'Cities', _fmtInt(sorted.length)),
                                         _kpiChip(
                                           context,
                                           Icons.signpost_outlined,
                                           'Streets Covered',
-                                          '$sumCoveredStreets / $sumTotalStreets',
+                                          '${_fmtInt(sumCoveredStreets)} / ${_fmtInt(sumTotalStreets)}',
                                         ),
                                         _kpiChip(
                                           context,
                                           Icons.straighten,
                                           'Distance Covered',
-                                          '${sumCoveredKm.toStringAsFixed(1)} / ${sumTotalKm.toStringAsFixed(1)} km',
+                                          '${_fmtKm(sumCoveredKm)} / ${_fmtKm(sumTotalKm)} km',
                                         ),
                                       ],
                                     ),

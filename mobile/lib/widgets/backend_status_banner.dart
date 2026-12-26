@@ -1,15 +1,23 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 /// Displays a slim red banner when the backend is unreachable.
 ///
+/// When [onlineListenable] is provided (e.g. from `HomeShell`), the banner
+/// reuses that single health signal instead of issuing duplicate `/health` polls.
 /// Users can collapse the banner into a compact red cloud-off icon; both the
 /// banner and icon automatically disappear once communication is restored.
 class BackendStatusBanner extends StatefulWidget {
   final String apiBaseUrl;
+  final ValueListenable<bool>? onlineListenable;
 
-  const BackendStatusBanner({super.key, required this.apiBaseUrl});
+  const BackendStatusBanner({
+    super.key,
+    required this.apiBaseUrl,
+    this.onlineListenable,
+  });
 
   @override
   State<BackendStatusBanner> createState() => _BackendStatusBannerState();
@@ -24,12 +32,29 @@ class _BackendStatusBannerState extends State<BackendStatusBanner> {
   @override
   void initState() {
     super.initState();
-    _check();
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _check());
+    final external = widget.onlineListenable;
+    if (external != null) {
+      _offline = !external.value;
+      external.addListener(_onExternalStatusChanged);
+    } else {
+      _check();
+      _timer = Timer.periodic(const Duration(seconds: 10), (_) => _check());
+    }
+  }
+
+  void _onExternalStatusChanged() {
+    final isOnline = widget.onlineListenable?.value ?? true;
+    if (mounted && _offline == isOnline) {
+      setState(() {
+        _offline = !isOnline;
+        if (isOnline) _collapsed = false;
+      });
+    }
   }
 
   @override
   void dispose() {
+    widget.onlineListenable?.removeListener(_onExternalStatusChanged);
     _timer?.cancel();
     super.dispose();
   }

@@ -1552,7 +1552,13 @@ class RouteOptimizerService(
         val expiresAtMs: Long
     )
 
-    private val segmentCache = ConcurrentHashMap<String, CachedSegments>()
+    private val segmentCache: MutableMap<String, CachedSegments> =
+        java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, CachedSegments>(64, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedSegments>?): Boolean =
+                    size > 64
+            }
+        )
 
     @EventListener
     fun onCoverageUpdated(@Suppress("UNUSED_PARAMETER") event: CoverageUpdatedEvent) {
@@ -1619,6 +1625,9 @@ class RouteOptimizerService(
             if (cached.expiresAtMs > now) return cached.segments
         }
 
+        val dLatDeg = (radiusMeters / 111_000.0) * 1.15
+        val cosLat = cos(Math.toRadians(lat)).coerceAtLeast(0.1)
+        val dLonDeg = dLatDeg / cosLat
         val cityFilter = when {
             cityId != null && borderBufferMeters != null ->
                 "AND (s.city_id = ? OR ST_DWithin(ss.geom::geography, (SELECT boundary::geography FROM cities WHERE id = ?), ?))"
@@ -1632,11 +1641,12 @@ class RouteOptimizerService(
                 s.highway,
                 ss.length_m,
                 COALESCE(sc.covered_ratio, 0.0) AS covered_ratio,
-                ST_AsGeoJSON(ss.geom) AS geojson
+                ST_AsGeoJSON(ss.geom, 6) AS geojson
             FROM street_segments ss
             JOIN streets s ON s.id = ss.street_id
             LEFT JOIN street_coverage sc ON sc.segment_id = ss.id
-            WHERE ST_DWithin(
+            WHERE ss.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)
+              AND ST_DWithin(
                 ss.geom::geography,
                 ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
                 ?
@@ -1648,11 +1658,20 @@ class RouteOptimizerService(
 
         val queryArgs = when {
             cityId != null && borderBufferMeters != null ->
-                arrayOf<Any>(lon, lat, radiusMeters, cityId, cityId, borderBufferMeters, orderLon, orderLat)
+                arrayOf<Any>(
+                    lon - dLonDeg, lat - dLatDeg, lon + dLonDeg, lat + dLatDeg,
+                    lon, lat, radiusMeters, cityId, cityId, borderBufferMeters, orderLon, orderLat
+                )
             cityId != null ->
-                arrayOf<Any>(lon, lat, radiusMeters, cityId, orderLon, orderLat)
+                arrayOf<Any>(
+                    lon - dLonDeg, lat - dLatDeg, lon + dLonDeg, lat + dLatDeg,
+                    lon, lat, radiusMeters, cityId, orderLon, orderLat
+                )
             else ->
-                arrayOf<Any>(lon, lat, radiusMeters, orderLon, orderLat)
+                arrayOf<Any>(
+                    lon - dLonDeg, lat - dLatDeg, lon + dLonDeg, lat + dLatDeg,
+                    lon, lat, radiusMeters, orderLon, orderLat
+                )
         }
         val segments = jdbcTemplate.query(sql, { rs, _ ->
             val id = rs.getLong("id")

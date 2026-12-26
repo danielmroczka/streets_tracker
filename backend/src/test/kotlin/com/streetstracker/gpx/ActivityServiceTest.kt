@@ -77,16 +77,19 @@ class ActivityServiceTest {
         val publisher = mock(ApplicationEventPublisher::class.java)
         val service = ActivityService(jdbc, GpxParser(), TcxParser(), publisher)
 
+        val dupBytes = validGpx()
+        val dupHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(dupBytes)
+            .joinToString("") { "%02x".format(it) }
         `when`(
-            jdbc.queryForObject(
-                eq("SELECT COUNT(*) FROM activities WHERE file_hash = ? AND user_id = ? AND started_at IS NOT NULL"),
-                eq(Int::class.java),
-                anyString(),
+            jdbc.queryForList(
+                eq("SELECT file_hash FROM activities WHERE user_id = ? AND started_at IS NOT NULL"),
+                eq(String::class.java),
                 any()
             )
-        ).thenReturn(1, 0, 0)
+        ).thenReturn(listOf(dupHash))
 
-        val dupFile = MockMultipartFile("files", "dup.gpx", "application/gpx+xml", validGpx())
+        val dupFile = MockMultipartFile("files", "dup.gpx", "application/gpx+xml", dupBytes)
         val bikeFile = MockMultipartFile("files", "ride.gpx", "application/gpx+xml", validGpx(type = "cycling"))
         val shortFile = MockMultipartFile("files", "short.gpx", "application/gpx+xml", validGpx(pointCount = 1))
 

@@ -745,7 +745,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                           ),
                           if (kIsWeb)
                             Text(
-                              'Tip: drop .gpx / .tcx anywhere to upload',
+                              'Tip: drop .gpx, .tcx, .fit, .gz, or .zip anywhere to upload',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                         ],
@@ -845,7 +845,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                           Icon(Icons.cloud_upload_outlined, size: 48, color: colorScheme.primary),
                           const SizedBox(height: 10),
                           const Text(
-                            'Drop .gpx, .tcx, or .fit files to upload',
+                            'Drop .gpx, .tcx, .fit, .gz, or .zip files to upload',
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                           ),
                         ],

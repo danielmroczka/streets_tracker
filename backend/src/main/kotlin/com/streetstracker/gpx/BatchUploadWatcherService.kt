@@ -386,27 +386,27 @@ class BatchUploadWatcherService(
                     val duplicateByTime = if (parsed.startedAt != null) {
                         jdbcTemplate.queryForObject(
                             """
-                            SELECT COUNT(*) FROM activities
-                            WHERE user_id = ?
-                              AND started_at IS NOT NULL
-                              AND geom IS NOT NULL
-                              AND started_at BETWEEN (?::timestamptz - INTERVAL '15 seconds') AND (?::timestamptz + INTERVAL '15 seconds')
+                            WITH candidate AS (
+                                SELECT g, ST_Length(g::geography) AS len_m
+                                FROM (SELECT ST_GeomFromText(?, 4326) AS g) s
+                            )
+                            SELECT COUNT(*) FROM activities a, candidate c
+                            WHERE a.user_id = ?
+                              AND a.started_at IS NOT NULL
+                              AND a.geom IS NOT NULL
+                              AND a.started_at BETWEEN (?::timestamptz - INTERVAL '15 seconds') AND (?::timestamptz + INTERVAL '15 seconds')
                               AND (
-                                  distance_m IS NULL OR distance_m = 0
-                                  OR ABS(distance_m - ST_Length(ST_GeomFromText(?, 4326)::geography))
-                                     / GREATEST(distance_m, ST_Length(ST_GeomFromText(?, 4326)::geography)) <= 0.05
+                                  a.distance_m IS NULL OR a.distance_m = 0
+                                  OR ABS(a.distance_m - c.len_m) / GREATEST(a.distance_m, c.len_m) <= 0.05
                               )
-                              AND ST_DWithin(ST_StartPoint(geom)::geography, ST_StartPoint(ST_GeomFromText(?, 4326))::geography, 100)
-                              AND ST_HausdorffDistance(geom, ST_GeomFromText(?, 4326)) <= 0.001
+                              AND ST_DWithin(ST_StartPoint(a.geom)::geography, ST_StartPoint(c.g)::geography, 100)
+                              AND ST_HausdorffDistance(a.geom, c.g) <= 0.001
                             """.trimIndent(),
                             Int::class.java,
+                            wkt,
                             batchUserId,
                             Timestamp.from(parsed.startedAt),
-                            Timestamp.from(parsed.startedAt),
-                            wkt,
-                            wkt,
-                            wkt,
-                            wkt
+                            Timestamp.from(parsed.startedAt)
                         ) ?: 0
                     } else 0
                     if (duplicateByTime > 0) {

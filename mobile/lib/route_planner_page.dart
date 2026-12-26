@@ -159,6 +159,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   void _onTargetPlaceChanged() {
     final place = widget.targetPlaceNotifier?.value;
     if (place != null && place.isNotEmpty) {
+      widget.targetPlaceNotifier?.value = null;
       _startDisplayController.text = place;
       _pickMode = 'start';
       _geocodeAndSetPoint(place);
@@ -1829,7 +1830,8 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             children: [
                               Transform.rotate(
                                 angle: math.atan2(
-                                  _routePoints[i].longitude - _routePoints[i - 1].longitude,
+                                  (_routePoints[i].longitude - _routePoints[i - 1].longitude) *
+                                      math.cos((_routePoints[i].latitude + _routePoints[i - 1].latitude) * 0.5 * math.pi / 180.0),
                                   _routePoints[i].latitude - _routePoints[i - 1].latitude,
                                 ),
                                 child: Container(
@@ -2026,8 +2028,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       if (_routePoints.isNotEmpty || _showWalkedRoads)
                         Positioned(
                           left: 10,
+                          right: 10,
                           bottom: 10,
-                          child: Container(
+                          child: Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.72),
@@ -2084,6 +2089,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   ),
                                 ],
                               ],
+                            ),
                             ),
                           ),
                         ),

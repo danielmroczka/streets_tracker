@@ -212,14 +212,18 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _loadTasks() async {
     try {
-      final res = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/admin/tasks'),
-        headers: AuthState.authHeaders(),
-      );
-      final errRes = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/errors'),
-        headers: AuthState.authHeaders(),
-      );
+      final responses = await Future.wait([
+        http.get(
+          Uri.parse('${widget.apiBaseUrl}/admin/tasks'),
+          headers: AuthState.authHeaders(),
+        ),
+        http.get(
+          Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/errors'),
+          headers: AuthState.authHeaders(),
+        ),
+      ]);
+      final res = responses[0];
+      final errRes = responses[1];
       final parsedErrors = errRes.statusCode == 200
           ? (jsonDecode(errRes.body) as List<dynamic>)
               .map((e) => (
@@ -515,7 +519,7 @@ class _AdminPageState extends State<AdminPage> {
                                 ],
                               ),
                             ),
-                            if (_discoveryErrors.isNotEmpty)
+                            if (_discoveryErrors.isNotEmpty) ...[
                               FilledButton.tonalIcon(
                                 onPressed: () async {
                                   await http.post(Uri.parse('${widget.apiBaseUrl}/admin/jobs/discovery/retry'), headers: AuthState.authHeaders());
@@ -524,6 +528,15 @@ class _AdminPageState extends State<AdminPage> {
                                 icon: const Icon(Icons.refresh, size: 16),
                                 label: Text('Retry Failed (${_discoveryErrors.length})'),
                               ),
+                              const SizedBox(width: 8),
+                            ],
+                            Chip(
+                              label: Text(
+                                _cityDiscoveryStatus.toLowerCase().startsWith('running')
+                                    ? 'RUNNING'
+                                    : (_cityDiscoveryStatus.toLowerCase().contains('paused') ? 'PAUSED' : 'IDLE'),
+                              ),
+                            ),
                           ],
                         ),
                         if (_discoveryErrors.isNotEmpty) ...[
@@ -776,38 +789,32 @@ class _AdminPageState extends State<AdminPage> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Card(
-                        child: Column(
-                          children: [
-                            for (final m in _mirrors)
-                              ListTile(
-                                dense: true,
-                                leading: Icon(
-                                  (m.successes == 0 && m.failures > 0)
-                                      ? Icons.error_outline
-                                      : (m.inCooldown || (m.failures > 0 && m.failures >= m.successes))
-                                          ? Icons.warning_amber_rounded
-                                          : Icons.check_circle,
-                                  color: (m.successes == 0 && m.failures > 0)
-                                      ? Colors.redAccent
-                                      : (m.inCooldown || (m.failures > 0 && m.failures >= m.successes))
-                                          ? Colors.orange
-                                          : Colors.green,
-                                  size: 18,
-                                ),
-                                title: Text(m.url, style: const TextStyle(fontSize: 12)),
-                                trailing: Text(
-                                  'OK: ${m.successes} / Err: ${m.failures}',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                  Card(
+                    child: Column(
+                      children: [
+                        for (final m in _mirrors)
+                          ListTile(
+                            dense: true,
+                            leading: Icon(
+                              (m.successes == 0 && m.failures > 0)
+                                  ? Icons.error_outline
+                                  : (m.inCooldown || (m.failures > 0 && m.failures >= m.successes))
+                                      ? Icons.warning_amber_rounded
+                                      : Icons.check_circle,
+                              color: (m.successes == 0 && m.failures > 0)
+                                  ? Colors.redAccent
+                                  : (m.inCooldown || (m.failures > 0 && m.failures >= m.successes))
+                                      ? Colors.orange
+                                      : Colors.green,
+                              size: 18,
+                            ),
+                            title: Text(m.url, style: const TextStyle(fontSize: 12)),
+                            trailing: Text(
+                              'OK: ${m.successes} / Err: ${m.failures}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],

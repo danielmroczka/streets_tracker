@@ -267,6 +267,7 @@ class _HomeShellState extends State<HomeShell> {
   ({String version, String notes, bool apkAvailable, String apkUrl})? _availableUpdate;
   Timer? _healthTimer;
   bool _backendOnline = true;
+  final ValueNotifier<bool> _backendOnlineNotifier = ValueNotifier<bool>(true);
   int _reconnectEpoch = 0;
 
   static const _tabSlugs = _appTabSlugs;
@@ -348,6 +349,7 @@ class _HomeShellState extends State<HomeShell> {
       if (!mounted) return;
       if (res.statusCode == 200) {
         if (!_backendOnline) {
+          _backendOnlineNotifier.value = true;
           setState(() {
             _backendOnline = true;
             _reconnectEpoch++;
@@ -360,12 +362,14 @@ class _HomeShellState extends State<HomeShell> {
         }
       } else {
         if (_backendOnline && mounted) {
+          _backendOnlineNotifier.value = false;
           setState(() => _backendOnline = false);
           _scheduleHealthPoll();
         }
       }
     } catch (_) {
       if (_backendOnline && mounted) {
+        _backendOnlineNotifier.value = false;
         setState(() => _backendOnline = false);
         _scheduleHealthPoll();
       }
@@ -419,6 +423,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _healthTimer?.cancel();
+    _backendOnlineNotifier.dispose();
     tabIndexNotifier.removeListener(_onTabIndexRequested);
     super.dispose();
   }
@@ -542,7 +547,10 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ],
           ),
-        BackendStatusBanner(apiBaseUrl: apiBaseUrl),
+        BackendStatusBanner(
+          apiBaseUrl: apiBaseUrl,
+          onlineListenable: _backendOnlineNotifier,
+        ),
         Expanded(child: _pages[_selectedIndex]),
       ],
     );

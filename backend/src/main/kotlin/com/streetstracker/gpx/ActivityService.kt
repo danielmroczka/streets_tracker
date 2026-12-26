@@ -229,21 +229,19 @@ class ActivityService(
         var duplicates = 0
         var invalid = 0
         val importedIds = mutableListOf<Long>()
+        val existingHashes = jdbcTemplate.queryForList(
+            "SELECT file_hash FROM activities WHERE user_id = ? AND started_at IS NOT NULL",
+            String::class.java,
+            userId
+        ).toHashSet()
 
         for ((fileName, bytes) in expandUploadedFiles(files)) {
             val hash = MessageDigest.getInstance("SHA-256")
                 .digest(bytes)
                 .joinToString("") { "%02x".format(it) }
 
-            val exists = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM activities WHERE file_hash = ? AND user_id = ? AND started_at IS NOT NULL",
-                Int::class.java,
-                hash,
-                userId
-            ) ?: 0
-
             val fileName = fileName.ifBlank { "upload.gpx" }
-            if (exists > 0) {
+            if (hash in existingHashes) {
                 duplicates++
                 recordIgnored(fileName, "Duplicate file hash", bytes)
                 continue
@@ -320,27 +318,27 @@ class ActivityService(
                 }
                 val duplicateByTime = jdbcTemplate.queryForObject(
                     """
-                    SELECT COUNT(*) FROM activities
-                    WHERE user_id = ?
-                      AND started_at IS NOT NULL
-                      AND geom IS NOT NULL
-                      AND started_at BETWEEN (?::timestamptz - INTERVAL '15 seconds') AND (?::timestamptz + INTERVAL '15 seconds')
+                    WITH candidate AS (
+                        SELECT g, ST_Length(g::geography) AS len_m
+                        FROM (SELECT ST_GeomFromText(?, 4326) AS g) s
+                    )
+                    SELECT COUNT(*) FROM activities a, candidate c
+                    WHERE a.user_id = ?
+                      AND a.started_at IS NOT NULL
+                      AND a.geom IS NOT NULL
+                      AND a.started_at BETWEEN (?::timestamptz - INTERVAL '15 seconds') AND (?::timestamptz + INTERVAL '15 seconds')
                       AND (
-                          distance_m IS NULL OR distance_m = 0
-                          OR ABS(distance_m - ST_Length(ST_GeomFromText(?, 4326)::geography))
-                             / GREATEST(distance_m, ST_Length(ST_GeomFromText(?, 4326)::geography)) <= 0.05
+                          a.distance_m IS NULL OR a.distance_m = 0
+                          OR ABS(a.distance_m - c.len_m) / GREATEST(a.distance_m, c.len_m) <= 0.05
                       )
-                      AND ST_DWithin(ST_StartPoint(geom)::geography, ST_StartPoint(ST_GeomFromText(?, 4326))::geography, 100)
-                      AND ST_HausdorffDistance(geom, ST_GeomFromText(?, 4326)) <= 0.001
+                      AND ST_DWithin(ST_StartPoint(a.geom)::geography, ST_StartPoint(c.g)::geography, 100)
+                      AND ST_HausdorffDistance(a.geom, c.g) <= 0.001
                     """.trimIndent(),
                     Int::class.java,
+                    wktForLength,
                     userId,
                     Timestamp.from(parsed.startedAt),
-                    Timestamp.from(parsed.startedAt),
-                    wktForLength,
-                    wktForLength,
-                    wktForLength,
-                    wktForLength
+                    Timestamp.from(parsed.startedAt)
                 ) ?: 0
                 if (duplicateByTime > 0) {
                     org.slf4j.LoggerFactory.getLogger(ActivityService::class.java)
@@ -375,6 +373,7 @@ class ActivityService(
                 wkt,
                 userId
             )
+            existingHashes.add(hash)
             if (insertedId != null) importedIds.add(insertedId)
             imported++
         }
@@ -426,8 +425,11 @@ class ActivityService(
         val sql = """
             SELECT act.id AS activity_id, ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
             FROM activities act
-            CROSS JOIN LATERAL ST_DumpPoints(ST_SimplifyPreserveTopology(act.geom, 0.0005)) AS dp
+            CROSS JOIN LATERAL ST_DumpPoints(
+                ST_SimplifyPreserveTopology(ST_RemoveRepeatedPoints(act.geom, 0.00005), 0.0005)
+            ) AS dp
             WHERE act.user_id = ?
+              AND act.geom IS NOT NULL
               AND LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')
             ORDER BY act.id, (dp).path
         """.trimIndent()
@@ -448,7 +450,10 @@ class ActivityService(
         val safeOffset = offset.coerceAtLeast(0)
         val sql = """
             SELECT id, name, activity_type, started_at, distance_m,
-                   ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.0008)) AS geojson
+                   ST_AsGeoJSON(
+                       ST_SimplifyPreserveTopology(ST_RemoveRepeatedPoints(geom, 0.00005), 0.0008),
+                       5
+                   ) AS geojson
             FROM activities
             WHERE user_id = ?
               AND geom IS NOT NULL

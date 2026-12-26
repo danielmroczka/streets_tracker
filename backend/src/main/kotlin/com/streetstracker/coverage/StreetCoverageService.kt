@@ -79,8 +79,8 @@ class StreetCoverageService(
         SELECT
             buffered.user_id,
             seg.id AS segment_id,
-            LEAST(1.0, COALESCE(ST_Length(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
-            ST_Multi(ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2)) AS covered_geom,
+            LEAST(1.0, COALESCE(ST_Length(inter.geom::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
+            ST_Multi(inter.geom) AS covered_geom,
             NOW()
         FROM street_segments seg
         JOIN LATERAL (
@@ -102,6 +102,9 @@ class StreetCoverageService(
               AND $FOOT_ACTIVITY_TYPES_SQL
             GROUP BY act.user_id
         ) buffered ON buffered.union_geom IS NOT NULL
+        CROSS JOIN LATERAL (
+            SELECT ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2) AS geom
+        ) inter
         $whereClause
         ON CONFLICT (user_id, segment_id) DO UPDATE SET
             covered_ratio = EXCLUDED.covered_ratio,

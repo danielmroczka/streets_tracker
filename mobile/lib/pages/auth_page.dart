@@ -14,6 +14,7 @@ class _AuthPageState extends State<AuthPage> {
   final _passwordCtrl = TextEditingController();
   bool _isRegister = false;
   bool _loading = false;
+  bool _obscurePassword = true;
   String? _error;
 
   @override
@@ -46,9 +47,11 @@ class _AuthPageState extends State<AuthPage> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Card(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Card(
             margin: const EdgeInsets.all(24),
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -94,14 +97,19 @@ class _AuthPageState extends State<AuthPage> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: _passwordCtrl,
-                          obscureText: true,
+                          obscureText: _obscurePassword,
                           autofillHints: _isRegister
                               ? const [AutofillHints.newPassword]
                               : const [AutofillHints.password],
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Password',
-                            prefixIcon: Icon(Icons.lock_outline),
-                            border: OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                              icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
+                              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                           onSubmitted: (_) => _loading ? null : _submit(),
                         ),
@@ -143,6 +151,7 @@ class _AuthPageState extends State<AuthPage> {
           ),
         ),
       ),
+    ),
     );
   }
 }

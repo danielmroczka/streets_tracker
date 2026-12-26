@@ -25,6 +25,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
   bool _hasToken = false;
   bool _hasClientCredentials = false;
   bool _hasRefreshToken = false;
+  bool _showSecrets = false;
   bool get _canSync => _hasToken || (_hasClientCredentials && _hasRefreshToken);
   String? _savedClientId;
   bool _autoSync = false;
@@ -182,19 +183,37 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                     runSpacing: 6,
                     children: [
                       Chip(
-                        avatar: Icon(_hasClientCredentials ? Icons.check_circle : Icons.radio_button_unchecked, size: 16),
+                        avatar: Icon(
+                          _hasClientCredentials ? Icons.check_circle : Icons.warning_amber_rounded,
+                          size: 16,
+                          color: _hasClientCredentials ? Colors.green : Colors.amber,
+                        ),
                         label: Text(_hasClientCredentials ? 'Client ID/Secret saved' : 'Client ID/Secret missing'),
                         visualDensity: VisualDensity.compact,
                       ),
                       Chip(
-                        avatar: Icon(_hasRefreshToken ? Icons.autorenew : Icons.radio_button_unchecked, size: 16),
+                        avatar: Icon(
+                          _hasRefreshToken ? Icons.autorenew : Icons.warning_amber_rounded,
+                          size: 16,
+                          color: _hasRefreshToken ? Colors.green : Colors.amber,
+                        ),
                         label: Text(_hasRefreshToken ? 'Auto-refresh active' : 'No refresh token'),
                         visualDensity: VisualDensity.compact,
                       ),
                       Chip(
-                        avatar: Icon(_hasToken ? Icons.key : Icons.key_off, size: 16),
+                        avatar: Icon(
+                          _hasToken ? Icons.key : Icons.key_off,
+                          size: 16,
+                          color: _hasToken ? Colors.green : Colors.amber,
+                        ),
                         label: Text(_hasToken ? 'Token ready' : 'No token'),
                         visualDensity: VisualDensity.compact,
+                      ),
+                      IconButton(
+                        tooltip: _showSecrets ? 'Hide secrets' : 'Show secrets',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(_showSecrets ? Icons.visibility_off : Icons.visibility, size: 18),
+                        onPressed: () => setState(() => _showSecrets = !_showSecrets),
                       ),
                     ],
                   ),
@@ -213,7 +232,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                       );
                       final clientSecretField = TextField(
                         controller: _clientSecretController,
-                        obscureText: true,
+                        obscureText: !_showSecrets,
                         decoration: InputDecoration(
                           labelText: _hasClientCredentials ? 'Client Secret (saved)' : 'Strava Client Secret',
                           border: const OutlineInputBorder(),
@@ -222,7 +241,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                       );
                       final refreshField = TextField(
                         controller: _refreshTokenController,
-                        obscureText: true,
+                        obscureText: !_showSecrets,
                         decoration: InputDecoration(
                           labelText: _hasRefreshToken ? 'Refresh Token (saved)' : 'Refresh Token (optional if using Connect)',
                           border: const OutlineInputBorder(),
@@ -231,7 +250,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                       );
                       final accessField = TextField(
                         controller: _tokenController,
-                        obscureText: true,
+                        obscureText: !_showSecrets,
                         decoration: InputDecoration(
                           labelText: _hasToken ? 'Access Token (auto-managed)' : 'Manual Access Token (optional)',
                           border: const OutlineInputBorder(),

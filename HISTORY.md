@@ -514,3 +514,24 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Fixed `_openLogsDialog` infinite loop (`startedLoad` guard + `ctx.mounted`), `_triggerApkBuild` status check & bounded error exit, `_schedulePoll` `.startsWith('running')` / lowercase PBF status checks, `_SegmentsTab` `coveredStreets` ratio, and `_openCityAnomaliesDialog` `coveredLengthM` in `admin_page.dart`.
   - Fixed `CitiesPage._isError` mutability + error handling on segment import, `BatchUploadPage` `total` including `_processing`, `ActivitiesPage` deferred `_loadMoreActivities()` via `addPostFrameCallback`, and `ActivityMapPage` `mounted` guard.
   - Fixed `RoutePlannerPage`: stopped `_onAddressChanged` from aborting optimization, enabled mode-specific loading messages, cleared `_routeSegments` on Edit tap, flattened `FlutterMap.children` radius layers with `cos(lat)` scaling, removed nullable force-unwraps on distance summary, and keyed `DropdownButtonFormField` for variant history sync.
+
+## 2026-12-26 — Performance Optimization (Import, Discovery, Coverage, Routes, LifeMap) & Frontend UX Polish
+- **Activity Import & LifeMap (`ActivityService.kt`, `BatchUploadWatcherService.kt`):**
+  - Preloaded `existingHashes` once per `uploadFiles()` batch (adding newly inserted hashes immediately) to replace per-file `SELECT COUNT(*)` duplicate lookups.
+  - Replaced 4 repeated `ST_GeomFromText(?, 4326)` parses in fuzzy-duplicate SQL with a single `WITH candidate AS (...)` CTE in both `ActivityService.kt` and `BatchUploadWatcherService.kt`.
+  - Added `ST_RemoveRepeatedPoints(geom, 0.00005)` before `ST_SimplifyPreserveTopology` and precision `5` on `ST_AsGeoJSON` in `getLifeMapChunks` / `getLifeMapTracks`, cutting chunk payload bloat without visual quality loss.
+- **City Discovery (`CityAutoDiscoveryService.kt`):**
+  - Reused a single `RestClient` with `5s` connect / `10s` read timeouts instead of creating one per cell.
+  - Preloaded `city_discovery_cells` once per run to avoid N per-cell DB round-trips, pre-filtered `act.geom IS NOT NULL` via CTE, fixed `Locale.ROOT` formatting on cell keys, fixed failure logging to use per-cell `resolvedCityForCell` instead of stale `currentCity`, and corrected KDoc (`~1.1km`).
+- **Coverage & Database Indexes (`StreetCoverageService.kt`, `V16__performance_indexes.sql`):**
+  - Deduplicated `ST_CollectionExtract(ST_Intersection(...), 2)` in `buildCoverageUpsertSql` using `CROSS JOIN LATERAL` so GEOS intersection runs once per segment instead of twice.
+  - Added `V16__performance_indexes.sql` (`street_coverage(segment_id)`, partial `street_segments(osm_way_id)`, partial `activities(external_id)`, and `activities(user_id, started_at DESC NULLS LAST, id DESC)`).
+- **Route Optimizer & Valhalla (`RouteOptimizerService.kt`, `ValhallaMapMatchingService.kt`):**
+  - Added GIST bounding-box pre-filter (`ss.geom && ST_MakeEnvelope(...)`) before `ST_DWithin(ss.geom::geography, ...)` in `loadSegmentsNear` and capped `ST_AsGeoJSON(ss.geom, 6)`.
+  - Replaced unbounded `segmentCache` (`ConcurrentHashMap`) with a bounded LRU cache (`64` entries).
+  - Reused a single `RestClient` with `5s` connect / `30s` read timeouts in `ValhallaMapMatchingService` and fixed `decodePolyline6` bounds checking.
+- **Frontend UX & Polling Polish (`mobile/lib/`):**
+  - Consolidated `/health` polling via `ValueNotifier<bool>` shared between `HomeShell` and `BackendStatusBanner`.
+  - Parallelized `AdminPage._loadTasks()` with `Future.wait`, added status `Chip` to `City Auto-Discovery`, and expanded `Overpass Mirrors Health` card to full width.
+  - Replaced O(N²) `_completedStreetsInfo.any/firstWhere` lookups inside `CityMapPage.build()` with a `Map<String, double>`.
+  - Added thousand-separator formatting (`_fmtInt`, `_fmtKm`) in `CitiesPage`, full upload format list in `ActivitiesPage`, color-coded status chips and secret visibility toggle in `StravaSyncPage`, `SingleChildScrollView` + password visibility toggle in `AuthPage`, `targetPlaceNotifier` clearing + `cos(lat)` arrow bearings + bounded legend in `RoutePlannerPage`, and updated stale doc comment in `osm_tile_layer.dart`.

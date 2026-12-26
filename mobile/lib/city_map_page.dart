@@ -879,6 +879,9 @@ class _CityMapPageState extends State<CityMapPage> {
                                      : Builder(
                                          builder: (context) {
                                            final q = _streetFilter.trim().toLowerCase();
+                                           final completedKmByName = <String, double>{
+                                             for (final info in _completedStreetsInfo) info.name: info.totalKm,
+                                           };
                                            final filteredCompleted = q.isEmpty
                                                ? _completedStreets
                                                : _completedStreets.where((n) => n.toLowerCase().contains(q)).toList();
@@ -961,9 +964,9 @@ class _CityMapPageState extends State<CityMapPage> {
                                                            Expanded(
                                                              child: Text('• $name', style: const TextStyle(fontSize: 12)),
                                                            ),
-                                                           if (_completedStreetsInfo.any((e) => e.name == name))
+                                                           if (completedKmByName.containsKey(name))
                                                              Text(
-                                                               '${_completedStreetsInfo.firstWhere((e) => e.name == name).totalKm.toStringAsFixed(2)} km',
+                                                               '${completedKmByName[name]!.toStringAsFixed(2)} km',
                                                                style: TextStyle(
                                                                  fontSize: 11,
                                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
