@@ -354,6 +354,7 @@ class BatchUploadWatcherService(
                 if (resolvedType == null) {
                     val reason = "Unsupported or missing activity type: ${parsed.activityType ?: "none"}${rejectDetails ?: ""}"
                     log.warn("Batch upload skipped ({}): {}", reason, file.fileName)
+                    batchIgnored.incrementAndGet()
                     recordError(file.fileName.toString(), reason)
                 } else if (exists == 0) {
                     val wkt = parsed.points.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") {
@@ -386,6 +387,7 @@ class BatchUploadWatcherService(
                         ) ?: 0
                     } else 0
                     if (duplicateByTime > 0) {
+                        batchDuplicated.incrementAndGet()
                         log.info("Batch upload skipped (fuzzy duplicate near {}): {}", parsed.startedAt, file.fileName)
                     } else {
                         jdbcTemplate.update(
