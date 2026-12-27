@@ -24,6 +24,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -241,6 +242,20 @@ class AdminController(
             for (dupId in dupIds) {
                 jdbcTemplate.update("UPDATE streets SET city_id = ? WHERE city_id = ?", keepId, dupId)
                 jdbcTemplate.update(
+                    """
+                    DELETE FROM routing_connectors rc
+                    WHERE rc.city_id = ?
+                      AND rc.osm_way_id IS NOT NULL
+                      AND EXISTS (
+                          SELECT 1 FROM routing_connectors existing
+                          WHERE existing.city_id = ? AND existing.osm_way_id = rc.osm_way_id
+                      )
+                    """.trimIndent(),
+                    dupId,
+                    keepId
+                )
+                jdbcTemplate.update("UPDATE routing_connectors SET city_id = ? WHERE city_id = ?", keepId, dupId)
+                jdbcTemplate.update(
                     "UPDATE cities SET boundary = COALESCE(boundary, (SELECT boundary FROM cities WHERE id = ?)) WHERE id = ?",
                     dupId,
                     keepId
@@ -250,6 +265,31 @@ class AdminController(
             }
         }
         return mapOf("merged" to merged)
+    }
+
+    @PostMapping("/cities/{cityId}/import-connectors")
+    fun importCityConnectors(@PathVariable cityId: Long): ResponseEntity<Map<String, Any>> {
+        val city = jdbcTemplate.query(
+            "SELECT id, name, country FROM cities WHERE id = ?",
+            { rs, _ -> Triple(rs.getLong("id"), rs.getString("name"), rs.getString("country")) },
+            cityId
+        ).firstOrNull() ?: return ResponseEntity.notFound().build()
+
+        val (_, name, country) = city
+        val imported = osmImportService.importCityConnectors(cityId, name, country)
+        val total = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM routing_connectors WHERE city_id = ?",
+            Int::class.java,
+            cityId
+        ) ?: imported
+        return ResponseEntity.ok(
+            mapOf(
+                "cityId" to cityId,
+                "cityName" to name,
+                "connectorsImported" to imported,
+                "totalConnectors" to total
+            )
+        )
     }
 
     @GetMapping("/segments/summary")
@@ -265,12 +305,18 @@ class AdminController(
                 COALESCE(c.country, '') AS country,
                 COUNT(DISTINCT s.id) AS street_count,
                 COUNT(seg.id) AS segment_count,
-                COUNT(cov.segment_id) FILTER (WHERE cov.covered_ratio > 0) AS covered_segment_count
+                COUNT(cov.segment_id) FILTER (WHERE cov.covered_ratio > 0) AS covered_segment_count,
+                COALESCE(rc.connector_count, 0) AS connector_count
             FROM cities c
             LEFT JOIN streets s ON s.city_id = c.id
             LEFT JOIN street_segments seg ON seg.street_id = s.id
             LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
-            GROUP BY c.id, c.name, c.country
+            LEFT JOIN (
+                SELECT city_id, COUNT(*) AS connector_count
+                FROM routing_connectors
+                GROUP BY city_id
+            ) rc ON rc.city_id = c.id
+            GROUP BY c.id, c.name, c.country, rc.connector_count
             ORDER BY segment_count DESC, c.name ASC
             """.trimIndent(),
             { rs, _ ->
@@ -280,7 +326,8 @@ class AdminController(
                     "country" to (rs.getString("country") ?: ""),
                     "streetCount" to rs.getLong("street_count"),
                     "segmentCount" to rs.getLong("segment_count"),
-                    "coveredSegmentCount" to rs.getLong("covered_segment_count")
+                    "coveredSegmentCount" to rs.getLong("covered_segment_count"),
+                    "connectorCount" to rs.getLong("connector_count")
                 )
             },
             userId

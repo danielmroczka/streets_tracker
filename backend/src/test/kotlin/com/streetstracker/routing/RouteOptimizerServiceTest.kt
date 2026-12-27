@@ -677,5 +677,28 @@ class RouteOptimizerServiceTest {
         assertEquals(listOf("Island A"), result.completedStreets)
         assertTrue(result.points.none { it.lat >= 50.040 }, "Must not insert disconnected-island jump connectors")
         assertTrue(result.warnings.any { it.contains("no jump links added") })
+        assertTrue(result.warnings.any { it.contains("Import connectors") })
+    }
+
+    @Test
+    fun `complete_city uses routing_connectors to reach otherwise disconnected street without counting them`() {
+        val segments = listOf(
+            GraphSegment(1L, "Island A", 200.0, 0.0, listOf(TrackPoint(50.030, 19.820), TrackPoint(50.032, 19.820)), "residential"),
+            // Negative-ID traversal-only unnamed service connector joining Island A and Island B
+            GraphSegment(-10L, "", 1400.0, 1.0, listOf(TrackPoint(50.032, 19.820), TrackPoint(50.045, 19.820)), "service"),
+            GraphSegment(2L, "Island B", 200.0, 0.0, listOf(TrackPoint(50.045, 19.820), TrackPoint(50.047, 19.820)), "residential")
+        )
+
+        val result = service.optimizeFromSegments(
+            segments = segments,
+            startLat = 50.030,
+            startLon = 19.820,
+            targetKm = 1.0,
+            mode = "complete_city"
+        )
+
+        assertTrue(result.completedStreets.containsAll(listOf("Island A", "Island B")), "Got: ${result.completedStreets}")
+        assertEquals(2, result.completedStreets.size, "Connector must not be counted as a completed street")
+        assertTrue(result.warnings.isEmpty(), "Expected no warnings when connected via routing_connectors, got: ${result.warnings}")
     }
 }

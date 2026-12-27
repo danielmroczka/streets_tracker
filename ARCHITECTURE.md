@@ -33,11 +33,12 @@
 - **Why PostGIS?**
   - Industry-standard spatial indexing (`GIST`), linear referencing (`ST_LineLocatePoint`, `ST_LineSubstring`), buffering (`ST_Buffer`), and distance queries (`ST_DWithin`).
   - Stores geometries in compact binary WKB format; 6,000 simplified GPX tracks typically occupy only ~50–150 MB.
-- **Storage & Query Optimization (`V1..V16`):**
+- **Storage & Query Optimization (`V1..V17`):**
   - Simplify raw GPS tracks using Douglas-Peucker (`ST_SimplifyPreserveTopology`) with a small tolerance (e.g., ~2–3 meters) to cut point count by 60–80% without losing street-matching accuracy.
   - Strip redundant consecutive GPS points (`ST_RemoveRepeatedPoints(geom, 0.00005)`) before simplifying LifeMap payloads and emit 5-decimal GeoJSON (`ST_AsGeoJSON(..., 5)`).
   - Deduplicate `ST_Intersection` in `StreetCoverageService.buildCoverageUpsertSql` via `CROSS JOIN LATERAL` so GEOS computes each segment intersection once.
   - Index coverage joins, Valhalla `osm_way_id` lookups, `external_id`, and per-user activity paging via `V16__performance_indexes.sql`.
+  - Store non-countable walkable OSM ways (unnamed streets, roundabouts, `service`, `path`, `track`, `cycleway`, `steps`, `trunk`, `*_link`) in `routing_connectors` (`V17__routing_connectors.sql`) so `RouteOptimizerService` connects isolated city streets along real OSM roads without inflating countable `streets` / `street_coverage`.
   - Preload existing `file_hash` values per batch (`HashSet<String>`), parse files in parallel on heap-adaptive bounded virtual threads (`2/4/8`), and evaluate fuzzy-duplicate SQL via a single `WITH candidate AS (...)` CTE.
 
 ### 2.3 Map Matching & Routing

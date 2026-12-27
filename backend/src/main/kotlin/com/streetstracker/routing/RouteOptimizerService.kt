@@ -754,6 +754,7 @@ class RouteOptimizerService(
         val normalizedMode = strategy.modeKey
         val isCompleteNMode = strategy.isCompleteNLike
         val isCompleteCityMode = normalizedMode == "complete_city"
+        val hasConnectors = segments.any { it.id < 0L }
         val requestedStreets = (targetStreets ?: 5).coerceIn(1, 5000)
         val isLocalMode = normalizedMode == "local"
         var localRingM = 200.0
@@ -849,9 +850,14 @@ class RouteOptimizerService(
                     val coveredStreetNames = coveredReqKeys.mapNotNull { requiredStreetByKey[it] }.toSet()
                     val skippedStreets = requiredStreetByKey.values.toSet() - coveredStreetNames
                     return if (normalizedMode == "complete_city" && skippedStreets.isNotEmpty()) {
+                        val reason = if (!hasConnectors) {
+                            "no routing connectors imported for this city yet — run Admin → Segments → Import connectors; no jump links added"
+                        } else {
+                            "no connecting walkable way in OSM; no jump links added"
+                        }
                         built.copy(
                             warnings = built.warnings +
-                                "Skipped ${skippedStreets.size} unreachable street(s) on disconnected OSM island(s) (no connecting road in the street graph; no jump links added)."
+                                "Skipped ${skippedStreets.size} unreachable street(s) on disconnected OSM island(s) ($reason)."
                         )
                     } else {
                         built
@@ -1154,9 +1160,14 @@ class RouteOptimizerService(
                 }
             }
             if (skipped.isNotEmpty()) {
+                val reason = if (!hasConnectors) {
+                    "no routing connectors imported for this city yet — run Admin → Segments → Import connectors; no jump links added"
+                } else {
+                    "no connecting walkable way in OSM; no jump links added"
+                }
                 return built.copy(
                     warnings = built.warnings +
-                        "Skipped ${skipped.size} unreachable street(s) on disconnected OSM island(s) (no connecting road in the street graph; no jump links added)."
+                        "Skipped ${skipped.size} unreachable street(s) on disconnected OSM island(s) ($reason)."
                 )
             }
         }
@@ -1833,8 +1844,35 @@ class RouteOptimizerService(
             GraphSegment(id, name, lengthM, coveredRatio, points, highway)
         }, userId, cityId)
 
-        segmentCache[cacheKey] = CachedSegments(segments, now + 60_000L)
-        return segments
+        val connectorsSql = """
+            SELECT
+                -rc.id AS id,
+                rc.highway,
+                rc.length_m,
+                ST_AsGeoJSON(rc.geom, 6) AS geojson
+            FROM routing_connectors rc
+            WHERE rc.city_id = ?
+        """.trimIndent()
+
+        val connectors = jdbcTemplate.query(connectorsSql, { rs, _ ->
+            val id = rs.getLong("id")
+            val highway = rs.getString("highway")
+            val lengthM = rs.getDouble("length_m")
+            val geoJson = rs.getString("geojson")
+            val points = synchronized(segmentGeometryCache) {
+                segmentGeometryCache[id]
+            } ?: parseLineStringGeoJson(geoJson).also { parsed ->
+                synchronized(segmentGeometryCache) {
+                    segmentGeometryCache[id] = parsed
+                }
+            }
+            // Negative IDs avoid cache/edgeKey collisions; blank name + coveredRatio=1.0 keep connectors traversal-only.
+            GraphSegment(id, "", lengthM, 1.0, points, highway)
+        }, cityId)
+
+        val combined = if (connectors.isEmpty()) segments else segments + connectors
+        segmentCache[cacheKey] = CachedSegments(combined, now + 60_000L)
+        return combined
     }
 
     private fun loadSegmentsNear(
@@ -1924,8 +1962,54 @@ class RouteOptimizerService(
             GraphSegment(id, name, lengthM, coveredRatio, points, highway)
         }, *queryArgs)
 
-        segmentCache[cacheKey] = CachedSegments(segments, now + 60_000L)
-        return segments
+        val connectorLimit = minOf(4000, segLimit / 2).coerceAtLeast(500)
+        val connectorCityFilter = if (cityId != null && borderBufferMeters == null) "AND rc.city_id = ?" else ""
+        val connectorsSql = """
+            SELECT
+                -rc.id AS id,
+                rc.highway,
+                rc.length_m,
+                ST_AsGeoJSON(rc.geom, 6) AS geojson
+            FROM routing_connectors rc
+            WHERE rc.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)
+              AND ST_DWithin(
+                rc.geom::geography,
+                ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
+                ?
+            )
+            $connectorCityFilter
+            ORDER BY rc.geom <-> ST_SetSRID(ST_MakePoint(?, ?), 4326)
+            LIMIT $connectorLimit
+        """.trimIndent()
+        val connectorArgs = if (cityId != null && borderBufferMeters == null) {
+            arrayOf<Any>(
+                lon - dLonDeg, lat - dLatDeg, lon + dLonDeg, lat + dLatDeg,
+                lon, lat, radiusMeters, cityId, orderLon, orderLat
+            )
+        } else {
+            arrayOf<Any>(
+                lon - dLonDeg, lat - dLatDeg, lon + dLonDeg, lat + dLatDeg,
+                lon, lat, radiusMeters, orderLon, orderLat
+            )
+        }
+        val connectors = jdbcTemplate.query(connectorsSql, { rs, _ ->
+            val id = rs.getLong("id")
+            val highway = rs.getString("highway")
+            val lengthM = rs.getDouble("length_m")
+            val geoJson = rs.getString("geojson")
+            val points = synchronized(segmentGeometryCache) {
+                segmentGeometryCache[id]
+            } ?: parseLineStringGeoJson(geoJson).also { parsed ->
+                synchronized(segmentGeometryCache) {
+                    segmentGeometryCache[id] = parsed
+                }
+            }
+            GraphSegment(id, "", lengthM, 1.0, points, highway)
+        }, *connectorArgs)
+
+        val combined = if (connectors.isEmpty()) segments else segments + connectors
+        segmentCache[cacheKey] = CachedSegments(combined, now + 60_000L)
+        return combined
     }
 
     private fun parseLineStringGeoJson(geoJson: String?): List<TrackPoint> {

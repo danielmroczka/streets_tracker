@@ -198,4 +198,29 @@ class AdminControllerTest {
                 jsonPath("$.byCountry") { isArray() }
             }
     }
+
+    @Test
+    fun `POST cities import-connectors returns 404 for unknown city and 200 when imported`() {
+        `when`(jdbcTemplate.query(anyStr(), anyRowMapper<Triple<Long, String, String?>>(), eq(999L)))
+            .thenReturn(emptyList())
+        mockMvc.post("/api/v1/admin/cities/999/import-connectors")
+            .andExpect {
+                status { isNotFound() }
+            }
+
+        `when`(jdbcTemplate.query(anyStr(), anyRowMapper<Triple<Long, String, String?>>(), eq(1L)))
+            .thenReturn(listOf(Triple(1L, "Kraków", "Poland")))
+        `when`(osmImportService.importCityConnectors(1L, "Kraków", "Poland")).thenReturn(1234)
+        `when`(jdbcTemplate.queryForObject(anyStr(), eq(Int::class.java), eq(1L))).thenReturn(1234)
+
+        mockMvc.post("/api/v1/admin/cities/1/import-connectors")
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.cityId") { value(1) }
+                jsonPath("$.cityName") { value("Kraków") }
+                jsonPath("$.connectorsImported") { value(1234) }
+                jsonPath("$.totalConnectors") { value(1234) }
+            }
+        verify(osmImportService).importCityConnectors(1L, "Kraków", "Poland")
+    }
 }

@@ -32,7 +32,7 @@ cd backend
 java -jar build/libs/streets-tracker.jar
 ```
 - **Java Version:** Local Gradle builds and tests target **Java 25**.
-- **Database Migrations:** Flyway applies `V1..V16` automatically on startup (including `V16__performance_indexes.sql`).
+- **Database Migrations:** Flyway applies `V1..V17` automatically on startup (including `V16__performance_indexes.sql` and `V17__routing_connectors.sql`). After upgrading existing cities, run **Admin → Segments → Import connectors** (or `POST /api/v1/admin/cities/{cityId}/import-connectors`) so `complete_city` traverses real OSM connecting ways instead of skipping disconnected islands.
 - **Runtime Configuration:** Persisted in `backend/data/runtime_config.json`; edits via Admin Panel apply immediately without restart.
 - **Overpass Mirror Health:** Persisted in `backend/data/overpass_mirror_stats.json`.
 - **Route Learning Weights:** Stored atomically in `backend/data/route_learning.json` (with `.bak` fallback) and mirrored to PostgreSQL table `route_learning_profiles` (`V10`).

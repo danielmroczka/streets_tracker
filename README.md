@@ -19,7 +19,7 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 ## Tech Stack
 
 - **Backend:** JVM (Kotlin `2.3.21` / **Java 25**, GraalVM-ready), Spring Boot `3.5.16`, Springdoc OpenAPI `2.10.2`, Gradle (Groovy DSL), JaCoCo test coverage
-- **Database & Spatial Engine:** PostgreSQL + PostGIS (local, Flyway `V1..V16`, `ST_SimplifyPreserveTopology`, `ST_RemoveRepeatedPoints`, GiST indexing)
+- **Database & Spatial Engine:** PostgreSQL + PostGIS (local, Flyway `V1..V17`, `ST_SimplifyPreserveTopology`, `ST_RemoveRepeatedPoints`, GiST indexing)
 - **Map Data:** OpenStreetMap (OSM) extracts (Overpass API & Geofabrik `.osm.pbf`)
 - **Mobile / Web App:** Dart + Flutter (`flutter_map`, `geolocator`, `http`, `file_picker`, `cupertino_icons 2.0.0`)
 - **AI Collaboration:** Structured documentation (`AGENTS.md`, `SPEC.md`, `ARCHITECTURE.md`, `PLAN.md`, `HISTORY.md`, `LEARNING_DART.md`)

@@ -2,7 +2,9 @@ package com.streetstracker.osm
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.streetstracker.events.CoverageUpdatedEvent
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import java.net.URI
@@ -34,8 +36,25 @@ data class MirrorHealthDto(
 class OsmImportService(
     private val jdbcTemplate: JdbcTemplate,
     private val objectMapper: ObjectMapper,
-    private val geofabrikPbfService: GeofabrikPbfService
+    private val geofabrikPbfService: GeofabrikPbfService,
+    private val eventPublisher: ApplicationEventPublisher? = null
 ) {
+    companion object {
+        val MAIN_STREET_HIGHWAYS = setOf(
+            "residential", "living_street", "pedestrian", "footway",
+            "tertiary", "secondary", "primary", "unclassified"
+        )
+        val CONNECTOR_HIGHWAYS = MAIN_STREET_HIGHWAYS + setOf(
+            "service", "track", "path", "cycleway", "steps",
+            "trunk", "trunk_link", "primary_link", "secondary_link",
+            "tertiary_link", "bridleway", "corridor", "road"
+        )
+        private const val MAIN_HIGHWAY_REGEX =
+            "^(residential|living_street|pedestrian|footway|tertiary|secondary|primary|unclassified)$"
+        private const val EXTRA_CONNECTOR_REGEX =
+            "^(service|track|path|cycleway|steps|trunk|trunk_link|primary_link|secondary_link|tertiary_link|bridleway|corridor|road)$"
+    }
+
     private val log = LoggerFactory.getLogger(javaClass)
 
     private val overpassEndpoints = listOf(
@@ -202,8 +221,136 @@ class OsmImportService(
             cityId
         )
 
-        log.info("OSM import finished for '{}': streets={}, segments={}", cityName, streetIds.size, segmentsCount)
+        val connectorsCount = runCatching {
+            importCityConnectors(cityId, cityName, country, fastOnly)
+        }.onFailure { ex ->
+            log.warn("Could not import routing connectors for '{}': {}", cityName, ex.message)
+        }.getOrDefault(0)
+
+        log.info(
+            "OSM import finished for '{}': streets={}, segments={}, connectors={}",
+            cityName, streetIds.size, segmentsCount, connectorsCount
+        )
+        eventPublisher?.publishEvent(CoverageUpdatedEvent)
         return OsmImportSummary(cityId, cityName, streetIds.size, segmentsCount)
+    }
+
+    fun importCityConnectors(
+        cityId: Long,
+        cityName: String,
+        country: String? = null,
+        fastOnly: Boolean = false
+    ): Int {
+        if (!country.isNullOrBlank()) {
+            geofabrikPbfService.importCityConnectorsFromPbf(cityId, cityName, country)?.let { count ->
+                eventPublisher?.publishEvent(CoverageUpdatedEvent)
+                return count
+            }
+        }
+
+        val bboxFilter = runCatching {
+            jdbcTemplate.query(
+                """
+                SELECT ST_YMin(ext) AS min_lat, ST_XMin(ext) AS min_lon,
+                       ST_YMax(ext) AS max_lat, ST_XMax(ext) AS max_lon
+                FROM (
+                    SELECT ST_Extent(seg.geom) AS ext
+                    FROM street_segments seg
+                    JOIN streets s ON s.id = seg.street_id
+                    WHERE s.city_id = ?
+                ) sub
+                WHERE ext IS NOT NULL
+                """.trimIndent(),
+                { rs, _ ->
+                    val pad = 0.005
+                    "(${rs.getDouble("min_lat") - pad},${rs.getDouble("min_lon") - pad},${rs.getDouble("max_lat") + pad},${rs.getDouble("max_lon") + pad})"
+                },
+                cityId
+            ).firstOrNull()
+        }.getOrNull()
+
+        val query = if (bboxFilter != null) {
+            """
+            [out:json][timeout:60];
+            (
+              way["highway"~"$MAIN_HIGHWAY_REGEX"][!"name"]["access"!="no"]["foot"!="no"]$bboxFilter;
+              way["highway"~"$EXTRA_CONNECTOR_REGEX"]["access"!="no"]["foot"!="no"]$bboxFilter;
+            );
+            out body;
+            >;
+            out skel qt;
+            """.trimIndent()
+        } else {
+            """
+            [out:json][timeout:60];
+            area["name"="${escapeOverpass(cityName)}"]["boundary"="administrative"]->.searchArea;
+            (
+              way["highway"~"$MAIN_HIGHWAY_REGEX"][!"name"]["access"!="no"]["foot"!="no"](area.searchArea);
+              way["highway"~"$EXTRA_CONNECTOR_REGEX"]["access"!="no"]["foot"!="no"](area.searchArea);
+            );
+            out body;
+            >;
+            out skel qt;
+            """.trimIndent()
+        }
+
+        val responseBody = fetchFromOverpassWithFallback(cityName, query, fastOnly, country, timeoutSeconds = 60L)
+        val root = objectMapper.readTree(responseBody)
+        val elements = root.path("elements")
+
+        val nodes = HashMap<Long, Pair<Double, Double>>()
+        val ways = mutableListOf<JsonNode>()
+        for (el in elements) {
+            when (el.path("type").asText()) {
+                "node" -> nodes[el.path("id").asLong()] =
+                    el.path("lat").asDouble() to el.path("lon").asDouble()
+                "way" -> ways.add(el)
+            }
+        }
+
+        val batch = mutableListOf<Triple<Long, String?, String>>()
+        for (way in ways) {
+            val tags = way.path("tags")
+            val highway = tags.path("highway").asText("").trim().lowercase()
+            if (highway.isEmpty() || highway !in CONNECTOR_HIGHWAYS) continue
+            val access = tags.path("access").asText("").trim().lowercase()
+            val foot = tags.path("foot").asText("").trim().lowercase()
+            if (access == "no" || foot == "no") continue
+            val streetName = tags.path("name").asText("").trim()
+            if (streetName.isNotEmpty() && highway in MAIN_STREET_HIGHWAYS) continue
+            val osmWayId = way.path("id").asLong(0L)
+            val coords = way.path("nodes").mapNotNull { nodeId -> nodes[nodeId.asLong()] }
+            if (coords.size < 2) continue
+            val wkt = coords.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") { (lat, lon) ->
+                "$lon $lat"
+            }
+            batch.add(Triple(osmWayId, highway, wkt))
+        }
+
+        if (batch.isEmpty()) {
+            log.info("No routing connectors found in OSM for '{}'", cityName)
+            return 0
+        }
+
+        val insertSql = """
+            INSERT INTO routing_connectors (city_id, osm_way_id, highway, geom, length_m)
+            VALUES (?, ?, ?, ST_GeomFromText(?, 4326), ST_Length(ST_GeomFromText(?, 4326)::geography))
+            ON CONFLICT (city_id, osm_way_id) WHERE osm_way_id IS NOT NULL DO NOTHING
+        """.trimIndent()
+        var inserted = 0
+        for (chunk in batch.chunked(500)) {
+            val counts = jdbcTemplate.batchUpdate(
+                insertSql,
+                chunk.map { (osmWayId, highway, wkt) ->
+                    arrayOf<Any?>(cityId, osmWayId.takeIf { it > 0L }, highway, wkt, wkt)
+                }
+            )
+            inserted += counts.count { it > 0 }
+        }
+
+        log.info("Imported {} routing connector(s) for '{}' (candidates={})", inserted, cityName, batch.size)
+        eventPublisher?.publishEvent(CoverageUpdatedEvent)
+        return inserted
     }
 
     private val httpClient = HttpClient.newBuilder()
@@ -218,7 +365,13 @@ class OsmImportService(
         return true
     }
 
-    private fun fetchFromOverpassWithFallback(cityName: String, query: String, fastOnly: Boolean = false, country: String? = null): String {
+    private fun fetchFromOverpassWithFallback(
+        cityName: String,
+        query: String,
+        fastOnly: Boolean = false,
+        country: String? = null,
+        timeoutSeconds: Long = 20L
+    ): String {
         val errors = mutableListOf<String>()
         val formBody = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
         val now = System.currentTimeMillis()
@@ -236,7 +389,7 @@ class OsmImportService(
             val result = runCatching {
                 val req = HttpRequest.newBuilder()
                     .uri(URI.create("$baseUrl/interpreter"))
-                    .timeout(Duration.ofSeconds(20))
+                    .timeout(Duration.ofSeconds(timeoutSeconds))
                     .header("User-Agent", "StreetsTracker/0.1 (local-first)")
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(formBody))

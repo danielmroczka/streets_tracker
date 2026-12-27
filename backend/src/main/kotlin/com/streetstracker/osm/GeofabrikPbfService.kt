@@ -323,6 +323,12 @@ class GeofabrikPbfService(
                     "streets",
                     "w/highway=residential,living_street,pedestrian,footway,tertiary,secondary,primary,unclassified"
                 )
+                countryStates[country] = "importing" to "Building routing connectors cache from PBF..."
+                ensureFilteredPbf(
+                    target,
+                    "connectors",
+                    CONNECTORS_OSMIUM_FILTER
+                )
                 countryStates[country] = "idle" to "PBF scan complete (ready for local import)"
             } catch (e: Exception) {
                 countryStates[country] = "error" to "Import failed: ${e.message}"
@@ -467,7 +473,15 @@ class GeofabrikPbfService(
                     "UPDATE streets s SET total_length_m = COALESCE((SELECT SUM(seg.length_m) FROM street_segments seg WHERE seg.street_id = s.id), 0) WHERE s.city_id = ?",
                     cityId
                 )
-                log.info("Imported '{}' ({}) from local PBF: streets={}, segments={}", cityName, country, streetIds.size, segmentsCount)
+                val connectorsCount = runCatching {
+                    importCityConnectorsFromPbf(cityId, cityName, country)
+                }.onFailure { ex ->
+                    log.warn("Could not import routing connectors from PBF for '{}': {}", cityName, ex.message)
+                }.getOrNull() ?: 0
+                log.info(
+                    "Imported '{}' ({}) from local PBF: streets={}, segments={}, connectors={}",
+                    cityName, country, streetIds.size, segmentsCount, connectorsCount
+                )
                 OsmImportSummary(cityId, cityName, streetIds.size, segmentsCount)
             } finally {
                 Files.deleteIfExists(cityTmp)
@@ -475,6 +489,155 @@ class GeofabrikPbfService(
         }.onFailure {
             log.warn("Local PBF extraction failed for '{}' ({}): {}; falling back to Overpass", cityName, country, it.message)
         }.getOrNull()
+    }
+
+    fun importCityConnectorsFromPbf(cityId: Long, cityName: String, country: String): Int? {
+        val target = resolveFilePath(country) ?: return null
+        if (!Files.exists(target)) return null
+        val check = runCatching {
+            ProcessBuilder("osmium", "--version").redirectErrorStream(true).start().waitFor()
+        }.getOrDefault(-1)
+        if (check != 0) {
+            log.warn("Local PBF exists for '{}', but osmium-tool is not installed; falling back to Overpass for connectors", country)
+            return null
+        }
+
+        return runCatching {
+            val box = resolveCityBboxFromDb(cityId, bufferDeg = 0.005)
+                ?: resolveCityBboxFromPbf(target, cityName)
+                ?: return@runCatching null
+            val connectorsPbf = ensureFilteredPbf(target, "connectors", CONNECTORS_OSMIUM_FILTER)
+            val cityTmp = Files.createTempFile("city-connectors-", ".osm.pbf")
+            try {
+                val exExit = ProcessBuilder(
+                    "osmium", "extract", "-b", "${box[0]},${box[1]},${box[2]},${box[3]}",
+                    connectorsPbf.toString(), "-o", cityTmp.toString(), "--overwrite"
+                ).redirectErrorStream(true).start().waitFor()
+                if (exExit != 0) return@runCatching null
+
+                val sProc = ProcessBuilder("osmium", "export", cityTmp.toString(), "-f", "geojsonseq", "-a", "id")
+                    .redirectErrorStream(false).start()
+                val connectors = mutableListOf<Triple<Long, String?, String>>()
+                BufferedReader(InputStreamReader(sProc.inputStream)).use { reader ->
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        val clean = line?.trim()?.trimStart('\u001E').orEmpty()
+                        if (clean.isEmpty()) continue
+                        val node = objectMapper.readTree(clean)
+                        val props = node.path("properties")
+                        val highway = props.path("highway").asText("").trim().lowercase()
+                        if (highway.isEmpty() || highway !in OsmImportService.CONNECTOR_HIGHWAYS) continue
+                        val access = props.path("access").asText("").trim().lowercase()
+                        val foot = props.path("foot").asText("").trim().lowercase()
+                        if (access == "no" || foot == "no") continue
+                        val name = props.path("name").asText("").trim()
+                        if (name.isNotEmpty() && highway in OsmImportService.MAIN_STREET_HIGHWAYS) continue
+                        val geom = node.path("geometry")
+                        if (geom.path("type").asText() != "LineString") continue
+                        val coords = geom.path("coordinates").mapNotNull { c ->
+                            if (c.isArray && c.size() >= 2) c[1].asDouble() to c[0].asDouble() else null
+                        }
+                        if (coords.size < 2) continue
+                        val osmWayId = props.path("@id").asLong(0L)
+                        val wkt = coords.joinToString(prefix = "LINESTRING(", postfix = ")", separator = ",") { (lat, lon) -> "$lon $lat" }
+                        connectors.add(Triple(osmWayId, highway, wkt))
+                    }
+                }
+                sProc.waitFor()
+                if (connectors.isEmpty()) return@runCatching 0
+                val inserted = batchInsertConnectors(cityId, connectors)
+                log.info("Imported {} routing connector(s) for '{}' ({}) from local PBF (candidates={})", inserted, cityName, country, connectors.size)
+                inserted
+            } finally {
+                Files.deleteIfExists(cityTmp)
+            }
+        }.onFailure {
+            log.warn("Local PBF connector extraction failed for '{}' ({}): {}; falling back to Overpass", cityName, country, it.message)
+        }.getOrNull()
+    }
+
+    private fun resolveCityBboxFromDb(cityId: Long, bufferDeg: Double): DoubleArray? = runCatching {
+        jdbcTemplate.query(
+            """
+            SELECT ST_XMin(ext) AS min_lon, ST_YMin(ext) AS min_lat,
+                   ST_XMax(ext) AS max_lon, ST_YMax(ext) AS max_lat
+            FROM (
+                SELECT ST_Extent(seg.geom) AS ext
+                FROM street_segments seg
+                JOIN streets s ON s.id = seg.street_id
+                WHERE s.city_id = ?
+            ) sub
+            WHERE ext IS NOT NULL
+            """.trimIndent(),
+            { rs, _ ->
+                doubleArrayOf(
+                    rs.getDouble("min_lon") - bufferDeg,
+                    rs.getDouble("min_lat") - bufferDeg,
+                    rs.getDouble("max_lon") + bufferDeg,
+                    rs.getDouble("max_lat") + bufferDeg
+                )
+            },
+            cityId
+        ).firstOrNull()
+    }.getOrNull()
+
+    private fun resolveCityBboxFromPbf(sourcePbf: Path, cityName: String): DoubleArray? {
+        val boundariesPbf = ensureFilteredPbf(sourcePbf, "boundaries", "r/boundary=administrative")
+        val bProc = ProcessBuilder("osmium", "export", boundariesPbf.toString(), "-f", "geojsonseq")
+            .redirectErrorStream(false).start()
+        var bbox: DoubleArray? = null
+        BufferedReader(InputStreamReader(bProc.inputStream)).use { reader ->
+            var line: String?
+            while (reader.readLine().also { line = it } != null) {
+                val clean = line?.trim()?.trimStart('\u001E').orEmpty()
+                if (clean.isEmpty()) continue
+                val node = objectMapper.readTree(clean)
+                val name = node.path("properties").path("name").asText("").trim()
+                if (!name.equals(cityName, ignoreCase = true)) continue
+                val geom = node.path("geometry")
+                var minLon = 180.0; var minLat = 90.0; var maxLon = -180.0; var maxLat = -90.0
+                fun scanCoords(arr: com.fasterxml.jackson.databind.JsonNode) {
+                    if (arr.isArray && arr.size() >= 2 && arr[0].isNumber && arr[1].isNumber) {
+                        val lon = arr[0].asDouble(); val lat = arr[1].asDouble()
+                        if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon
+                        if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat
+                    } else if (arr.isArray) {
+                        arr.forEach { scanCoords(it) }
+                    }
+                }
+                scanCoords(geom.path("coordinates"))
+                if (minLon <= maxLon && minLat <= maxLat) {
+                    bbox = doubleArrayOf(minLon, minLat, maxLon, maxLat)
+                    break
+                }
+            }
+        }
+        bProc.waitFor()
+        return bbox
+    }
+
+    private fun batchInsertConnectors(cityId: Long, connectors: List<Triple<Long, String?, String>>): Int {
+        val sql = """
+            INSERT INTO routing_connectors (city_id, osm_way_id, highway, geom, length_m)
+            VALUES (?, ?, ?, ST_GeomFromText(?, 4326), ST_Length(ST_GeomFromText(?, 4326)::geography))
+            ON CONFLICT (city_id, osm_way_id) WHERE osm_way_id IS NOT NULL DO NOTHING
+        """.trimIndent()
+        var total = 0
+        for (chunk in connectors.chunked(500)) {
+            val counts = jdbcTemplate.batchUpdate(
+                sql,
+                chunk.map { (osmWayId, highway, wkt) ->
+                    arrayOf<Any?>(cityId, osmWayId.takeIf { it > 0L }, highway, wkt, wkt)
+                }
+            )
+            total += counts.count { it > 0 }
+        }
+        return total
+    }
+
+    companion object {
+        private const val CONNECTORS_OSMIUM_FILTER =
+            "w/highway=residential,living_street,pedestrian,footway,tertiary,secondary,primary,unclassified,service,track,path,cycleway,steps,trunk,trunk_link,primary_link,secondary_link,tertiary_link,bridleway,corridor,road"
     }
 
     fun deletePbf(country: String): PbfCountryStatusDto {

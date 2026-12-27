@@ -1854,6 +1854,7 @@ class _SegmentsTabState extends State<_SegmentsTab> {
   bool _sortAsc = false;
   String _filter = 'all'; // all, missing, complete, empty
   final Set<int> _recalculatingCityIds = {};
+  final Set<int> _importingConnectorsCityIds = {};
 
   @override
   void initState() {
@@ -1890,6 +1891,37 @@ class _SegmentsTabState extends State<_SegmentsTab> {
           _loading = false;
         });
       }
+    }
+  }
+
+  Future<void> _importConnectors(int cityId, String cityName) async {
+    setState(() => _importingConnectorsCityIds.add(cityId));
+    try {
+      final res = await http.post(
+        Uri.parse('${widget.apiBaseUrl}/admin/cities/$cityId/import-connectors'),
+        headers: AuthState.authHeaders(),
+      );
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final imported = (data['connectorsImported'] as num?)?.toInt() ?? 0;
+        final total = (data['totalConnectors'] as num?)?.toInt() ?? imported;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Imported $imported routing connectors for $cityName (total: $total)')),
+        );
+        await _load();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to import connectors for $cityName (${res.statusCode})')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error importing connectors: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _importingConnectorsCityIds.remove(cityId));
     }
   }
 
@@ -2101,10 +2133,12 @@ class _SegmentsTabState extends State<_SegmentsTab> {
                     final streets = (r['streetCount'] as num?)?.toInt() ?? 0;
                     final segments = (r['segmentCount'] as num?)?.toInt() ?? 0;
                     final covered = (r['coveredSegmentCount'] as num?)?.toInt() ?? 0;
+                    final connectors = (r['connectorCount'] as num?)?.toInt() ?? 0;
                     final missing = (segments - covered).clamp(0, segments);
                     final ratio = segments > 0 ? (covered / segments).clamp(0.0, 1.0) : 0.0;
                     final pct = (ratio * 100.0).toStringAsFixed(1);
                     final isRecalc = cityId != null && _recalculatingCityIds.contains(cityId);
+                    final isImportingConn = cityId != null && _importingConnectorsCityIds.contains(cityId);
 
                     return ListTile(
                       dense: true,
@@ -2133,7 +2167,7 @@ class _SegmentsTabState extends State<_SegmentsTab> {
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Streets: $streets  •  Covered: $covered / $segments  •  Missing: $missing ($pct%)'),
+                          Text('Streets: $streets  •  Covered: $covered / $segments  •  Missing: $missing ($pct%)  •  Connectors: $connectors'),
                           const SizedBox(height: 4),
                           LinearProgressIndicator(value: ratio, minHeight: 4),
                         ],
@@ -2147,6 +2181,23 @@ class _SegmentsTabState extends State<_SegmentsTab> {
                           ),
                           if (cityId != null && segments > 0) ...[
                             const SizedBox(width: 4),
+                            IconButton(
+                              icon: isImportingConn
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : Icon(
+                                      Icons.alt_route,
+                                      size: 18,
+                                      color: connectors == 0 ? Colors.amber : null,
+                                    ),
+                              tooltip: connectors == 0
+                                  ? 'Import OSM routing connectors for $name (missing)'
+                                  : 'Refresh OSM routing connectors for $name ($connectors)',
+                              onPressed: isImportingConn ? null : () => _importConnectors(cityId, name),
+                            ),
                             IconButton(
                               icon: isRecalc
                                   ? const SizedBox(
