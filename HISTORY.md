@@ -610,3 +610,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Routing (`RouteOptimizerService.kt`):** Loaded `routing_connectors` in `loadAllSegmentsForCity` and bounded `loadSegmentsNear` using negative IDs (`-rc.id`), blank `streetName`, and `coveredRatio = 1.0` so connectors are strictly traversal-only real OSM roads (zero jump links, zero effect on street counts). Updated the `complete_city` warning to distinguish missing connector imports (`Admin → Segments → Import connectors`) from genuinely isolated OSM ways.
 - **Admin API & UI (`AdminController.kt`, `mobile/lib/admin_page.dart`):** Added `POST /api/v1/admin/cities/{cityId}/import-connectors`, updated `mergeDuplicateCities()` and `segmentsSummary()` (`connectorCount`), and added an `Import connectors` button and count in `Admin → Segments`.
 - **Tests:** Added unit tests in `RouteOptimizerServiceTest.kt` and `AdminControllerTest.kt`.
+
+## 2026-12-27 — Show Skipped Street Names & Fix `Other` Distance in Road Types Breakdown
+- After importing `routing_connectors`, Kraków jumped from `97.7% (2728 / 2791, 67 skipped)` to **`99.9% (589 → 2788 / 2791, 2 skipped)`** with zero jump links.
+- **`RouteOptimizerService.kt`:** Appended the names of skipped unreachable streets (up to 10) to the `complete_city` warning so the remaining isolated OSM streets are immediately identifiable.
+- **`mobile/lib/route_planner_page.dart`:** Fixed the `Other` km calculation in `_buildRoadTypeBreakdown` to use `max(extraKm, totalDistanceKm - sumKm)` so `Other` km matches its `%` share even when the backend caps `roadTypeBreakdown` at the top 8 classes.

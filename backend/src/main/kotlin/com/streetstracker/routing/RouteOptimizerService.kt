@@ -855,9 +855,15 @@ class RouteOptimizerService(
                         } else {
                             "no connecting walkable way in OSM; no jump links added"
                         }
+                        val sortedSkipped = skippedStreets.sorted()
+                        val namesSuffix = if (sortedSkipped.size <= 10) {
+                            ": ${sortedSkipped.joinToString(", ")}"
+                        } else {
+                            ": ${sortedSkipped.take(10).joinToString(", ")}, …"
+                        }
                         built.copy(
                             warnings = built.warnings +
-                                "Skipped ${skippedStreets.size} unreachable street(s) on disconnected OSM island(s) ($reason)."
+                                "Skipped ${skippedStreets.size} unreachable street(s) on disconnected OSM island(s) ($reason)$namesSuffix."
                         )
                     } else {
                         built
@@ -1165,9 +1171,15 @@ class RouteOptimizerService(
                 } else {
                     "no connecting walkable way in OSM; no jump links added"
                 }
+                val sortedSkipped = skipped.sorted()
+                val namesSuffix = if (sortedSkipped.size <= 10) {
+                    ": ${sortedSkipped.joinToString(", ")}"
+                } else {
+                    ": ${sortedSkipped.take(10).joinToString(", ")}, …"
+                }
                 return built.copy(
                     warnings = built.warnings +
-                        "Skipped ${skipped.size} unreachable street(s) on disconnected OSM island(s) ($reason)."
+                        "Skipped ${skipped.size} unreachable street(s) on disconnected OSM island(s) ($reason)$namesSuffix."
                 )
             }
         }

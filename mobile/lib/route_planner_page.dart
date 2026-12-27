@@ -822,12 +822,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         extraKm += (item['lengthKm'] as num?)?.toDouble() ?? 0.0;
       }
       final remPct = (100 - sumPct).clamp(0, 100);
-      if (remPct > 0 || extraKm > 0.0) {
+      final remainingFromTotal = math.max(0.0, (_totalDistanceKm ?? sumKm) - sumKm);
+      final otherKm = math.max(extraKm, remainingFromTotal);
+      if (remPct > 0 || otherKm > 0.0) {
         entries.add((
           type: 'other',
           label: 'Other',
           pct: remPct,
-          km: extraKm > 0.0 ? extraKm : math.max(0.0, (_totalDistanceKm ?? sumKm) - sumKm),
+          km: otherKm,
           color: _roadTypeColor('other'),
         ));
       }
