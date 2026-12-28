@@ -134,8 +134,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     widget.targetPlaceNotifier?.addListener(_onTargetPlaceChanged);
     final initialPlace = widget.targetPlaceNotifier?.value;
     if (initialPlace != null && initialPlace.isNotEmpty) {
+      widget.targetPlaceNotifier?.value = null;
       _startDisplayController.text = initialPlace;
-      _geocodeAndSetPoint(initialPlace);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _geocodeAndSetPoint(initialPlace);
+      });
     } else {
       _initCurrentLocation();
     }
@@ -443,7 +447,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       });
       final res = await sharedHttpClient.get(
         uri,
-        headers: {'User-Agent': 'com.streetstracker.mobile'},
+        headers: kIsWeb ? null : {'User-Agent': 'com.streetstracker.mobile'},
       );
       if (res.statusCode != 200) {
         throw Exception('HTTP ${res.statusCode}');
