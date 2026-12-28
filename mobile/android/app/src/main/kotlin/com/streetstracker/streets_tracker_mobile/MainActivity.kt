@@ -52,5 +52,32 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+
+        val prefs = getSharedPreferences("streets_tracker_prefs", Context.MODE_PRIVATE)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.streetstracker/prefs")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getAll" -> {
+                        val map = HashMap<String, String>()
+                        for ((k, v) in prefs.all) {
+                            if (v is String) {
+                                map[k] = v
+                            }
+                        }
+                        result.success(map)
+                    }
+                    "set" -> {
+                        val key = call.argument<String>("key")
+                        val value = call.argument<String>("value")
+                        if (key.isNullOrEmpty() || value == null) {
+                            result.error("INVALID_ARG", "Key or value is missing", null)
+                        } else {
+                            prefs.edit().putString(key, value).apply()
+                            result.success(true)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 }

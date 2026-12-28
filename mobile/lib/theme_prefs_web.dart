@@ -16,6 +16,8 @@ external void _windowOpenTab(String url, String target);
 
 const _themeKey = 'streets_tracker_theme_mode';
 
+Future<void> initPrefs() async {}
+
 ThemeMode loadSavedThemeMode() {
   final raw = _getItem(_themeKey);
   if (raw == 'dark') return ThemeMode.dark;
