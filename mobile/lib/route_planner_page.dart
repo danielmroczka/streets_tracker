@@ -12,6 +12,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'models/map_colors.dart';
+import 'services/auth_http.dart';
 import 'services/auth_service.dart';
 import 'services/geocode_cache.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
@@ -2452,7 +2453,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 SizedBox(
                                   width: double.infinity,
                                   child: FilledButton.tonalIcon(
-                                    onPressed: () {
+                                    onPressed: () async {
                                       final startLat = double.tryParse(_startLatController.text.trim());
                                       final startLon = double.tryParse(_startLonController.text.trim());
                                       if (startLat == null || startLon == null) return;
@@ -2471,7 +2472,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                         'mode': _optimizeMode,
                                         if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
                                         if (_optimizeMode == 'complete_radius') 'radiusMeters': '$_radiusMeters',
-        if (_learningMode) 'learningMode': 'true',
+                                        if (_learningMode) 'learningMode': 'true',
                                         if (_waypoints.isNotEmpty)
                                           'waypoints': _waypoints
                                               .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')
@@ -2481,12 +2482,35 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                           'endLon': endLon.toString(),
                                         },
                                       });
-                                      downloadGpxUrl(uri.toString());
-                                      if (!kIsWeb) {
+                                      try {
+                                        final res = await authGet(uri);
+                                        if (res.statusCode != 200) {
+                                          if (!mounted) return;
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('GPX export failed (${res.statusCode}): ${res.body}'),
+                                              duration: const Duration(seconds: 4),
+                                            ),
+                                          );
+                                          return;
+                                        }
+                                        final saved = await downloadGpxBytes(
+                                          res.bodyBytes,
+                                          'streets-tracker-route-${_targetKm.toStringAsFixed(1)}km.gpx',
+                                        );
+                                        if (!mounted || kIsWeb || saved == null) return;
                                         ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('GPX download URL copied to clipboard'),
-                                            duration: Duration(seconds: 3),
+                                          SnackBar(
+                                            content: Text('GPX saved to $saved'),
+                                            duration: const Duration(seconds: 4),
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        if (!mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('GPX export error: $e'),
+                                            duration: const Duration(seconds: 4),
                                           ),
                                         );
                                       }
