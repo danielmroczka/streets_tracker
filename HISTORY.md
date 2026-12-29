@@ -615,3 +615,7 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - After importing `routing_connectors`, Kraków jumped from `97.7% (2728 / 2791, 67 skipped)` to **`99.9% (589 → 2788 / 2791, 2 skipped)`** with zero jump links.
 - **`RouteOptimizerService.kt`:** Appended the names of skipped unreachable streets (up to 10) to the `complete_city` warning so the remaining isolated OSM streets are immediately identifiable.
 - **`mobile/lib/route_planner_page.dart`:** Fixed the `Other` km calculation in `_buildRoadTypeBreakdown` to use `max(extraKm, totalDistanceKm - sumKm)` so `Other` km matches its `%` share even when the backend caps `roadTypeBreakdown` at the top 8 classes.
+
+## 2026-12-29 — Adaptive Track Refinement for Large Cities in `CityMapPage`
+- Removed the `_tracks.length <= 600` cutoff in `mobile/lib/city_map_page.dart` that left large cities like Kraków (`1,413` activities) permanently stuck on the coarse `tolerance=0.0005` (~55 m) preview.
+- Stage 2 background refinement now runs for all city sizes with adaptive tolerance (`0.00008` ≤ 600, `0.00015` ≤ 2,500, `0.00025` > 2,500 activities) and a `60s` timeout.

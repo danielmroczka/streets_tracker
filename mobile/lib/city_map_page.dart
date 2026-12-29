@@ -140,33 +140,35 @@ class _CityMapPageState extends State<CityMapPage> {
           });
         }
 
-        // Stage 2: refine city tracks in the background (skip for very large cities to keep UI responsive)
-        if (_tracks.length <= 600) {
-          setState(() => _bgTasks.add('Refining tracks'));
-          http
-              .get(
-                Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=0.00008'),
-                headers: AuthState.authHeaders(),
-              )
-              .then((fineRes) {
-            if (!mounted || fineRes.statusCode != 200) return;
-            final rawFine = jsonDecode(fineRes.body) as List<dynamic>;
-            final fineTracks = rawFine
-                .map((track) => (track as List<dynamic>)
-                    .map((p) => LatLng(
-                          (p['lat'] as num).toDouble(),
-                          (p['lon'] as num).toDouble(),
-                        ))
-                    .toList())
-                .where((t) => t.isNotEmpty)
-                .toList();
-            if (fineTracks.isNotEmpty) {
-              setState(() => _tracks = fineTracks);
-            }
-          }).catchError((_) {}).whenComplete(() {
-            if (mounted) setState(() => _bgTasks.remove('Refining tracks'));
-          });
-        }
+        // Stage 2: refine city tracks in the background with adaptive tolerance for large cities
+        final fineTolerance = _tracks.length <= 600
+            ? 0.00008
+            : (_tracks.length <= 2500 ? 0.00015 : 0.00025);
+        setState(() => _bgTasks.add('Refining tracks'));
+        http
+            .get(
+              Uri.parse('${widget.apiBaseUrl}/cities/${widget.city.cityId}/tracks?tolerance=$fineTolerance'),
+              headers: AuthState.authHeaders(),
+            )
+            .timeout(const Duration(seconds: 60))
+            .then((fineRes) {
+          if (!mounted || fineRes.statusCode != 200) return;
+          final rawFine = jsonDecode(fineRes.body) as List<dynamic>;
+          final fineTracks = rawFine
+              .map((track) => (track as List<dynamic>)
+                  .map((p) => LatLng(
+                        (p['lat'] as num).toDouble(),
+                        (p['lon'] as num).toDouble(),
+                      ))
+                  .toList())
+              .where((t) => t.isNotEmpty)
+              .toList();
+          if (fineTracks.isNotEmpty) {
+            setState(() => _tracks = fineTracks);
+          }
+        }).catchError((_) {}).whenComplete(() {
+          if (mounted) setState(() => _bgTasks.remove('Refining tracks'));
+        });
 
         setState(() => _bgTasks.add('Loading incomplete streets'));
         http
