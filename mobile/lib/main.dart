@@ -58,6 +58,8 @@ int initialTabIndex = 0;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initPrefs();
+  themeModeNotifier.value = loadSavedThemeMode();
   initialTabIndex = _resolveInitialTabIndex();
   await AuthState.restoreSession();
   runApp(const StreetsTrackerApp());

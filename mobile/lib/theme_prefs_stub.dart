@@ -1,12 +1,45 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-ThemeMode loadSavedThemeMode() => ThemeMode.system;
+const MethodChannel _prefsChannel = MethodChannel('com.streetstracker/prefs');
+const String _themeKey = 'streets_tracker_theme_mode';
+final Map<String, String> _prefsCache = <String, String>{};
 
-void saveThemeMode(ThemeMode mode) {}
+Future<void> initPrefs() async {
+  if (!Platform.isAndroid) return;
+  try {
+    final map = await _prefsChannel.invokeMapMethod<String, String>('getAll');
+    if (map != null) {
+      _prefsCache
+        ..clear()
+        ..addAll(map);
+    }
+  } catch (_) {}
+}
 
-String? loadPref(String key) => null;
+void _persist(String fullKey, String value) {
+  _prefsCache[fullKey] = value;
+  if (!Platform.isAndroid) return;
+  _prefsChannel.invokeMethod<bool>('set', {
+    'key': fullKey,
+    'value': value,
+  }).catchError((_) => null);
+}
 
-void savePref(String key, String value) {}
+ThemeMode loadSavedThemeMode() {
+  final raw = _prefsCache[_themeKey];
+  if (raw == 'dark') return ThemeMode.dark;
+  if (raw == 'light') return ThemeMode.light;
+  return ThemeMode.system;
+}
+
+void saveThemeMode(ThemeMode mode) => _persist(_themeKey, mode.name);
+
+String? loadPref(String key) => _prefsCache['streets_tracker_$key'];
+
+void savePref(String key, String value) => _persist('streets_tracker_$key', value);
 
 void reloadWebApp() {}
 
