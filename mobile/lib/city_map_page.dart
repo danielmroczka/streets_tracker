@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'services/auth_service.dart';
 import 'widgets/osm_tile_layer.dart';
+import 'widgets/map_scale_bar.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'shared_http_client.dart';
@@ -37,6 +38,8 @@ class _CityMapPageState extends State<CityMapPage> {
   List<({int id, String name, String? dateTime, double? distanceKm})> _activities = const [];
   int? _selectedActivityIndex;
   LatLng? _selectedTapPoint;
+  double _currentZoom = 12.0;
+  double _currentLat = 50.0647;
   bool _showActivitiesTab = false;
   bool _showSidebar = true;
   List<List<LatLng>> _inProgressLines = const [];
@@ -627,6 +630,16 @@ class _CityMapPageState extends State<CityMapPage> {
                                     ? _tracks.first.first
                                     : const LatLng(50.0647, 19.9450),
                                 initialZoom: 12,
+                                onPositionChanged: (pos, _) {
+                                  final z = pos.zoom;
+                                  final lat = pos.center.latitude;
+                                  if ((z - _currentZoom).abs() > 0.05 || (lat - _currentLat).abs() > 0.01) {
+                                    setState(() {
+                                      _currentZoom = z;
+                                      _currentLat = lat;
+                                    });
+                                  }
+                                },
                                 onTap: (_, latLng) => _handleMapTap(latLng),
                               ),
                               children: [
@@ -1020,6 +1033,14 @@ class _CityMapPageState extends State<CityMapPage> {
                                     Text('Activity', style: TextStyle(color: Colors.white, fontSize: 10)),
                                   ],
                                 ),
+                              ),
+                            ),
+                            Positioned(
+                              left: 12,
+                              bottom: 44,
+                              child: MapScaleBar(
+                                latitude: _currentLat,
+                                zoom: _currentZoom,
                               ),
                             ),
                             Positioned(
