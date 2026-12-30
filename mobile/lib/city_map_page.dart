@@ -36,6 +36,7 @@ class _CityMapPageState extends State<CityMapPage> {
   List<({String name, int pct, double coveredKm, double totalKm})> _inProgressStreets = const [];
   List<({int id, String name, String? dateTime, double? distanceKm})> _activities = const [];
   int? _selectedActivityIndex;
+  LatLng? _selectedTapPoint;
   bool _showActivitiesTab = false;
   bool _showSidebar = true;
   List<List<LatLng>> _inProgressLines = const [];
@@ -466,18 +467,27 @@ class _CityMapPageState extends State<CityMapPage> {
     }
 
     if (hits.isEmpty) {
-      setState(() => _selectedActivityIndex = null);
+      setState(() {
+        _selectedActivityIndex = null;
+        _selectedTapPoint = null;
+      });
       return;
     }
 
     if (hits.length == 1) {
-      setState(() => _selectedActivityIndex = hits.first.index);
+      setState(() {
+        _selectedActivityIndex = hits.first.index;
+        _selectedTapPoint = tapPoint;
+      });
       return;
     }
 
     final candidates = hits.where((h) => h.index < _activities.length).toList();
     if (candidates.length <= 1) {
-      setState(() => _selectedActivityIndex = hits.first.index);
+      setState(() {
+        _selectedActivityIndex = hits.first.index;
+        _selectedTapPoint = tapPoint;
+      });
       return;
     }
 
@@ -535,7 +545,10 @@ class _CityMapPageState extends State<CityMapPage> {
       ),
     ).then((pickedIndex) {
       if (!mounted || pickedIndex == null) return;
-      setState(() => _selectedActivityIndex = pickedIndex);
+      setState(() {
+        _selectedActivityIndex = pickedIndex;
+        _selectedTapPoint = tapPoint;
+      });
     });
   }
 
@@ -656,34 +669,34 @@ class _CityMapPageState extends State<CityMapPage> {
                                             strokeWidth: 2.8,
                                             color: Colors.amber.shade700,
                                           )),
-                                    ...(_selectedActivityIndex != null &&
-                                            _selectedActivityIndex! < _tracks.length
-                                        ? [
-                                            Polyline(
-                                              points: _tracks[_selectedActivityIndex!],
-                                              strokeWidth: 4.5,
-                                              color: Colors.purpleAccent,
-                                            ),
-                                          ]
-                                        : _showCompleted
-                                            ? (() {
-                                                final visibleCount = (_showTimeline && _timelinePoints.isNotEmpty)
-                                                    ? ((_timelinePoints[_timelineIndex].cumCount /
-                                                                _timelinePoints.last.cumCount.clamp(1, 1 << 30)) *
-                                                            _tracks.length)
-                                                        .round()
-                                                        .clamp(0, _tracks.length)
-                                                    : _tracks.length;
-                                                return _tracks
-                                                    .take(visibleCount)
-                                                    .map((pts) => Polyline(
-                                                          points: pts,
-                                                          strokeWidth: 3.5,
-                                                          color: Colors.teal,
-                                                        ))
-                                                    .toList();
-                                              })()
-                                            : const <Polyline>[]),
+                                    if (_showCompleted)
+                                      ...(() {
+                                        final visibleCount = (_showTimeline && _timelinePoints.isNotEmpty)
+                                            ? ((_timelinePoints[_timelineIndex].cumCount /
+                                                        _timelinePoints.last.cumCount.clamp(1, 1 << 30)) *
+                                                    _tracks.length)
+                                                .round()
+                                                .clamp(0, _tracks.length)
+                                            : _tracks.length;
+                                        final trackColor = _selectedActivityIndex != null
+                                            ? Colors.teal.withValues(alpha: 0.45)
+                                            : Colors.teal;
+                                        return _tracks
+                                            .take(visibleCount)
+                                            .map((pts) => Polyline(
+                                                  points: pts,
+                                                  strokeWidth: _selectedActivityIndex != null ? 2.8 : 3.5,
+                                                  color: trackColor,
+                                                ))
+                                            .toList();
+                                      })(),
+                                    if (_selectedActivityIndex != null &&
+                                        _selectedActivityIndex! < _tracks.length)
+                                      Polyline(
+                                        points: _tracks[_selectedActivityIndex!],
+                                        strokeWidth: 4.5,
+                                        color: Colors.purpleAccent,
+                                      ),
                                     ..._highlightedStreetSegments.map((pts) => Polyline(
                                           points: pts,
                                           strokeWidth: 5.5,
@@ -730,74 +743,80 @@ class _CityMapPageState extends State<CityMapPage> {
                                             child: const Icon(Icons.flag, color: Colors.white, size: 15),
                                           ),
                                         ),
+                                      if (_selectedActivityIndex! < _activities.length)
+                                        Marker(
+                                          point: _selectedTapPoint ??
+                                              _tracks[_selectedActivityIndex!][_tracks[_selectedActivityIndex!].length ~/ 2],
+                                          width: 280,
+                                          height: 86,
+                                          alignment: Alignment.topCenter,
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(bottom: 10),
+                                            child: Card(
+                                              elevation: 6,
+                                              margin: EdgeInsets.zero,
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    const Padding(
+                                                      padding: EdgeInsets.only(top: 2),
+                                                      child: Icon(Icons.directions_walk, color: Colors.purpleAccent, size: 18),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Flexible(
+                                                      child: Column(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Text(
+                                                            _activities[_selectedActivityIndex!].name,
+                                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                          ),
+                                                          const SizedBox(height: 2),
+                                                          Wrap(
+                                                            spacing: 6,
+                                                            children: [
+                                                              if (_activities[_selectedActivityIndex!].dateTime != null)
+                                                                Text(
+                                                                  _activities[_selectedActivityIndex!].dateTime!,
+                                                                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                                                ),
+                                                              if (_activities[_selectedActivityIndex!].distanceKm != null)
+                                                                Text(
+                                                                  '${_activities[_selectedActivityIndex!].distanceKm!.toStringAsFixed(2)} km',
+                                                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                                                ),
+                                                            ],
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    IconButton(
+                                                      icon: const Icon(Icons.close, size: 16),
+                                                      padding: EdgeInsets.zero,
+                                                      constraints: const BoxConstraints(),
+                                                      tooltip: 'Close',
+                                                      onPressed: () => setState(() {
+                                                        _selectedActivityIndex = null;
+                                                        _selectedTapPoint = null;
+                                                      }),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
                                     ],
                                   ),
                               ],
                             ),
-                            if (_selectedActivityIndex != null && _selectedActivityIndex! < _activities.length)
-                              Positioned(
-                                bottom: 16,
-                                left: 16,
-                                child: Card(
-                                  elevation: 6,
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 320),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          const Padding(
-                                            padding: EdgeInsets.only(top: 2),
-                                            child: Icon(Icons.directions_walk, color: Colors.purpleAccent, size: 20),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  _activities[_selectedActivityIndex!].name,
-                                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                                                  maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Wrap(
-                                                  spacing: 8,
-                                                  runSpacing: 2,
-                                                  children: [
-                                                    if (_activities[_selectedActivityIndex!].dateTime != null)
-                                                      Text(
-                                                        _activities[_selectedActivityIndex!].dateTime!,
-                                                        style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                                      ),
-                                                    if (_activities[_selectedActivityIndex!].distanceKm != null)
-                                                      Text(
-                                                        '${_activities[_selectedActivityIndex!].distanceKm!.toStringAsFixed(2)} km',
-                                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          IconButton(
-                                            icon: const Icon(Icons.close, size: 18),
-                                            padding: EdgeInsets.zero,
-                                            constraints: const BoxConstraints(),
-                                            tooltip: 'Close',
-                                            onPressed: () => setState(() => _selectedActivityIndex = null),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
                             Positioned(
                               left: 12,
                               top: 12,
