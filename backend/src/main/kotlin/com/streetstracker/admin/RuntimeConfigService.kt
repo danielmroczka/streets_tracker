@@ -22,7 +22,10 @@ data class RuntimeConfigDto(
     val routeSegmentLimit: Int = 12000,
     val completeNMaxKm: Double = 150.0,
     val approxBoundaryConcavity: Double = 0.75,
-    val batchStreamingImport: Boolean = false
+    val batchStreamingImport: Boolean = false,
+    val pbfAutoUpdateEnabled: Boolean = true,
+    val pbfAutoUpdateStartHour: Int = 1,
+    val pbfAutoUpdateEndHour: Int = 5
 )
 
 @Service
@@ -43,6 +46,9 @@ class RuntimeConfigService(
     private val completeNMaxKm = AtomicReference(150.0)
     private val approxBoundaryConcavity = AtomicReference(0.75)
     private val batchStreamingImport = AtomicBoolean(false)
+    private val pbfAutoUpdateEnabled = AtomicBoolean(true)
+    private val pbfAutoUpdateStartHour = AtomicInteger(1)
+    private val pbfAutoUpdateEndHour = AtomicInteger(5)
 
     @PostConstruct
     fun loadFromDisk() {
@@ -69,6 +75,9 @@ class RuntimeConfigService(
         completeNMaxKm.set(update.completeNMaxKm.coerceIn(10.0, 500.0))
         approxBoundaryConcavity.set(update.approxBoundaryConcavity.coerceIn(0.5, 1.0))
         batchStreamingImport.set(update.batchStreamingImport)
+        pbfAutoUpdateEnabled.set(update.pbfAutoUpdateEnabled)
+        pbfAutoUpdateStartHour.set(update.pbfAutoUpdateStartHour.coerceIn(0, 23))
+        pbfAutoUpdateEndHour.set(update.pbfAutoUpdateEndHour.coerceIn(0, 23))
     }
 
     fun getConfig(): RuntimeConfigDto = RuntimeConfigDto(
@@ -82,7 +91,10 @@ class RuntimeConfigService(
         routeSegmentLimit = routeSegmentLimit.get(),
         completeNMaxKm = completeNMaxKm.get(),
         approxBoundaryConcavity = approxBoundaryConcavity.get(),
-        batchStreamingImport = batchStreamingImport.get()
+        batchStreamingImport = batchStreamingImport.get(),
+        pbfAutoUpdateEnabled = pbfAutoUpdateEnabled.get(),
+        pbfAutoUpdateStartHour = pbfAutoUpdateStartHour.get(),
+        pbfAutoUpdateEndHour = pbfAutoUpdateEndHour.get()
     )
 
     fun updateConfig(update: RuntimeConfigDto): RuntimeConfigDto {
@@ -111,4 +123,7 @@ class RuntimeConfigService(
     fun getCompleteNMaxKm(): Double = completeNMaxKm.get()
     fun getApproxBoundaryConcavity(): Double = approxBoundaryConcavity.get()
     fun isBatchStreamingImport(): Boolean = batchStreamingImport.get()
+    fun isPbfAutoUpdateEnabled(): Boolean = pbfAutoUpdateEnabled.get()
+    fun getPbfAutoUpdateStartHour(): Int = pbfAutoUpdateStartHour.get()
+    fun getPbfAutoUpdateEndHour(): Int = pbfAutoUpdateEndHour.get()
 }
