@@ -1315,7 +1315,7 @@ class _CityMapPageState extends State<CityMapPage> {
                                                              child: Text('• ${s.name}', style: const TextStyle(fontSize: 12)),
                                                            ),
                                                            Text(
-                                                             '${s.coveredKm.toStringAsFixed(2)}/${s.totalKm.toStringAsFixed(2)} km • ${s.pct}%',
+                                                             '${s.coveredKm.toStringAsFixed(2)}/${s.totalKm.toStringAsFixed(2)} km • ${s.pct >= 99 ? 98 : s.pct}%',
                                                              style: const TextStyle(
                                                                fontSize: 11,
                                                                fontWeight: FontWeight.w600,
