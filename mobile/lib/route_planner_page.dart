@@ -1974,6 +1974,28 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       ),
                     ],
                   ),
+                if (_routePoints.isNotEmpty &&
+                    double.tryParse(_startLatController.text) != null &&
+                    double.tryParse(_startLonController.text) != null)
+                  PolylineLayer(
+                    polylines: () {
+                      final startPin = LatLng(
+                        double.parse(_startLatController.text),
+                        double.parse(_startLonController.text),
+                      );
+                      final firstPt = _routePoints.first;
+                      if (const Distance().as(LengthUnit.Meter, startPin, firstPt) <= 10.0) {
+                        return const <Polyline>[];
+                      }
+                      return [
+                        Polyline(
+                          points: [startPin, firstPt],
+                          strokeWidth: 3.0,
+                          color: Colors.greenAccent.shade400.withValues(alpha: 0.9),
+                        ),
+                      ];
+                    }(),
+                  ),
                 if (_routeSegments.isNotEmpty)
                   PolylineLayer(
                     polylines: _routeSegments
@@ -2550,35 +2572,64 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                       }
                                     },
                                     icon: const Icon(Icons.download, size: 16),
-                                    label: const Text('Export GPX'),
+                                    label: const Text('Download GPX'),
                                   ),
                                 ),
                                 if (_routePoints.length >= 2) ...[
                                   const SizedBox(height: 6),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: OutlinedButton.icon(
-                                          onPressed: () {
-                                            final uri = NavigationLinks.buildMapyComUrl(_routePoints);
-                                            if (uri != null) openExternalUrl(uri.toString());
-                                          },
-                                          icon: const Icon(Icons.map_outlined, size: 15),
-                                          label: const Text('Mapy.com', style: TextStyle(fontSize: 12)),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: PopupMenuButton<String>(
+                                      tooltip: 'Export / Navigate options',
+                                      onSelected: (value) {
+                                        if (value == 'mapy') {
+                                          final uri = NavigationLinks.buildMapyComUrl(_routePoints);
+                                          if (uri != null) openExternalUrl(uri.toString());
+                                        } else if (value == 'google') {
+                                          final uri = NavigationLinks.buildGoogleMapsUrl(_routePoints);
+                                          if (uri != null) openExternalUrl(uri.toString());
+                                        }
+                                      },
+                                      itemBuilder: (_) => const [
+                                        PopupMenuItem(
+                                          value: 'mapy',
+                                          child: ListTile(
+                                            dense: true,
+                                            contentPadding: EdgeInsets.zero,
+                                            leading: Icon(Icons.map_outlined, size: 18),
+                                            title: Text('Open in Mapy.com'),
+                                            subtitle: Text('Walking plan (max 15 via-points)'),
+                                          ),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'google',
+                                          child: ListTile(
+                                            dense: true,
+                                            contentPadding: EdgeInsets.zero,
+                                            leading: Icon(Icons.navigation_outlined, size: 18),
+                                            title: Text('Open in Google Maps'),
+                                            subtitle: Text('Simplified (max 9 stops)'),
+                                          ),
+                                        ),
+                                      ],
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                        decoration: BoxDecoration(
+                                          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: const Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(Icons.navigation_outlined, size: 15),
+                                            SizedBox(width: 6),
+                                            Text('Navigate', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                            SizedBox(width: 2),
+                                            Icon(Icons.arrow_drop_down, size: 18),
+                                          ],
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: OutlinedButton.icon(
-                                          onPressed: () {
-                                            final uri = NavigationLinks.buildGoogleMapsUrl(_routePoints);
-                                            if (uri != null) openExternalUrl(uri.toString());
-                                          },
-                                          icon: const Icon(Icons.navigation_outlined, size: 15),
-                                          label: const Text('Google Maps', style: TextStyle(fontSize: 12)),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ],
                               ],

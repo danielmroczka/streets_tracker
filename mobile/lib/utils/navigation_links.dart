@@ -5,14 +5,37 @@ import 'package:latlong2/latlong.dart';
 class NavigationLinks {
   const NavigationLinks._();
 
-  /// Evenly samples up to [maxPoints] points from [route] (always preserving start and end).
-  static List<LatLng> sampleWaypoints(List<LatLng> route, {int maxPoints = 10}) {
-    if (route.length <= maxPoints || maxPoints < 2) return List<LatLng>.of(route);
+  /// Evenly samples up to [maxPoints] distinct points from [route]
+  /// (always preserving start and end, and removing consecutive points closer than [minGapM] meters).
+  static List<LatLng> sampleWaypoints(
+    List<LatLng> route, {
+    int maxPoints = 10,
+    double minGapM = 15.0,
+  }) {
+    if (route.isEmpty) return const [];
+    final dist = const Distance();
+    final deduped = <LatLng>[route.first];
+    for (var i = 1; i < route.length; i++) {
+      if (dist.as(LengthUnit.Meter, deduped.last, route[i]) >= minGapM) {
+        deduped.add(route[i]);
+      }
+    }
+    if (deduped.length == 1 && route.length >= 2) {
+      deduped.add(route.last);
+    }
+    if (deduped.length <= maxPoints || maxPoints < 2) return deduped;
     final result = <LatLng>[];
-    final step = (route.length - 1) / (maxPoints - 1);
+    final step = (deduped.length - 1) / (maxPoints - 1);
     for (var i = 0; i < maxPoints; i++) {
-      final idx = (i * step).round().clamp(0, route.length - 1);
-      result.add(route[idx]);
+      final idx = (i * step).round().clamp(0, deduped.length - 1);
+      final pt = deduped[idx];
+      if (result.isEmpty || dist.as(LengthUnit.Meter, result.last, pt) >= minGapM) {
+        result.add(pt);
+      }
+    }
+    if (result.last != deduped.last &&
+        dist.as(LengthUnit.Meter, result.last, deduped.last) >= minGapM) {
+      result.add(deduped.last);
     }
     return result;
   }
@@ -20,7 +43,8 @@ class NavigationLinks {
   static String _fmt(double v) => v.toStringAsFixed(6);
 
   /// Official Mapy.com (formerly Mapy.cz) route planner URL with walking mode.
-  static Uri? buildMapyComUrl(List<LatLng> route, {int maxWaypoints = 15}) {
+  /// `/fnc/v1/route` accepts up to 15 intermediate waypoints (17 points including start and end).
+  static Uri? buildMapyComUrl(List<LatLng> route, {int maxWaypoints = 17}) {
     if (route.length < 2) return null;
     final pts = sampleWaypoints(route, maxPoints: maxWaypoints);
     final start = pts.first;

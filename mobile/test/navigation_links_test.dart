@@ -37,6 +37,20 @@ void main() {
     expect(uri.queryParameters['waypoints']?.split('|').length, 4);
   });
 
+  test('sampleWaypoints removes consecutive duplicate points so Mapy.com accepts the route', () {
+    const dupRoute = [
+      LatLng(50.040373, 19.824759),
+      LatLng(50.040373, 19.824759),
+      LatLng(50.040380, 19.824760),
+      LatLng(50.041000, 19.826000),
+      LatLng(50.042000, 19.828000),
+    ];
+    final sampled = NavigationLinks.sampleWaypoints(dupRoute, maxPoints: 10);
+    expect(sampled.length, 3);
+    expect(sampled.first, dupRoute.first);
+    expect(sampled.last, dupRoute.last);
+  });
+
   test('builders return null for routes with fewer than 2 points', () {
     expect(NavigationLinks.buildMapyComUrl(const [LatLng(50, 19)]), isNull);
     expect(NavigationLinks.buildGoogleMapsUrl(const []), isNull);
