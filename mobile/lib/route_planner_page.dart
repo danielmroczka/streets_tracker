@@ -2588,27 +2588,56 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                         } else if (value == 'google') {
                                           final uri = NavigationLinks.buildGoogleMapsUrl(_routePoints);
                                           if (uri != null) openExternalUrl(uri.toString());
+                                        } else if (value == 'gpxmapy') {
+                                          openExternalUrl('https://gpxmapy.cz');
                                         }
                                       },
-                                      itemBuilder: (_) => const [
+                                      itemBuilder: (_) => [
                                         PopupMenuItem(
                                           value: 'mapy',
                                           child: ListTile(
                                             dense: true,
                                             contentPadding: EdgeInsets.zero,
-                                            leading: Icon(Icons.map_outlined, size: 18),
-                                            title: Text('Open in Mapy.com'),
-                                            subtitle: Text('Walking plan (max 15 via-points)'),
+                                            leading: Container(
+                                              width: 22,
+                                              height: 22,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF00A83F),
+                                                borderRadius: BorderRadius.circular(5),
+                                              ),
+                                              child: const Text(
+                                                'M',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                            title: const Text('Open in Mapy.com'),
+                                            subtitle: const Text('Walking plan (max 15 via-points)'),
                                           ),
                                         ),
-                                        PopupMenuItem(
+                                        const PopupMenuItem(
                                           value: 'google',
                                           child: ListTile(
                                             dense: true,
                                             contentPadding: EdgeInsets.zero,
-                                            leading: Icon(Icons.navigation_outlined, size: 18),
+                                            leading: Icon(Icons.location_on, size: 20, color: Colors.redAccent),
                                             title: Text('Open in Google Maps'),
                                             subtitle: Text('Simplified (max 9 stops)'),
+                                          ),
+                                        ),
+                                        const PopupMenuDivider(),
+                                        const PopupMenuItem(
+                                          value: 'gpxmapy',
+                                          child: ListTile(
+                                            dense: true,
+                                            contentPadding: EdgeInsets.zero,
+                                            leading: Icon(Icons.open_in_new, size: 18, color: Color(0xFF00A83F)),
+                                            title: Text('Convert GPX → Mapy.com'),
+                                            subtitle: Text('gpxmapy.cz (55+ points)'),
                                           ),
                                         ),
                                       ],
