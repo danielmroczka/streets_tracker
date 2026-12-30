@@ -610,7 +610,8 @@ class StreetCoverageService(
 
     fun getCityActivityTracks(
         cityId: Long,
-        tolerance: Double = 0.0001
+        tolerance: Double = 0.0001,
+        userId: Long = 1L
     ): List<List<TrackPoint>> {
         val safeTolerance = tolerance.coerceIn(0.00001, 0.005)
         val sql = """
@@ -628,7 +629,11 @@ class StreetCoverageService(
             CROSS JOIN city_box
             CROSS JOIN LATERAL ST_DumpPoints(ST_Simplify(act.geom, ?)) AS dp
             WHERE city_box.geom IS NOT NULL
+              AND act.user_id = ?
+              AND act.geom IS NOT NULL
+              AND $FOOT_ACTIVITY_TYPES_SQL
               AND act.geom && city_box.geom
+              AND ST_Intersects(act.geom, city_box.geom)
             ORDER BY act.started_at DESC NULLS LAST, act.id DESC, (dp).path
         """.trimIndent()
 
@@ -640,7 +645,7 @@ class StreetCoverageService(
             val point = TrackPoint(rs.getDouble("lat"), rs.getDouble("lon"))
             grouped.computeIfAbsent(actId) { mutableListOf() }.add(point)
             pointCount++
-        }, cityId, cityId, safeTolerance)
+        }, cityId, cityId, safeTolerance, userId)
 
         val elapsedMs = System.currentTimeMillis() - startedAtMs
         log.info("Loaded city tracks (cityId={} activities={} points={} tolerance={} duration={}ms)", cityId, grouped.size, pointCount, safeTolerance, elapsedMs)
@@ -670,7 +675,7 @@ class StreetCoverageService(
         }
     }
 
-    fun getCityDetails(cityId: Long): CityDetailsDto {
+    fun getCityDetails(cityId: Long, userId: Long = 1L): CityDetailsDto {
         val hasBoundary = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM cities WHERE id = ? AND boundary IS NOT NULL",
             Long::class.java,
@@ -762,7 +767,11 @@ class StreetCoverageService(
             SELECT act.id, act.name, act.started_at, act.distance_m
             FROM activities act, city_box
             WHERE city_box.geom IS NOT NULL
+              AND act.user_id = ?
+              AND act.geom IS NOT NULL
+              AND $FOOT_ACTIVITY_TYPES_SQL
               AND act.geom && city_box.geom
+              AND ST_Intersects(act.geom, city_box.geom)
             ORDER BY act.started_at DESC NULLS LAST, act.id DESC
         """.trimIndent()
 
@@ -774,7 +783,7 @@ class StreetCoverageService(
                 startedAt = rs.getTimestamp("started_at")?.toInstant()?.toString(),
                 distanceKm = distM?.let { it / 1000.0 }
             )
-        }, cityId, cityId)
+        }, cityId, cityId, userId)
 
         return CityDetailsDto(boundary, completed, inProgress, activities, unwalked, completedInfo)
     }

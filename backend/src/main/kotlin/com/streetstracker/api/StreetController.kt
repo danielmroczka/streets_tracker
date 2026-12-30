@@ -110,13 +110,17 @@ class StreetController(
     @GetMapping("/cities/{cityId}/tracks")
     fun cityTracks(
         @PathVariable cityId: Long,
-        @RequestParam(defaultValue = "0.0001") tolerance: Double
+        @RequestParam(defaultValue = "0.0001") tolerance: Double,
+        request: HttpServletRequest
     ): List<List<TrackPoint>> =
-        streetCoverageService.getCityActivityTracks(cityId, tolerance)
+        streetCoverageService.getCityActivityTracks(cityId, tolerance, userId = currentUserId(request))
 
     @GetMapping("/cities/{cityId}/details")
-    fun cityDetails(@PathVariable cityId: Long): CityDetailsDto =
-        streetCoverageService.getCityDetails(cityId)
+    fun cityDetails(
+        @PathVariable cityId: Long,
+        request: HttpServletRequest
+    ): CityDetailsDto =
+        streetCoverageService.getCityDetails(cityId, userId = currentUserId(request))
 
     @GetMapping("/cities/{cityId}/timeline")
     fun cityTimeline(@PathVariable cityId: Long): List<CityTimelinePointDto> =

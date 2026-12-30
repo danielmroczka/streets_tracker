@@ -278,7 +278,7 @@ class RouteOptimizerService(
         }.getOrNull() ?: return emptyList()
         val rawRing = parseLineStringGeoJson(geoJson)
         if (rawRing.size < 2) return emptyList()
-        val step = max(1, rawRing.size / 300)
+        val step = max(1, rawRing.size / 2000)
         return rawRing.filterIndexed { idx, _ -> idx % step == 0 || idx == rawRing.lastIndex }
     }
 
