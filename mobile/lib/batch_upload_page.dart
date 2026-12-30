@@ -126,13 +126,63 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
       type: FileType.custom,
       allowedExtensions: ['gpx', 'tcx', 'fit', 'gz', 'zip'],
     );
-    if (files.isEmpty) return;
-    final items = <({String name, List<int> bytes})>[];
-    for (final file in files) {
-      final bytes = await file.readAsBytes();
-      items.add((name: file.name, bytes: bytes));
+    if (files.isEmpty || _uploading) return;
+    if (mounted) {
+      setState(() {
+        _uploading = true;
+        _uploadingFileCount = files.length;
+        _uploadingTotalBytes = 0;
+        _uploadError = null;
+      });
     }
-    await _enqueueByteFiles(items);
+    try {
+      for (final file in files) {
+        final len = (await file.length()) ?? 0;
+        if (mounted) {
+          setState(() => _uploadingTotalBytes += len);
+        }
+        final request = http.MultipartRequest(
+          'POST',
+          Uri.parse('${widget.apiBaseUrl}/batch-upload/enqueue'),
+        );
+        request.headers.addAll(AuthState.authHeaders());
+        final bytes = await file.readAsBytes();
+        request.files.add(http.MultipartFile.fromBytes(
+          'files',
+          bytes,
+          filename: file.name,
+        ));
+        final streamed = await request.send();
+        if (streamed.statusCode == 200) {
+          final body = await streamed.stream.bytesToString();
+          _apply(jsonDecode(body) as Map<String, dynamic>);
+        } else {
+          if (mounted) {
+            setState(() {
+              _uploadError = 'Upload failed (HTTP ${streamed.statusCode})';
+            });
+          }
+          return;
+        }
+      }
+      if (!_running) {
+        await _post('trigger');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _uploadError = 'Upload failed: $e';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploading = false;
+          _uploadingFileCount = 0;
+          _uploadingTotalBytes = 0;
+        });
+      }
+    }
   }
 
   Future<void> _enqueueByteFiles(List<({String name, List<int> bytes})> items) async {
