@@ -7,7 +7,7 @@ RUN --mount=type=cache,target=/root/.pub-cache flutter pub get
 COPY lib ./lib
 COPY web ./web
 COPY analysis_options.yaml ./
-RUN flutter build web --release --no-wasm-dry-run --dart-define=API_URL=${API_URL} \
+RUN --mount=type=cache,target=/root/.pub-cache flutter build web --release --no-wasm-dry-run --dart-define=API_URL=${API_URL} \
     && find /app/build/web -type f \( -name '*.js' -o -name '*.wasm' -o -name '*.css' -o -name '*.json' -o -name '*.svg' \) -exec gzip -k -9 {} +
 
 FROM nginx:alpine
