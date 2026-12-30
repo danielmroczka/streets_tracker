@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../app_config.dart';
+import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../city_map_page.dart';
 import '../models/city_coverage.dart';
@@ -470,7 +471,7 @@ class _CitiesPageState extends State<CitiesPage> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.route, size: 20),
-                    tooltip: 'Plan route here',
+                    tooltip: tr('cities.plan_route'),
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
                       final query = c.country != null ? '${c.cityName}, ${c.country}' : c.cityName;
@@ -481,7 +482,7 @@ class _CitiesPageState extends State<CitiesPage> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.calculate_outlined, size: 20),
-                    tooltip: 'Recalculate this city',
+                    tooltip: tr('cities.recalculate_city'),
                     visualDensity: VisualDensity.compact,
                     onPressed: _loading ? null : () => _recalculate(cityId: c.cityId),
                   ),
@@ -584,7 +585,7 @@ class _CitiesPageState extends State<CitiesPage> {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cities Coverage'),
+        title: Text(tr('cities.title')),
         actions: [
           if (_loading)
             IconButton(
@@ -604,7 +605,7 @@ class _CitiesPageState extends State<CitiesPage> {
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
+            tooltip: tr('action.refresh'),
             onPressed: _loading ? null : _loadCities,
           ),
         ],
@@ -671,12 +672,12 @@ class _CitiesPageState extends State<CitiesPage> {
                         ),
                         DropdownButton<String?>(
                           value: _availableCountries.contains(_selectedCountry) ? _selectedCountry : null,
-                          hint: const Text('All countries'),
+                          hint: Text(tr('cities.all_countries')),
                           isDense: true,
                           items: [
-                            const DropdownMenuItem<String?>(
+                            DropdownMenuItem<String?>(
                               value: null,
-                              child: Text('All countries'),
+                              child: Text(tr('cities.all_countries')),
                             ),
                             for (final country in _availableCountries)
                               DropdownMenuItem<String?>(
@@ -732,7 +733,7 @@ class _CitiesPageState extends State<CitiesPage> {
                         ),
                         FilterChip(
                           avatar: const Icon(Icons.filter_list, size: 15),
-                          label: const Text('In progress'),
+                          label: Text(tr('cities.in_progress')),
                           selected: _onlyInProgress,
                           onSelected: (v) {
                             setState(() {
@@ -744,7 +745,7 @@ class _CitiesPageState extends State<CitiesPage> {
                         ),
                         FilterChip(
                           avatar: const Icon(Icons.public, size: 15),
-                          label: const Text('Show all'),
+                          label: Text(tr('cities.show_all')),
                           selected: _showAllCities,
                           onSelected: (v) {
                             setState(() {

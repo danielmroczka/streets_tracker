@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import '../activity_map_page.dart';
 import '../app_config.dart';
+import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../models/activity_summary.dart';
 import '../theme_prefs_stub.dart' if (dart.library.js_interop) '../theme_prefs_web.dart';
@@ -654,7 +655,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Activities (${_totalCount ?? _activities.length})'),
+        title: Text('${tr('activities.title')} (${_totalCount ?? _activities.length})'),
         actions: [
           if (_selectedIds.isNotEmpty)
             Padding(
@@ -756,9 +757,9 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                     child: _activities.isEmpty && !_loading
                         ? EmptyStateView(
                             icon: Icons.directions_walk_outlined,
-                            title: 'No activities yet',
-                            subtitle: 'Upload .gpx, .tcx, .fit, .gz, or .zip files, drop them here, or connect Strava Sync.',
-                            actionLabel: 'Upload activity files',
+                            title: tr('activities.empty_title'),
+                            subtitle: tr('activities.empty_subtitle'),
+                            actionLabel: tr('action.upload'),
                             onAction: _uploadGpxFiles,
                           )
                         : LayoutBuilder(

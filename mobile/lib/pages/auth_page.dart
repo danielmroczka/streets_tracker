@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show TextInput;
+import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 
 class AuthPage extends StatefulWidget {
@@ -45,7 +46,9 @@ class _AuthPageState extends State<AuthPage> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
+    return ValueListenableBuilder<String>(
+      valueListenable: appLocaleNotifier,
+      builder: (context, locale, _) => Scaffold(
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 16),
@@ -75,7 +78,7 @@ class _AuthPageState extends State<AuthPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _isRegister ? 'Create a new account' : 'Sign in to continue',
+                    _isRegister ? tr('auth.register_subtitle', locale: locale) : tr('auth.sign_in_subtitle', locale: locale),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: cs.onSurfaceVariant),
                   ),
@@ -87,10 +90,10 @@ class _AuthPageState extends State<AuthPage> {
                         TextField(
                           controller: _usernameCtrl,
                           autofillHints: const [AutofillHints.username],
-                          decoration: const InputDecoration(
-                            labelText: 'Username',
-                            prefixIcon: Icon(Icons.person_outline),
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: tr('auth.username', locale: locale),
+                            prefixIcon: const Icon(Icons.person_outline),
+                            border: const OutlineInputBorder(),
                           ),
                           textInputAction: TextInputAction.next,
                         ),
@@ -102,10 +105,10 @@ class _AuthPageState extends State<AuthPage> {
                               ? const [AutofillHints.newPassword]
                               : const [AutofillHints.password],
                           decoration: InputDecoration(
-                            labelText: 'Password',
+                            labelText: tr('auth.password', locale: locale),
                             prefixIcon: const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
-                              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                              tooltip: _obscurePassword ? tr('auth.show_password', locale: locale) : tr('auth.hide_password', locale: locale),
                               icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
                               onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                             ),
@@ -129,7 +132,7 @@ class _AuthPageState extends State<AuthPage> {
                             width: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Text(_isRegister ? 'Create account' : 'Sign in'),
+                        : Text(_isRegister ? tr('auth.register', locale: locale) : tr('auth.sign_in', locale: locale)),
                   ),
                   const SizedBox(height: 8),
                   TextButton(
@@ -141,8 +144,8 @@ class _AuthPageState extends State<AuthPage> {
                             }),
                     child: Text(
                       _isRegister
-                          ? 'Already have an account? Sign in'
-                          : 'Need an account? Create one',
+                          ? tr('auth.switch_to_login', locale: locale)
+                          : tr('auth.switch_to_register', locale: locale),
                     ),
                   ),
                 ],
@@ -151,6 +154,7 @@ class _AuthPageState extends State<AuthPage> {
           ),
         ),
       ),
+    ),
     ),
     );
   }
