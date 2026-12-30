@@ -91,7 +91,7 @@ class StreetCoverageService(
                     ST_Collect(
                         ST_Buffer(
                             ST_MakeValid(
-                                ST_SimplifyPreserveTopology(
+                                ST_Simplify(
                                     act.clipped_geom,
                                     0.00003
                                 )
