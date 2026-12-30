@@ -629,7 +629,7 @@ class StreetCoverageService(
             CROSS JOIN LATERAL ST_DumpPoints(ST_Simplify(act.geom, ?)) AS dp
             WHERE city_box.geom IS NOT NULL
               AND act.geom && city_box.geom
-            ORDER BY act.id, (dp).path
+            ORDER BY act.started_at DESC NULLS LAST, act.id DESC, (dp).path
         """.trimIndent()
 
         val startedAtMs = System.currentTimeMillis()
