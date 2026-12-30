@@ -14,4 +14,4 @@ COPY --from=build --chown=appuser:appgroup /app/extracted/snapshot-dependencies/
 COPY --from=build --chown=appuser:appgroup /app/extracted/application/ ./
 USER appuser
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:InitialRAMPercentage=25.0", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-Djava.net.preferIPv4Stack=true", "org.springframework.boot.loader.launch.JarLauncher"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:InitialRAMPercentage=25.0", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-Djava.net.preferIPv4Stack=true", "-Dspring.main.lazy-initialization=true", "org.springframework.boot.loader.launch.JarLauncher"]
