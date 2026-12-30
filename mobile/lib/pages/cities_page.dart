@@ -475,6 +475,7 @@ class _CitiesPageState extends State<CitiesPage> {
                     onPressed: () {
                       final query = c.country != null ? '${c.cityName}, ${c.country}' : c.cityName;
                       routeTargetCityNotifier.value = query;
+                      Navigator.of(context).popUntil((route) => route.isFirst);
                       tabIndexNotifier.value = 3;
                     },
                   ),

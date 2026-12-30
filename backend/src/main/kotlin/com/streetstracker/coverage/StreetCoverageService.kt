@@ -812,7 +812,7 @@ class StreetCoverageService(
         }, cityId, cityId, userId)
 
         return CityDetailsDto(boundary, completed, inProgress, activities, unwalked, completedInfo).also { result ->
-            cityDetailsCache[cacheKey] = CachedEntry(result, System.currentTimeMillis() + 60_000L)
+            cityDetailsCache[cacheKey] = CachedEntry(result, System.currentTimeMillis() + 10_000L)
         }
     }
 
