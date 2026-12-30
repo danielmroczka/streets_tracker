@@ -42,8 +42,10 @@ class StreetController(
         @RequestParam(required = false) cityId: Long?,
         @RequestParam(defaultValue = "false") resume: Boolean,
         @RequestParam(defaultValue = "false") onlyMissing: Boolean
-    ): RecalculateStatusDto =
-        streetCoverageService.startRecalculateAsync(cityId, resume, onlyMissing)
+    ): RecalculateStatusDto {
+        invalidateCoverageCaches()
+        return streetCoverageService.startRecalculateAsync(cityId, resume, onlyMissing)
+    }
 
     @PostMapping("/coverage/stop")
     fun stopRecalculate(): RecalculateStatusDto =
@@ -71,9 +73,27 @@ class StreetController(
     ): List<StreetCoverageDto> =
         streetCoverageService.getNearbyStreets(lat, lon, radius)
 
+    private data class CacheEntry<T>(val value: T, val expiresAtMs: Long)
+
+    private val cityCoverageCache = java.util.concurrent.ConcurrentHashMap<Long, CacheEntry<List<CityCoverageDto>>>()
+    private val cityTracksCache = java.util.concurrent.ConcurrentHashMap<String, CacheEntry<List<List<TrackPoint>>>>()
+    private val coverageCacheTtlMs = 30_000L
+    private val tracksCacheTtlMs = 60_000L
+
+    private fun invalidateCoverageCaches() {
+        cityCoverageCache.clear()
+        cityTracksCache.clear()
+    }
+
     @GetMapping("/cities/coverage")
-    fun cityCoverage(request: HttpServletRequest): List<CityCoverageDto> =
-        streetCoverageService.getCityCoverageSummaries(userId = currentUserId(request))
+    fun cityCoverage(request: HttpServletRequest): List<CityCoverageDto> {
+        val userId = currentUserId(request)
+        val now = System.currentTimeMillis()
+        cityCoverageCache[userId]?.takeIf { it.expiresAtMs > now }?.let { return it.value }
+        val result = streetCoverageService.getCityCoverageSummaries(userId = userId)
+        cityCoverageCache[userId] = CacheEntry(result, now + coverageCacheTtlMs)
+        return result
+    }
 
     @GetMapping("/cities/favorites")
     fun favoriteCities(request: HttpServletRequest): List<Long> =
@@ -85,6 +105,7 @@ class StreetController(
         request: HttpServletRequest
     ): ResponseEntity<Void> {
         streetCoverageService.addFavoriteCity(currentUserId(request), cityId)
+        cityCoverageCache.remove(currentUserId(request))
         return ResponseEntity.noContent().build()
     }
 
@@ -94,6 +115,7 @@ class StreetController(
         request: HttpServletRequest
     ): ResponseEntity<Void> {
         streetCoverageService.removeFavoriteCity(currentUserId(request), cityId)
+        cityCoverageCache.remove(currentUserId(request))
         return ResponseEntity.noContent().build()
     }
 
@@ -112,8 +134,15 @@ class StreetController(
         @PathVariable cityId: Long,
         @RequestParam(defaultValue = "0.0001") tolerance: Double,
         request: HttpServletRequest
-    ): List<List<TrackPoint>> =
-        streetCoverageService.getCityActivityTracks(cityId, tolerance, userId = currentUserId(request))
+    ): List<List<TrackPoint>> {
+        val userId = currentUserId(request)
+        val cacheKey = "$userId:$cityId:$tolerance"
+        val now = System.currentTimeMillis()
+        cityTracksCache[cacheKey]?.takeIf { it.expiresAtMs > now }?.let { return it.value }
+        val result = streetCoverageService.getCityActivityTracks(cityId, tolerance, userId = userId)
+        cityTracksCache[cacheKey] = CacheEntry(result, now + tracksCacheTtlMs)
+        return result
+    }
 
     @GetMapping("/cities/{cityId}/details")
     fun cityDetails(

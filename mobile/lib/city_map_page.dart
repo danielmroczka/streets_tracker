@@ -149,6 +149,7 @@ class _CityMapPageState extends State<CityMapPage> {
         final fineTolerance = _tracks.length <= 600
             ? 0.00008
             : (_tracks.length <= 2500 ? 0.00015 : 0.00025);
+        if (fineTolerance >= 0.0005) return;
         setState(() => _bgTasks.add('Refining tracks'));
         http
             .get(

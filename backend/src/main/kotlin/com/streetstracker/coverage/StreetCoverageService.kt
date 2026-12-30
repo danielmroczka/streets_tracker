@@ -204,14 +204,22 @@ class StreetCoverageService(
                                 }
                                 val runChunkWithTimeout = {
                                     jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
-                                        conn.createStatement().use { it.execute("SET statement_timeout = 10000") }
+                                        conn.createStatement().use {
+                                            it.execute("SET lock_timeout = 5000")
+                                            it.execute("SET statement_timeout = 10000")
+                                        }
                                         try {
                                             conn.prepareStatement(sql).use { ps ->
                                                 params.forEachIndexed { idx, v -> ps.setObject(idx + 1, v) }
                                                 ps.executeUpdate()
                                             }
                                         } finally {
-                                            runCatching { conn.createStatement().use { it.execute("RESET statement_timeout") } }
+                                            runCatching {
+                                                conn.createStatement().use {
+                                                    it.execute("RESET statement_timeout")
+                                                    it.execute("RESET lock_timeout")
+                                                }
+                                            }
                                         }
                                     }) ?: 0
                                 }
