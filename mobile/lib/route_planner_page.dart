@@ -16,6 +16,7 @@ import 'services/auth_http.dart';
 import 'services/auth_service.dart';
 import 'services/geocode_cache.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
+import 'utils/navigation_links.dart';
 
 class RoutePlannerPage extends StatefulWidget {
   const RoutePlannerPage({
@@ -2552,6 +2553,34 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                     label: const Text('Export GPX'),
                                   ),
                                 ),
+                                if (_routePoints.length >= 2) ...[
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          onPressed: () {
+                                            final uri = NavigationLinks.buildMapyComUrl(_routePoints);
+                                            if (uri != null) openExternalUrl(uri.toString());
+                                          },
+                                          icon: const Icon(Icons.map_outlined, size: 15),
+                                          label: const Text('Mapy.com', style: TextStyle(fontSize: 12)),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          onPressed: () {
+                                            final uri = NavigationLinks.buildGoogleMapsUrl(_routePoints);
+                                            if (uri != null) openExternalUrl(uri.toString());
+                                          },
+                                          icon: const Icon(Icons.navigation_outlined, size: 15),
+                                          label: const Text('Google Maps', style: TextStyle(fontSize: 12)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
                           ),
