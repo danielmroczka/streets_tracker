@@ -877,7 +877,32 @@ class _AdminPageState extends State<AdminPage> {
                             for (final p in _pbfCountries)
                               ListTile(
                                 dense: true,
-                                title: Text(p.country, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                title: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(p.country, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                    if (p.status == 'update_available' ||
+                                        (p.progressMessage?.toLowerCase().contains('update available') ?? false)) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.orange.withValues(alpha: 0.2),
+                                          border: Border.all(color: Colors.orange),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: const Text(
+                                          'UPDATE AVAILABLE',
+                                          style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.orange,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                                 subtitle: Text(
                                   p.geofabrikUrl == null
                                       ? 'No Geofabrik mapping'
