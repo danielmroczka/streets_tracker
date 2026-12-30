@@ -14,6 +14,20 @@ class ReleaseNote {
 
 const List<ReleaseNote> appReleaseNotes = [
   ReleaseNote(
+    version: 'v0.9.2',
+    date: '2026-12-30',
+    title: 'Routing Connectors (99.9% City Coverage), Interactive City Map & Docker/GHCR Optimization',
+    changes: [
+      'Added RuralPostmanSolver (RPP/Hierholzer) and OSM routing_connectors table (V17) reaching 99.9% Kraków coverage in complete_city with no jump links.',
+      'Route Optimizer UI: displayed city name in complete_city progress badge, compact icon-only Road types bar with hover tooltips, Re-walk (new) segment distinction, and +% gains on Completed streets.',
+      'Lowered Walked roads threshold to 10% (0.1), added zoom-adaptive radius/tolerance, and stopped flickering while panning.',
+      'Added account-synced favorite cities (V18: user_favorite_cities) via GET/POST/DELETE /api/v1/cities/favorites.',
+      'City Map: adaptive track refinement for large cities, click-on-polyline with chronological/nearest picker, anchored compact popup, Start/Finish markers, user_id scoping + ST_Intersects, sharper city boundary, and 60s LRU caches.',
+      'LifeMap & Security: faster ST_Simplify chunks, Admin RBAC enforcement in AuthFilter (keeping batch upload available for USERs), and skipped /admin/* polling for non-ADMIN users.',
+      'Docker & Docs: Spring Boot layered JAR, gzip_static pre-compression, lazy-init, pub/gradle cache mounts, 127.0.0.1 healthchecks, GHCR build/push script & guide, Tailscale Serve HTTPS/GPS guide, README About & Author, and docs/demo screenshots.',
+    ],
+  ),
+  ReleaseNote(
     version: 'v0.9.1',
     date: '2026-12-26',
     title: 'Multi-User Authentication, Per-User Coverage & Security Hardening',

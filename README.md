@@ -51,6 +51,7 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 | [Valhalla Countries](docs/VALHALLA_COUNTRIES.md) | Configuring and rebuilding Valhalla pedestrian routing tiles. |
 | [ADR 0001](docs/adr/0001-local-first-postgis-and-event-driven-coverage.md) | Architecture Decision Record: PostGIS, event-driven pipeline, and self-hosted updates. |
 | [ADR 0002](docs/adr/0002-route-optimizer-strategies.md) | Architecture Decision Record: Sub-edge graph model (`edgeKey`) and 6 route strategies. |
+| [Live App Demo](docs/demo/README.md) | Screenshots walkthrough of all 6 main application screens. |
 | [Strava-Free Sync](docs/strava-free-sync.md) | Zero-API automatic activity sync guide (archive ZIP, Syncthing, WebDAV). |
 
 ## Getting Started
