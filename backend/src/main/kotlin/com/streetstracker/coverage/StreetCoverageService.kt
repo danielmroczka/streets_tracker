@@ -87,14 +87,18 @@ class StreetCoverageService(
         JOIN LATERAL (
             SELECT
                 act.user_id,
-                ST_Union(
-                    ST_Buffer(
-                        ST_SimplifyPreserveTopology(
-                            ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
-                            0.00003
-                        ),
-                        ?,
-                        LEAST(?, 3)
+                ST_UnaryUnion(
+                    ST_Collect(
+                        ST_Buffer(
+                            ST_MakeValid(
+                                ST_SimplifyPreserveTopology(
+                                    ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                    0.00003
+                                )
+                            ),
+                            ?,
+                            LEAST(?, 3)
+                        )
                     )
                 ) AS union_geom
             FROM activities act
