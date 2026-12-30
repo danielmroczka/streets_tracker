@@ -54,6 +54,7 @@ class _AdminPageState extends State<AdminPage> {
   List<({String filename, String reason, String preview})> _ignoredLog = const [];
   List<({String url, int successes, int failures, bool inCooldown})> _mirrors = const [];
   List<({String country, String? geofabrikUrl, String? fileName, bool downloaded, int? fileSizeBytes, String status, String? progressMessage})> _pbfCountries = const [];
+  Set<String> _outdatedPbfCountries = {};
 
   // Config controllers
   final _batchSizeCtrl = TextEditingController(text: '50');
@@ -848,11 +849,12 @@ class _AdminPageState extends State<AdminPage> {
                             if (!mounted) return;
                             if (res.statusCode == 200) {
                               final list = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
-                              final outdated = list.where((e) => e['updateAvailable'] == true).map((e) => e['country']).toList();
+                              final outdated = list.where((e) => e['updateAvailable'] == true).map((e) => e['country'].toString()).toSet();
                               setState(() {
+                                _outdatedPbfCountries = outdated;
                                 _statusMessage = outdated.isEmpty
                                     ? 'All downloaded PBF files are up to date.'
-                                    : 'PBF update available for: ${outdated.join(", ")}';
+                                    : '${outdated.length} PBF update(s) available — see highlighted countries below.';
                               });
                               await _loadTasks();
                             } else {
@@ -881,7 +883,8 @@ class _AdminPageState extends State<AdminPage> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(p.country, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                    if (p.status == 'update_available' ||
+                                    if (_outdatedPbfCountries.contains(p.country) ||
+                                        p.status == 'update_available' ||
                                         (p.progressMessage?.toLowerCase().contains('update available') ?? false)) ...[
                                       const SizedBox(width: 8),
                                       Container(
@@ -911,7 +914,8 @@ class _AdminPageState extends State<AdminPage> {
                                             '${(p.fileSizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB'
                                           else
                                             'Not downloaded',
-                                          if (p.progressMessage != null) p.progressMessage!,
+                                          if (p.progressMessage != null)
+                                            p.progressMessage!.replaceAll(' (ready for local import)', ''),
                                         ].join(' • '),
                                   style: const TextStyle(fontSize: 12),
                                 ),
@@ -920,6 +924,19 @@ class _AdminPageState extends State<AdminPage> {
                                     : Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
+                                          if (_outdatedPbfCountries.contains(p.country))
+                                            IconButton(
+                                              tooltip: 'Update PBF',
+                                              icon: const Icon(Icons.system_update_alt, size: 20, color: Colors.orange),
+                                              onPressed: () async {
+                                                await http.post(
+                                                  Uri.parse('${widget.apiBaseUrl}/admin/pbf/download?country=${Uri.encodeQueryComponent(p.country)}'),
+                                                  headers: AuthState.authHeaders(),
+                                                );
+                                                setState(() => _outdatedPbfCountries.remove(p.country));
+                                                await _loadTasks();
+                                              },
+                                            ),
                                           if (!p.downloaded && (p.status == 'idle' || p.status == 'error'))
                                             IconButton(
                                               tooltip: 'Download PBF',
