@@ -128,6 +128,20 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
         ? _clientIdController.text.trim()
         : (_savedClientId ?? '');
     if (cid.isEmpty) return;
+
+    final stateRes = await http.post(
+      Uri.parse('${widget.apiBaseUrl}/strava/oauth/state'),
+      headers: AuthState.authHeaders(),
+    );
+    if (stateRes.statusCode != 200) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to start Strava OAuth flow')),
+        );
+      }
+      return;
+    }
+    final state = (jsonDecode(stateRes.body) as Map<String, dynamic>)['state'] as String? ?? '';
     final redirectUri = Uri.base
         .resolve('${widget.apiBaseUrl}/strava/oauth/callback')
         .toString();
@@ -137,6 +151,7 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
       'redirect_uri': redirectUri,
       'approval_prompt': 'force',
       'scope': 'activity:read_all',
+      if (state.isNotEmpty) 'state': state,
     });
     openExternalUrl(authUri.toString());
   }

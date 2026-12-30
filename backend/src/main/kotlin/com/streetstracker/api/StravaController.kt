@@ -1,7 +1,9 @@
 package com.streetstracker.api
 
+import com.streetstracker.auth.AuthRequestHelper
 import com.streetstracker.strava.StravaSyncService
 import com.streetstracker.strava.StravaSyncStatusDto
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -26,42 +28,58 @@ class StravaController(
 ) {
 
     @GetMapping("/status")
-    fun status(): StravaSyncStatusDto = stravaSyncService.getStatus()
+    fun status(request: HttpServletRequest): StravaSyncStatusDto =
+        stravaSyncService.getStatus(AuthRequestHelper.currentUser(request)?.id ?: 1L)
 
     @PostMapping("/config")
-    fun config(@RequestBody request: StravaConfigRequest): StravaSyncStatusDto {
+    fun config(@RequestBody requestBody: StravaConfigRequest, request: HttpServletRequest): StravaSyncStatusDto {
+        val userId = AuthRequestHelper.currentUser(request)?.id ?: 1L
         stravaSyncService.updateConfig(
-            clientId = request.clientId,
-            clientSecret = request.clientSecret,
-            refreshToken = request.refreshToken,
-            accessToken = request.accessToken,
-            autoSyncEnabled = request.autoSyncEnabled
+            userId = userId,
+            clientId = requestBody.clientId,
+            clientSecret = requestBody.clientSecret,
+            refreshToken = requestBody.refreshToken,
+            accessToken = requestBody.accessToken,
+            autoSyncEnabled = requestBody.autoSyncEnabled
         )
-        return stravaSyncService.getStatus()
+        return stravaSyncService.getStatus(userId)
+    }
+
+    @PostMapping("/oauth/state")
+    fun createOAuthState(request: HttpServletRequest): Map<String, String> {
+        val userId = AuthRequestHelper.currentUser(request)?.id ?: 1L
+        return mapOf("state" to stravaSyncService.createOAuthState(userId))
     }
 
     @GetMapping("/oauth/callback", produces = [MediaType.TEXT_HTML_VALUE])
-    fun oauthCallback(@RequestParam(required = false) code: String?): ResponseEntity<String> {
+    fun oauthCallback(
+        @RequestParam(required = false) code: String?,
+        @RequestParam(required = false) state: String?
+    ): ResponseEntity<String> {
         if (code.isNullOrBlank()) {
             return ResponseEntity.badRequest().body("<h3>Missing authorization code from Strava.</h3>")
         }
-        val ok = stravaSyncService.exchangeAuthorizationCode(code)
+        val ok = stravaSyncService.exchangeAuthorizationCode(code, state)
         return if (ok) {
             ResponseEntity.ok("<h3>Strava connected! You can close this tab and return to Streets Tracker.</h3>")
         } else {
-            ResponseEntity.badRequest().body("<h3>Failed to exchange Strava code. Check Client ID & Secret.</h3>")
+            ResponseEntity.badRequest().body("<h3>Failed to exchange Strava code. Check Client ID, Secret, and try connecting again.</h3>")
         }
     }
 
     @PostMapping("/sync/start")
-    fun start(): StravaSyncStatusDto = stravaSyncService.startOrResume()
+    fun start(request: HttpServletRequest): StravaSyncStatusDto =
+        stravaSyncService.startOrResume(AuthRequestHelper.currentUser(request)?.id ?: 1L)
 
     @PostMapping("/sync/pause")
-    fun pause(): StravaSyncStatusDto = stravaSyncService.pause()
+    fun pause(request: HttpServletRequest): StravaSyncStatusDto =
+        stravaSyncService.pause(AuthRequestHelper.currentUser(request)?.id ?: 1L)
 
     @PostMapping("/sync/restart")
-    fun restart(): StravaSyncStatusDto = stravaSyncService.restart()
+    fun restart(request: HttpServletRequest): StravaSyncStatusDto =
+        stravaSyncService.restart(AuthRequestHelper.currentUser(request)?.id ?: 1L)
 
     @PostMapping("/sync/retry")
-    fun retry(): StravaSyncStatusDto = stravaSyncService.retry()
+    fun retry(request: HttpServletRequest): StravaSyncStatusDto =
+        stravaSyncService.retry(AuthRequestHelper.currentUser(request)?.id ?: 1L)
 }
