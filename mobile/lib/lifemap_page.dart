@@ -344,6 +344,25 @@ class _LifeMapPageState extends State<LifeMapPage> {
     );
   }
 
+  static List<List<LatLng>> _splitGpsJumps(List<LatLng> points, {double maxJumpM = 5000.0}) {
+    if (points.length < 2) return const [];
+    const dist = Distance();
+    final segments = <List<LatLng>>[];
+    var current = <LatLng>[points.first];
+    for (var i = 1; i < points.length; i++) {
+      final prev = points[i - 1];
+      final next = points[i];
+      if (dist.as(LengthUnit.Meter, prev, next) > maxJumpM) {
+        if (current.length >= 2) segments.add(current);
+        current = <LatLng>[next];
+      } else {
+        current.add(next);
+      }
+    }
+    if (current.length >= 2) segments.add(current);
+    return segments;
+  }
+
   @override
   Widget build(BuildContext context) {
     final center = _tracks.isNotEmpty ? _tracks.first.points.first : const LatLng(52.2297, 21.0122);
@@ -405,8 +424,9 @@ class _LifeMapPageState extends State<LifeMapPage> {
                               .where((t) =>
                                   t.id != _selectedTrack?.id &&
                                   (!_hideAnomalies || !_anomalyIds.contains(t.id)))
-                              .map((t) => Polyline(
-                                    points: t.points,
+                              .expand((t) => _splitGpsJumps(t.points, maxJumpM: 5000.0))
+                              .map((pts) => Polyline(
+                                    points: pts,
                                     strokeWidth: 2.8,
                                     color: colors.activityTrack.withValues(alpha: 0.78),
                                   ))
