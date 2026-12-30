@@ -2,15 +2,50 @@
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
-  echo "Usage: $0 <geofabrik_pbf_url>"
+  echo "Usage: $0 <geofabrik_pbf_url> [--update]"
   echo "Example: $0 https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf"
   exit 1
 fi
 
 NEW_URL="$1"
+FORCE_UPDATE=false
+if [ "${2:-}" = "--update" ]; then
+  FORCE_UPDATE=true
+fi
+
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="${ROOT_DIR}/.env"
+PBF_DIR="${ROOT_DIR}/backend/data/pbf"
+PBF_FILE="${PBF_DIR}/$(basename "${NEW_URL}")"
 DEFAULT_POLAND="https://download.geofabrik.de/europe/poland-latest.osm.pbf"
+
+mkdir -p "${PBF_DIR}"
+
+if [ -f "${PBF_FILE}" ]; then
+  echo "Found local PBF: ${PBF_FILE}"
+  if [ "${FORCE_UPDATE}" = true ]; then
+    echo "Downloading updated PBF (--update)..."
+    curl -fL -o "${PBF_FILE}.tmp" "${NEW_URL}" && mv "${PBF_FILE}.tmp" "${PBF_FILE}"
+  elif [ -t 0 ]; then
+    REMOTE_MOD="$(curl -fsI "${NEW_URL}" | tr -d '\r' | awk -F': ' 'tolower($1)=="last-modified"{print $2; exit}' || true)"
+    if [ -n "${REMOTE_MOD}" ]; then
+      REMOTE_TS="$(date -d "${REMOTE_MOD}" +%s 2>/dev/null || echo 0)"
+      LOCAL_TS="$(stat -c %Y "${PBF_FILE}" 2>/dev/null || echo 0)"
+      if [ "${REMOTE_TS}" -gt "${LOCAL_TS}" ]; then
+        read -r -p "Newer PBF available (${REMOTE_MOD}). Download update? [y/N]: " ANSWER
+        if [[ "${ANSWER}" =~ ^[Yy]$ ]]; then
+          curl -fL -o "${PBF_FILE}.tmp" "${NEW_URL}" && mv "${PBF_FILE}.tmp" "${PBF_FILE}"
+        else
+          echo "Reusing local PBF file."
+        fi
+      else
+        echo "Local PBF is up to date."
+      fi
+    fi
+  else
+    echo "Non-interactive mode: reusing local PBF file."
+  fi
+fi
 
 touch "${ENV_FILE}"
 CURRENT_URLS="$(grep -E '^VALHALLA_TILE_URLS=' "${ENV_FILE}" | cut -d'=' -f2- || true)"
@@ -42,5 +77,9 @@ if [ -n "${VOL_NAME}" ]; then
 fi
 
 docker compose up -d valhalla
-echo "Tailing Valhalla logs (Ctrl+C to exit once tiles are loaded)..."
-docker logs -f streets_tracker_valhalla
+if [ -t 1 ]; then
+  echo "Tailing Valhalla logs (Ctrl+C to exit once tiles are loaded)..."
+  docker logs -f streets_tracker_valhalla
+else
+  echo "Valhalla container started in background (non-interactive mode)."
+fi
