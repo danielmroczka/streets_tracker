@@ -420,6 +420,16 @@ class _CityMapPageState extends State<CityMapPage> {
     setState(() => _timelinePlayTimer = timer);
   }
 
+  double _trackLengthKm(List<LatLng> pts) {
+    if (pts.length < 2) return 0.0;
+    const dist = Distance();
+    double meters = 0.0;
+    for (int i = 1; i < pts.length; i++) {
+      meters += dist(pts[i - 1], pts[i]);
+    }
+    return meters / 1000.0;
+  }
+
   void _handleMapTap(LatLng tapPoint) {
     if (_tracks.isEmpty || !_showCompleted) return;
     final zoom = _mapController.camera.zoom;
@@ -748,70 +758,70 @@ class _CityMapPageState extends State<CityMapPage> {
                                         point: _selectedTapPoint ??
                                             _tracks[_selectedActivityIndex!][_tracks[_selectedActivityIndex!].length ~/ 2],
                                         width: 280,
-                                        height: 86,
+                                        height: 90,
                                         alignment: Alignment.topCenter,
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(bottom: 10),
-                                          child: Card(
-                                            elevation: 6,
-                                            margin: EdgeInsets.zero,
-                                            child: Padding(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  const Padding(
-                                                    padding: EdgeInsets.only(top: 2),
-                                                    child: Icon(Icons.directions_walk, color: Colors.purpleAccent, size: 18),
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Flexible(
-                                                    child: Column(
-                                                      mainAxisSize: MainAxisSize.min,
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                                      children: [
-                                                        Text(
-                                                          _selectedActivityIndex! < _activities.length
-                                                              ? _activities[_selectedActivityIndex!].name
-                                                              : 'Activity #${_selectedActivityIndex! + 1}',
-                                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
-                                                        ),
-                                                        const SizedBox(height: 2),
-                                                        Wrap(
-                                                          spacing: 6,
-                                                          children: [
-                                                            if (_selectedActivityIndex! < _activities.length &&
-                                                                _activities[_selectedActivityIndex!].dateTime != null)
+                                        child: Align(
+                                          alignment: Alignment.bottomCenter,
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(bottom: 10),
+                                            child: Material(
+                                              elevation: 6,
+                                              borderRadius: BorderRadius.circular(10),
+                                              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                                  children: [
+                                                    const Icon(Icons.directions_walk, color: Colors.purpleAccent, size: 17),
+                                                    const SizedBox(width: 6),
+                                                    Flexible(
+                                                      child: Column(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Text(
+                                                            _selectedActivityIndex! < _activities.length
+                                                                ? _activities[_selectedActivityIndex!].name
+                                                                : 'Activity #${_selectedActivityIndex! + 1}',
+                                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                          ),
+                                                          const SizedBox(height: 2),
+                                                          Wrap(
+                                                            spacing: 6,
+                                                            children: [
+                                                              if (_selectedActivityIndex! < _activities.length &&
+                                                                  _activities[_selectedActivityIndex!].dateTime != null)
+                                                                Text(
+                                                                  _activities[_selectedActivityIndex!].dateTime!,
+                                                                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                                                ),
                                                               Text(
-                                                                _activities[_selectedActivityIndex!].dateTime!,
-                                                                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                                              ),
-                                                            if (_selectedActivityIndex! < _activities.length &&
-                                                                _activities[_selectedActivityIndex!].distanceKm != null)
-                                                              Text(
-                                                                '${_activities[_selectedActivityIndex!].distanceKm!.toStringAsFixed(2)} km',
+                                                                '${(_selectedActivityIndex! < _activities.length && _activities[_selectedActivityIndex!].distanceKm != null ? _activities[_selectedActivityIndex!].distanceKm! : _trackLengthKm(_tracks[_selectedActivityIndex!])).toStringAsFixed(2)} km',
                                                                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                                                               ),
-                                                          ],
-                                                        ),
-                                                      ],
+                                                            ],
+                                                          ),
+                                                        ],
+                                                      ),
                                                     ),
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  IconButton(
-                                                    icon: const Icon(Icons.close, size: 16),
-                                                    padding: EdgeInsets.zero,
-                                                    constraints: const BoxConstraints(),
-                                                    tooltip: 'Close',
-                                                    onPressed: () => setState(() {
-                                                      _selectedActivityIndex = null;
-                                                      _selectedTapPoint = null;
-                                                    }),
-                                                  ),
-                                                ],
+                                                    const SizedBox(width: 6),
+                                                    InkWell(
+                                                      borderRadius: BorderRadius.circular(12),
+                                                      onTap: () => setState(() {
+                                                        _selectedActivityIndex = null;
+                                                        _selectedTapPoint = null;
+                                                      }),
+                                                      child: const Padding(
+                                                        padding: EdgeInsets.all(2),
+                                                        child: Icon(Icons.close, size: 15),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
                                             ),
                                           ),
