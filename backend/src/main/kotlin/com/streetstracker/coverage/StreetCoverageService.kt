@@ -994,14 +994,14 @@ class StreetCoverageService(
         return StreetGeometryDto(segments = segments, coveredSegments = coveredSegments)
     }
 
-    fun getCityIncompleteSegments(cityId: Long): CityIncompleteSegmentsDto {
+    fun getCityIncompleteSegments(cityId: Long, userId: Long = 1L): CityIncompleteSegmentsDto {
         val sql = """
             SELECT
                 COALESCE(sc.covered_ratio, 0.0) AS ratio,
                 ST_AsGeoJSON(ST_SimplifyPreserveTopology(seg.geom, 0.0001)) AS geojson
             FROM street_segments seg
             JOIN streets s ON s.id = seg.street_id
-            LEFT JOIN street_coverage sc ON sc.segment_id = seg.id
+            LEFT JOIN street_coverage sc ON sc.segment_id = seg.id AND sc.user_id = ?
             WHERE s.city_id = ?
               AND COALESCE(sc.covered_ratio, 0.0) < 0.995
             LIMIT 8000
@@ -1020,6 +1020,7 @@ class StreetCoverageService(
                     if (ratio > 0.0) inProgress.add(pts) else unwalked.add(pts)
                 }
             },
+            userId,
             cityId
         )
 

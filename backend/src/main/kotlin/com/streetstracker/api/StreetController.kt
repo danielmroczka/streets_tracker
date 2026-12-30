@@ -134,8 +134,8 @@ class StreetController(
         streetCoverageService.getCityYearlyStats(cityId, year)
 
     @GetMapping("/cities/{cityId}/incomplete-segments")
-    fun cityIncompleteSegments(@PathVariable cityId: Long) =
-        streetCoverageService.getCityIncompleteSegments(cityId)
+    fun cityIncompleteSegments(@PathVariable cityId: Long, request: HttpServletRequest) =
+        streetCoverageService.getCityIncompleteSegments(cityId, AuthRequestHelper.currentUser(request)?.id ?: 1L)
 
     @GetMapping("/cities/{cityId}/street-geometry")
     fun cityStreetGeometry(@PathVariable cityId: Long, @RequestParam name: String) =
