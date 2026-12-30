@@ -37,15 +37,50 @@ class _CitiesPageState extends State<CitiesPage> {
       .whereType<int>()
       .toSet();
 
-  void _togglePin(int cityId) {
+  Future<void> _loadFavoriteCities() async {
+    try {
+      final res = await http.get(
+        Uri.parse('$apiBaseUrl/cities/favorites'),
+        headers: AuthState.authHeaders(),
+      );
+      if (!mounted || res.statusCode != 200) return;
+      final ids = (jsonDecode(res.body) as List<dynamic>)
+          .map((e) => (e as num).toInt())
+          .toSet();
+      setState(() {
+        _pinnedIds
+          ..clear()
+          ..addAll(ids);
+      });
+      savePref('cities_pinned_ids', _pinnedIds.join(','));
+    } catch (_) {}
+  }
+
+  Future<void> _togglePin(int cityId) async {
+    final wasPinned = _pinnedIds.contains(cityId);
     setState(() {
-      if (_pinnedIds.contains(cityId)) {
+      if (wasPinned) {
         _pinnedIds.remove(cityId);
       } else {
         _pinnedIds.add(cityId);
       }
     });
     savePref('cities_pinned_ids', _pinnedIds.join(','));
+    try {
+      final uri = Uri.parse('$apiBaseUrl/cities/$cityId/favorite');
+      final res = wasPinned
+          ? await http.delete(uri, headers: AuthState.authHeaders())
+          : await http.post(uri, headers: AuthState.authHeaders());
+      if (!mounted || (res.statusCode >= 200 && res.statusCode < 300)) return;
+      setState(() {
+        if (wasPinned) {
+          _pinnedIds.add(cityId);
+        } else {
+          _pinnedIds.remove(cityId);
+        }
+      });
+      savePref('cities_pinned_ids', _pinnedIds.join(','));
+    } catch (_) {}
   }
   final _citySearchCtrl = TextEditingController();
   int _pageSize = 20;
@@ -151,6 +186,7 @@ class _CitiesPageState extends State<CitiesPage> {
   void initState() {
     super.initState();
     _loadCities();
+    _loadFavoriteCities();
   }
 
   @override

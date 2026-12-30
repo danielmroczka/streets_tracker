@@ -624,3 +624,11 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - Enforced `ADMIN` role (`403 Forbidden`) in `AuthFilter.kt` for `/api/v1/admin/**` (keeping `GET /api/v1/admin/config` accessible to authenticated users for default page size), `/api/v1/osm/**`, `/api/v1/import/**`, and `/api/v1/batch-upload/**`.
 - Added unit test in `AuthFilterTest.kt` verifying `403` for regular `USER`s and `200` on `GET /api/v1/admin/config`.
 - Updated `PLAN.md` to reflect completed sub-items (`03a9d3e`, `562f6c1`, `c11f76d`, RBAC).
+
+## 2026-12-30 — Account-Synced Favorite Cities (`user_favorite_cities`)
+- Added Flyway migration `V18__user_favorite_cities.sql` (`user_id`, `city_id`, `created_at`).
+- Added `getFavoriteCityIds`, `addFavoriteCity`, and `removeFavoriteCity` in `StreetCoverageService.kt` and exposed `GET /api/v1/cities/favorites`, `POST /api/v1/cities/{cityId}/favorite`, and `DELETE /api/v1/cities/{cityId}/favorite` in `StreetController.kt`.
+- Updated `mobile/lib/pages/cities_page.dart` to load favorite cities from the backend on init and persist pin/unpin actions server-side (keeping `localStorage`/`prefs` as an offline cache with rollback on failure).
+
+## 2026-12-30 — Activity Popup & Start/Finish Markers on `CityMapPage`
+- Selecting an activity in `CityMapPage` now zooms the map to fit the full track, renders green Start (`Icons.play_arrow`) and red Finish (`Icons.flag`) markers in a flat `MarkerLayer`, and displays a floating popup card with the activity name, date, distance, and close button.

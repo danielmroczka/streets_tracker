@@ -16,6 +16,7 @@ import com.streetstracker.auth.AuthRequestHelper
 import com.streetstracker.auth.AuthService
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -73,6 +74,28 @@ class StreetController(
     @GetMapping("/cities/coverage")
     fun cityCoverage(request: HttpServletRequest): List<CityCoverageDto> =
         streetCoverageService.getCityCoverageSummaries(userId = currentUserId(request))
+
+    @GetMapping("/cities/favorites")
+    fun favoriteCities(request: HttpServletRequest): List<Long> =
+        streetCoverageService.getFavoriteCityIds(currentUserId(request))
+
+    @PostMapping("/cities/{cityId}/favorite")
+    fun addFavoriteCity(
+        @PathVariable cityId: Long,
+        request: HttpServletRequest
+    ): ResponseEntity<Void> {
+        streetCoverageService.addFavoriteCity(currentUserId(request), cityId)
+        return ResponseEntity.noContent().build()
+    }
+
+    @DeleteMapping("/cities/{cityId}/favorite")
+    fun removeFavoriteCity(
+        @PathVariable cityId: Long,
+        request: HttpServletRequest
+    ): ResponseEntity<Void> {
+        streetCoverageService.removeFavoriteCity(currentUserId(request), cityId)
+        return ResponseEntity.noContent().build()
+    }
 
     @PostMapping("/cities/discover")
     fun discoverCities(): CityDiscoveryStatusDto {

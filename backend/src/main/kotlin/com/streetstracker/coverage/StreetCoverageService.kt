@@ -1020,6 +1020,29 @@ class StreetCoverageService(
         return StreetGeometryDto(segments = allSegments, coveredSegments = coveredSegments)
     }
 
+    fun getFavoriteCityIds(userId: Long): List<Long> =
+        jdbcTemplate.queryForList(
+            "SELECT city_id FROM user_favorite_cities WHERE user_id = ? ORDER BY created_at ASC",
+            Long::class.java,
+            userId
+        )
+
+    fun addFavoriteCity(userId: Long, cityId: Long) {
+        jdbcTemplate.update(
+            "INSERT INTO user_favorite_cities (user_id, city_id) VALUES (?, ?) ON CONFLICT (user_id, city_id) DO NOTHING",
+            userId,
+            cityId
+        )
+    }
+
+    fun removeFavoriteCity(userId: Long, cityId: Long) {
+        jdbcTemplate.update(
+            "DELETE FROM user_favorite_cities WHERE user_id = ? AND city_id = ?",
+            userId,
+            cityId
+        )
+    }
+
     private fun parseGeoJsonLine(geojson: String?): List<TrackPoint> {
         if (geojson.isNullOrBlank()) return emptyList()
         return runCatching {

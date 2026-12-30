@@ -574,8 +574,108 @@ class _CityMapPageState extends State<CityMapPage> {
                                         )),
                                   ],
                                 ),
+                                if (_selectedActivityIndex != null &&
+                                    _selectedActivityIndex! < _tracks.length &&
+                                    _tracks[_selectedActivityIndex!].isNotEmpty)
+                                  MarkerLayer(
+                                    markers: [
+                                      Marker(
+                                        point: _tracks[_selectedActivityIndex!].first,
+                                        width: 28,
+                                        height: 28,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: Colors.green.shade600,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: Colors.white, width: 2),
+                                            boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4)],
+                                          ),
+                                          child: const Icon(Icons.play_arrow, color: Colors.white, size: 16),
+                                        ),
+                                      ),
+                                      if (_tracks[_selectedActivityIndex!].length >= 2)
+                                        Marker(
+                                          point: _tracks[_selectedActivityIndex!].last,
+                                          width: 28,
+                                          height: 28,
+                                          child: Container(
+                                            decoration: BoxDecoration(
+                                              color: Colors.red.shade600,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(color: Colors.white, width: 2),
+                                              boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4)],
+                                            ),
+                                            child: const Icon(Icons.flag, color: Colors.white, size: 15),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                               ],
                             ),
+                            if (_selectedActivityIndex != null && _selectedActivityIndex! < _activities.length)
+                              Positioned(
+                                bottom: 16,
+                                left: 16,
+                                child: Card(
+                                  elevation: 6,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 320),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Padding(
+                                            padding: EdgeInsets.only(top: 2),
+                                            child: Icon(Icons.directions_walk, color: Colors.purpleAccent, size: 20),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  _activities[_selectedActivityIndex!].name,
+                                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Wrap(
+                                                  spacing: 8,
+                                                  runSpacing: 2,
+                                                  children: [
+                                                    if (_activities[_selectedActivityIndex!].dateTime != null)
+                                                      Text(
+                                                        _activities[_selectedActivityIndex!].dateTime!,
+                                                        style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                                      ),
+                                                    if (_activities[_selectedActivityIndex!].distanceKm != null)
+                                                      Text(
+                                                        '${_activities[_selectedActivityIndex!].distanceKm!.toStringAsFixed(2)} km',
+                                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          IconButton(
+                                            icon: const Icon(Icons.close, size: 18),
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(),
+                                            tooltip: 'Close',
+                                            onPressed: () => setState(() => _selectedActivityIndex = null),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             Positioned(
                               left: 12,
                               top: 12,
@@ -863,9 +963,26 @@ class _CityMapPageState extends State<CityMapPage> {
                                             dense: true,
                                             selected: selected,
                                             selectedTileColor: Colors.purpleAccent.withValues(alpha: 0.14),
-                                            onTap: () => setState(() {
-                                              _selectedActivityIndex = selected ? null : index;
-                                            }),
+                                            onTap: () {
+                                              setState(() {
+                                                _selectedActivityIndex = selected ? null : index;
+                                              });
+                                              if (!selected && index < _tracks.length && _tracks[index].isNotEmpty) {
+                                                final pts = _tracks[index];
+                                                double minLat = pts.first.latitude, maxLat = pts.first.latitude;
+                                                double minLon = pts.first.longitude, maxLon = pts.first.longitude;
+                                                for (final p in pts) {
+                                                  if (p.latitude < minLat) minLat = p.latitude;
+                                                  if (p.latitude > maxLat) maxLat = p.latitude;
+                                                  if (p.longitude < minLon) minLon = p.longitude;
+                                                  if (p.longitude > maxLon) maxLon = p.longitude;
+                                                }
+                                                final bounds = LatLngBounds(LatLng(minLat, minLon), LatLng(maxLat, maxLon));
+                                                _mapController.fitCamera(
+                                                  CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(48)),
+                                                );
+                                              }
+                                            },
                                             title: Text(act.name, style: const TextStyle(fontSize: 12)),
                                             subtitle: (act.dateTime != null || act.distanceKm != null)
                                                 ? Text(
