@@ -61,6 +61,55 @@ class NavigationLinks {
     return Uri.https('mapy.com', '/fnc/v1/route', params);
   }
 
+  /// Splits a long route into sequential Mapy.com URLs (each <= 17 points: start + 15 via-points + end).
+  static List<Uri> buildMapyComChunks(List<LatLng> route, {int pointsPerChunk = 17, double minGapM = 35.0}) {
+    final deduped = _dedupe(route, minGapM: minGapM);
+    if (deduped.length < 2) return const [];
+    final chunks = <Uri>[];
+    var startIdx = 0;
+    while (startIdx < deduped.length - 1) {
+      final endIdx = (startIdx + pointsPerChunk - 1).clamp(0, deduped.length - 1);
+      final slice = deduped.sublist(startIdx, endIdx + 1);
+      final uri = buildMapyComUrl(slice, maxWaypoints: pointsPerChunk);
+      if (uri != null) chunks.add(uri);
+      if (endIdx >= deduped.length - 1) break;
+      startIdx = endIdx;
+    }
+    return chunks;
+  }
+
+  /// Splits a long route into sequential Google Maps URLs (each <= 11 points: origin + 9 via-points + destination).
+  static List<Uri> buildGoogleMapsChunks(List<LatLng> route, {int pointsPerChunk = 11, double minGapM = 35.0}) {
+    final deduped = _dedupe(route, minGapM: minGapM);
+    if (deduped.length < 2) return const [];
+    final chunks = <Uri>[];
+    var startIdx = 0;
+    while (startIdx < deduped.length - 1) {
+      final endIdx = (startIdx + pointsPerChunk - 1).clamp(0, deduped.length - 1);
+      final slice = deduped.sublist(startIdx, endIdx + 1);
+      final uri = buildGoogleMapsUrl(slice, maxIntermediateWaypoints: pointsPerChunk - 2);
+      if (uri != null) chunks.add(uri);
+      if (endIdx >= deduped.length - 1) break;
+      startIdx = endIdx;
+    }
+    return chunks;
+  }
+
+  static List<LatLng> _dedupe(List<LatLng> route, {double minGapM = 15.0}) {
+    if (route.isEmpty) return const [];
+    const dist = Distance();
+    final deduped = <LatLng>[route.first];
+    for (var i = 1; i < route.length; i++) {
+      if (dist.as(LengthUnit.Meter, deduped.last, route[i]) >= minGapM) {
+        deduped.add(route[i]);
+      }
+    }
+    if (deduped.length == 1 && route.length >= 2) {
+      deduped.add(route.last);
+    }
+    return deduped;
+  }
+
   /// Official Google Maps Directions URL with walking travel mode.
   /// Note: Google Maps limits URL waypoints to ~9 intermediate points on mobile/web.
   static Uri? buildGoogleMapsUrl(List<LatLng> route, {int maxIntermediateWaypoints = 9}) {

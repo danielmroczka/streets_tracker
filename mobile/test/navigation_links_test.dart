@@ -51,6 +51,20 @@ void main() {
     expect(sampled.last, dupRoute.last);
   });
 
+  test('buildMapyComChunks and buildGoogleMapsChunks split long routes with overlapping seams', () {
+    final longRoute = List<LatLng>.generate(
+      40,
+      (i) => LatLng(50.0 + i * 0.001, 19.9 + i * 0.001),
+    );
+    final mapyChunks = NavigationLinks.buildMapyComChunks(longRoute, pointsPerChunk: 17);
+    final googleChunks = NavigationLinks.buildGoogleMapsChunks(longRoute, pointsPerChunk: 11);
+
+    expect(mapyChunks.length, greaterThanOrEqualTo(3));
+    expect(googleChunks.length, greaterThanOrEqualTo(4));
+    expect(mapyChunks.first.queryParameters['end'], mapyChunks[1].queryParameters['start']);
+    expect(googleChunks.first.queryParameters['destination'], googleChunks[1].queryParameters['origin']);
+  });
+
   test('builders return null for routes with fewer than 2 points', () {
     expect(NavigationLinks.buildMapyComUrl(const [LatLng(50, 19)]), isNull);
     expect(NavigationLinks.buildGoogleMapsUrl(const []), isNull);

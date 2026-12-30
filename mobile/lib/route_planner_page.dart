@@ -2599,6 +2599,84 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                               ),
                                             );
                                           }
+                                        } else if (value == 'qr') {
+                                          final startLat = double.tryParse(_startLatController.text.trim());
+                                          final startLon = double.tryParse(_startLonController.text.trim());
+                                          if (startLat == null || startLon == null) return;
+                                          final endLat = _endLatController.text.trim().isEmpty
+                                              ? null
+                                              : double.tryParse(_endLatController.text.trim());
+                                          final endLon = _endLonController.text.trim().isEmpty
+                                              ? null
+                                              : double.tryParse(_endLonController.text.trim());
+                                          final gpxUri = Uri.base
+                                              .resolve('${widget.apiBaseUrl}/routes/optimize/gpx')
+                                              .replace(queryParameters: {
+                                            'startLat': startLat.toString(),
+                                            'startLon': startLon.toString(),
+                                            'targetKm': _targetKm.toString(),
+                                            'variant': _variant.toString(),
+                                            'mode': _optimizeMode,
+                                            if (_optimizeMode == 'complete_n') 'targetStreets': '$_targetStreets',
+                                            if (_optimizeMode == 'complete_radius') 'radiusMeters': '$_radiusMeters',
+                                            if (_learningMode) 'learningMode': 'true',
+                                            if (_waypoints.isNotEmpty)
+                                              'waypoints': _waypoints
+                                                  .map((w) => '${w.latitude.toStringAsFixed(5)},${w.longitude.toStringAsFixed(5)}')
+                                                  .join(';'),
+                                            if (endLat != null && endLon != null) ...{
+                                              'endLat': endLat.toString(),
+                                              'endLon': endLon.toString(),
+                                            },
+                                            if (AuthState.token != null && AuthState.token!.isNotEmpty)
+                                              'token': AuthState.token!,
+                                          });
+                                          final qrUrl = Uri.https('api.qrserver.com', '/v1/create-qr-code/', {
+                                            'size': '240x240',
+                                            'data': gpxUri.toString(),
+                                          }).toString();
+                                          showDialog<void>(
+                                            context: context,
+                                            builder: (dialogCtx) => AlertDialog(
+                                              title: const Text('Send GPX to phone'),
+                                              content: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets.all(10),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.white,
+                                                      borderRadius: BorderRadius.circular(12),
+                                                    ),
+                                                    child: Image.network(
+                                                      qrUrl,
+                                                      width: 220,
+                                                      height: 220,
+                                                      errorBuilder: (_, _, _) => const SizedBox(
+                                                        width: 220,
+                                                        height: 220,
+                                                        child: Center(
+                                                          child: Text('Could not load QR image'),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 12),
+                                                  const Text(
+                                                    'Scan with your phone camera to download the full GPX file for OsmAnd, Komoot, Organic Maps, or Mapy.com.',
+                                                    textAlign: TextAlign.center,
+                                                    style: TextStyle(fontSize: 12),
+                                                  ),
+                                                ],
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                                                  child: const Text('Close'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
                                         }
                                       },
                                       itemBuilder: (_) => [
@@ -2647,6 +2725,16 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                             leading: Icon(Icons.open_in_new, size: 18, color: Color(0xFF00A83F)),
                                             title: Text('Convert GPX → Mapy.com'),
                                             subtitle: Text('gpxmapy.cz (55+ points)'),
+                                          ),
+                                        ),
+                                        const PopupMenuItem(
+                                          value: 'qr',
+                                          child: ListTile(
+                                            dense: true,
+                                            contentPadding: EdgeInsets.zero,
+                                            leading: Icon(Icons.qr_code_2, size: 20),
+                                            title: Text('Send GPX to phone'),
+                                            subtitle: Text('Scan QR to download full GPX'),
                                           ),
                                         ),
                                       ],
