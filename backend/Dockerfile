@@ -2,12 +2,16 @@ FROM gradle:jdk25-alpine AS build
 WORKDIR /app
 COPY settings.gradle build.gradle ./
 COPY src ./src
-RUN --mount=type=cache,target=/root/.gradle gradle bootJar --no-daemon -x test
+RUN --mount=type=cache,target=/root/.gradle gradle bootJar --no-daemon -x test \
+    && java -Djarmode=tools -jar /app/build/libs/*.jar extract --layers --launcher --destination /app/extracted
 
 FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
-COPY --from=build --chown=appuser:appgroup /app/build/libs/*.jar app.jar
+COPY --from=build --chown=appuser:appgroup /app/extracted/dependencies/ ./
+COPY --from=build --chown=appuser:appgroup /app/extracted/spring-boot-loader/ ./
+COPY --from=build --chown=appuser:appgroup /app/extracted/snapshot-dependencies/ ./
+COPY --from=build --chown=appuser:appgroup /app/extracted/application/ ./
 USER appuser
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:InitialRAMPercentage=25.0", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-Djava.net.preferIPv4Stack=true", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:InitialRAMPercentage=25.0", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-Djava.net.preferIPv4Stack=true", "org.springframework.boot.loader.launch.JarLauncher"]
