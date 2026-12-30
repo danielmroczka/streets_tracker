@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../app_config.dart';
+import '../l10n/app_strings.dart';
 import '../theme_prefs_stub.dart' if (dart.library.js_interop) '../theme_prefs_web.dart';
 
 class AuthUser {
@@ -10,20 +11,31 @@ class AuthUser {
     required this.username,
     required this.role,
     required this.enabled,
+    this.preferredLanguage = 'en',
   });
 
   final int id;
   final String username;
   final String role;
   final bool enabled;
+  final String preferredLanguage;
 
   bool get isAdmin => role.toUpperCase() == 'ADMIN';
+
+  AuthUser copyWith({String? preferredLanguage}) => AuthUser(
+        id: id,
+        username: username,
+        role: role,
+        enabled: enabled,
+        preferredLanguage: preferredLanguage ?? this.preferredLanguage,
+      );
 
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
         id: (json['id'] as num).toInt(),
         username: json['username']?.toString() ?? '',
         role: json['role']?.toString() ?? 'USER',
         enabled: json['enabled'] as bool? ?? true,
+        preferredLanguage: AppStrings.normalize(json['preferredLanguage']?.toString()),
       );
 }
 
@@ -44,6 +56,31 @@ class AuthState {
     return headers;
   }
 
+  static Future<void> updatePreferredLanguage(String language) async {
+    final normalized = AppStrings.normalize(language);
+    appLocaleNotifier.value = normalized;
+    final user = currentUser.value;
+    if (user != null) {
+      final updated = user.copyWith(preferredLanguage: normalized);
+      currentUser.value = updated;
+      _saveCachedUser({
+        'id': updated.id,
+        'username': updated.username,
+        'role': updated.role,
+        'enabled': updated.enabled,
+        'preferredLanguage': updated.preferredLanguage,
+      });
+    }
+    if (token == null || token!.isEmpty) return;
+    try {
+      await http.patch(
+        Uri.parse('$apiBaseUrl/auth/preferences'),
+        headers: authHeaders({'Content-Type': 'application/json'}),
+        body: jsonEncode({'preferredLanguage': normalized}),
+      );
+    } catch (_) {}
+  }
+
   static void _saveCachedUser(Map<String, dynamic> userJson) {
     savePref(_userKey, jsonEncode(userJson));
   }
@@ -53,8 +90,10 @@ class AuthState {
     if (raw == null || raw.isEmpty) return;
     try {
       final body = jsonDecode(raw) as Map<String, dynamic>;
+      final user = AuthUser.fromJson(body);
       token = savedToken;
-      currentUser.value = AuthUser.fromJson(body);
+      currentUser.value = user;
+      appLocaleNotifier.value = user.preferredLanguage;
     } catch (_) {}
   }
 
@@ -70,8 +109,10 @@ class AuthState {
           .timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final user = AuthUser.fromJson(body);
         token = saved;
-        currentUser.value = AuthUser.fromJson(body);
+        currentUser.value = user;
+        appLocaleNotifier.value = user.preferredLanguage;
         _saveCachedUser(body);
       } else if (res.statusCode == 401) {
         savePref(_tokenKey, '');

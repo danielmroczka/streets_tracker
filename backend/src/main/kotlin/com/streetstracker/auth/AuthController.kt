@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 data class CredentialsRequest(val username: String = "", val password: String = "")
+data class UpdatePreferencesRequest(val preferredLanguage: String? = null)
 data class AdminCreateUserRequest(val username: String = "", val password: String = "", val role: String? = "USER")
 data class AdminUpdateUserRequest(val role: String? = null, val enabled: Boolean? = null, val password: String? = null)
 
@@ -62,6 +63,21 @@ class AuthController(
         val user = authService.findUserByToken(token)
             ?: return ResponseEntity.status(401).body(mapOf("error" to "Invalid or expired session"))
         return ResponseEntity.ok(user)
+    }
+
+    @PatchMapping("/preferences")
+    fun updatePreferences(
+        @RequestBody req: UpdatePreferencesRequest,
+        request: HttpServletRequest
+    ): ResponseEntity<Any> {
+        val user = AuthRequestHelper.currentUser(request)
+            ?: return ResponseEntity.status(401).body(mapOf("error" to "Authentication required"))
+        val supported = SupportedLanguage.fromCodeOrNull(req.preferredLanguage ?: "en")
+            ?: return ResponseEntity.badRequest().body(mapOf("error" to "Unsupported language: ${req.preferredLanguage}"))
+        return when (val res = authService.updatePreferredLanguage(user.id, supported.code)) {
+            is AuthResult.Success -> ResponseEntity.ok(res.value)
+            is AuthResult.Failure -> ResponseEntity.status(res.statusCode).body(mapOf("error" to res.message))
+        }
     }
 }
 

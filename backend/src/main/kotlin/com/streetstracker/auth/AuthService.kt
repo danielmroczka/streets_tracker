@@ -7,6 +7,19 @@ import java.sql.Timestamp
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
+enum class SupportedLanguage(val code: String) {
+    EN("en"),
+    PL("pl");
+
+    companion object {
+        fun fromCodeOrNull(raw: String?): SupportedLanguage? =
+            entries.firstOrNull { it.code.equals(raw?.trim(), ignoreCase = true) }
+
+        fun normalize(raw: String?): String =
+            fromCodeOrNull(raw)?.code ?: EN.code
+    }
+}
+
 enum class UserRole {
     USER,
     ADMIN;
@@ -25,7 +38,8 @@ data class UserDto(
     val createdAt: String,
     val lastLoginAt: String? = null,
     val activitiesCount: Long = 0L,
-    val storageBytes: Long = 0L
+    val storageBytes: Long = 0L,
+    val preferredLanguage: String = "en"
 )
 
 data class AuthResponseDto(
@@ -96,7 +110,7 @@ class AuthService(
 
         val row = jdbcTemplate.query(
             """
-            SELECT id, username, password_hash, role, enabled, created_at
+            SELECT id, username, password_hash, role, enabled, created_at, preferred_language
             FROM users
             WHERE LOWER(username) = LOWER(?)
             LIMIT 1
@@ -108,7 +122,8 @@ class AuthService(
                         username = rs.getString("username"),
                         role = rs.getString("role"),
                         enabled = rs.getBoolean("enabled"),
-                        createdAt = rs.getTimestamp("created_at").toInstant().toString()
+                        createdAt = rs.getTimestamp("created_at").toInstant().toString(),
+                        preferredLanguage = normalizeLanguage(rs.getString("preferred_language"))
                     ),
                     rs.getString("password_hash"),
                     rs.getBoolean("enabled")
@@ -142,7 +157,7 @@ class AuthService(
         return runCatching {
             jdbcTemplate.query(
                 """
-                SELECT u.id, u.username, u.role, u.enabled, u.created_at, u.last_login_at,
+                SELECT u.id, u.username, u.role, u.enabled, u.created_at, u.last_login_at, u.preferred_language,
                        COALESCE(a.cnt, 0) AS activities_count,
                        COALESCE(a.bytes, 0) AS storage_bytes
                 FROM user_sessions s
@@ -168,7 +183,8 @@ class AuthService(
                         createdAt = rs.getTimestamp("created_at").toInstant().toString(),
                         lastLoginAt = rs.getTimestamp("last_login_at")?.toInstant()?.toString(),
                         activitiesCount = rs.getLong("activities_count"),
-                        storageBytes = rs.getLong("storage_bytes")
+                        storageBytes = rs.getLong("storage_bytes"),
+                        preferredLanguage = normalizeLanguage(rs.getString("preferred_language"))
                     )
                 },
                 tokenHash
@@ -306,6 +322,35 @@ class AuthService(
         )
         return token
     }
+
+    fun updatePreferredLanguage(userId: Long, rawLanguage: String): AuthResult<UserDto> {
+        val lang = normalizeLanguage(rawLanguage)
+        val user = jdbcTemplate.query(
+            """
+            UPDATE users
+            SET preferred_language = ?
+            WHERE id = ?
+            RETURNING id, username, role, enabled, created_at, last_login_at, preferred_language
+            """.trimIndent(),
+            { rs, _ ->
+                UserDto(
+                    id = rs.getLong("id"),
+                    username = rs.getString("username"),
+                    role = rs.getString("role"),
+                    enabled = rs.getBoolean("enabled"),
+                    createdAt = rs.getTimestamp("created_at").toInstant().toString(),
+                    lastLoginAt = rs.getTimestamp("last_login_at")?.toInstant()?.toString(),
+                    preferredLanguage = normalizeLanguage(rs.getString("preferred_language"))
+                )
+            },
+            lang,
+            userId
+        ).firstOrNull() ?: return AuthResult.Failure("User not found", 404)
+        return AuthResult.Success(user)
+    }
+
+    private fun normalizeLanguage(raw: String?): String =
+        SupportedLanguage.normalize(raw)
 
     private fun validateCredentials(username: String, password: String): AuthResult.Failure? {
         if (!usernameRegex.matches(username)) {

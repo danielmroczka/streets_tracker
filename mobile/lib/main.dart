@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:http/http.dart' as http;
 import 'admin_page.dart';
 import 'app_config.dart';
+import 'l10n/app_strings.dart';
 import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'lifemap_page.dart';
 import 'pages/activities_page.dart';
@@ -492,6 +493,21 @@ class _HomeShellState extends State<HomeShell> {
                 );
               },
             ),
+            ValueListenableBuilder<String>(
+              valueListenable: appLocaleNotifier,
+              builder: (_, locale, _) {
+                final next = locale == 'pl' ? 'en' : 'pl';
+                return ListTile(
+                  leading: const Icon(Icons.language),
+                  title: Text(locale == 'pl' ? 'Język: Polski' : 'Language: English'),
+                  trailing: Text(
+                    locale.toUpperCase(),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onTap: () => AuthState.updatePreferredLanguage(next),
+                );
+              },
+            ),
             ValueListenableBuilder<AuthUser?>(
               valueListenable: AuthState.currentUser,
               builder: (_, user, _) {
@@ -661,6 +677,23 @@ class _HomeShellState extends State<HomeShell> {
                                             overflow: TextOverflow.ellipsis,
                                             style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10),
                                           ),
+                                        ),
+                                        ValueListenableBuilder<String>(
+                                          valueListenable: appLocaleNotifier,
+                                          builder: (_, locale, _) {
+                                            final next = locale == 'pl' ? 'en' : 'pl';
+                                            return TextButton(
+                                              style: TextButton.styleFrom(
+                                                minimumSize: const Size(40, 26),
+                                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              ),
+                                              onPressed: () => AuthState.updatePreferredLanguage(next),
+                                              child: Text(
+                                                locale.toUpperCase(),
+                                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                              ),
+                                            );
+                                          },
                                         ),
                                         IconButton(
                                           icon: const Icon(Icons.logout, size: 18),
