@@ -7,8 +7,6 @@ RUN microdnf install -y findutils && microdnf clean all
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
 RUN chmod +x gradlew
-# Cache Gradle dependencies separately from source code for fast incremental rebuilds
-RUN --mount=type=cache,target=/root/.gradle ./gradlew dependencies --no-daemon || true
 
 COPY src ./src
 RUN --mount=type=cache,target=/root/.gradle ./gradlew nativeCompile --no-daemon -x test

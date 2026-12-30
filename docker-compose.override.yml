@@ -1,0 +1,5 @@
+services:
+  backend:
+    image: ghcr.io/danielmroczka/streets-tracker-backend:latest
+  frontend:
+    image: ghcr.io/danielmroczka/streets-tracker-frontend:latest
