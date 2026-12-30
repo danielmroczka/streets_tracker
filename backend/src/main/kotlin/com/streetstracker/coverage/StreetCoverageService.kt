@@ -70,7 +70,7 @@ class StreetCoverageService(
     }
 
     companion object {
-        const val COMPLETION_THRESHOLD = 0.99
+        const val COMPLETION_THRESHOLD = 0.95
         private const val FOOT_ACTIVITY_TYPES_SQL =
             "LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')"
     }
