@@ -56,18 +56,36 @@ class ImportController(
     fun batchEnqueue(
         @RequestParam("files") files: List<MultipartFile>,
         request: jakarta.servlet.http.HttpServletRequest
-    ): BatchUploadStatusDto {
+    ): org.springframework.http.ResponseEntity<Any> {
         val user = com.streetstracker.auth.AuthRequestHelper.currentUser(request)
         if (user != null) {
             batchUploadWatcherService.setBatchUserId(user.id)
         }
         val uploadDir = Path.of(batchUploadWatcherService.getStatus().uploadDir)
-        Files.createDirectories(uploadDir)
-        for (file in files) {
-            val name = file.originalFilename ?: "upload_${System.currentTimeMillis()}.gpx"
-            Files.write(uploadDir.resolve(name), file.bytes)
+        return try {
+            Files.createDirectories(uploadDir)
+            for (file in files) {
+                val name = sanitizeUploadFilename(file.originalFilename)
+                Files.write(uploadDir.resolve(name), file.bytes)
+            }
+            org.springframework.http.ResponseEntity.ok(batchUploadWatcherService.getStatus())
+        } catch (ex: java.nio.file.AccessDeniedException) {
+            org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                .body(mapOf("error" to "Batch upload directory is not writable: ${ex.message}"))
+        } catch (ex: java.io.IOException) {
+            org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(mapOf("error" to "Failed to store uploaded file: ${ex.message}"))
         }
-        return batchUploadWatcherService.getStatus()
+    }
+
+    internal fun sanitizeUploadFilename(originalFilename: String?): String {
+        val raw = originalFilename?.trim().orEmpty()
+        val baseName = raw.substringAfterLast('/').substringAfterLast('\\').trim()
+        return if (baseName.isBlank() || baseName == "." || baseName == "..") {
+            "upload_${System.currentTimeMillis()}.gpx"
+        } else {
+            baseName
+        }
     }
 
     @DeleteMapping("/batch-upload/files")

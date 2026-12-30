@@ -264,32 +264,58 @@ class StreetCoverageService(
                         futures.forEach { it.get() }
                         if (deferredChunks.isNotEmpty() && recalculating.get()) {
                             currentRecalcCity = "Retrying ${deferredChunks.size} deferred chunks..."
-                            log.info("Processing {} deferred recalc chunks in smaller batches (size=5)...", deferredChunks.size)
+                            log.info("Processing {} deferred recalc chunks adaptively (50 -> 10 -> 1)...", deferredChunks.size)
                             val bufferDeg = runtimeConfigService.getRecalcBufferDeg()
                             val dWithinDeg = runtimeConfigService.getRecalcDWithinDeg()
                             val bufferQuadSegs = runtimeConfigService.getRecalcQuadSegs()
-                            for (bigChunk in deferredChunks) {
+                            val pending = ArrayDeque<List<Long>>()
+                            deferredChunks.forEach { bigChunk ->
+                                val splitSize = nextAdaptiveChunkSize(bigChunk.size)
+                                if (splitSize > 0) {
+                                    bigChunk.chunked(splitSize).forEach { pending.addLast(it) }
+                                } else {
+                                    pending.addLast(bigChunk)
+                                }
+                            }
+                            while (pending.isNotEmpty()) {
                                 if (!recalculating.get()) break
-                                for (sub in bigChunk.chunked(5)) {
-                                    if (!recalculating.get()) break
-                                    val subPlaceholders = sub.joinToString(",") { "?" }
-                                    val subSql = buildCoverageUpsertSql("WHERE seg.id IN ($subPlaceholders)")
-                                    val subParams = arrayOf<Any>(bufferDeg, bufferQuadSegs, dWithinDeg, *sub.toTypedArray())
-                                    runCatching {
-                                        val u = jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
-                                            conn.createStatement().use { it.execute("SET statement_timeout = 60000") }
-                                            try {
-                                                conn.prepareStatement(subSql).use { ps ->
-                                                    subParams.forEachIndexed { idx, v -> ps.setObject(idx + 1, v) }
-                                                    ps.executeUpdate()
-                                                }
-                                            } finally {
-                                                runCatching { conn.createStatement().use { it.execute("RESET statement_timeout") } }
+                                val sub = pending.removeFirst()
+                                val subPlaceholders = sub.joinToString(",") { "?" }
+                                val subSql = buildCoverageUpsertSql("WHERE seg.id IN ($subPlaceholders)")
+                                val subParams = arrayOf<Any>(bufferDeg, bufferQuadSegs, dWithinDeg, *sub.toTypedArray())
+                                try {
+                                    val u = jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
+                                        conn.createStatement().use { it.execute("SET statement_timeout = 60000") }
+                                        try {
+                                            conn.prepareStatement(subSql).use { ps ->
+                                                subParams.forEachIndexed { idx, v -> ps.setObject(idx + 1, v) }
+                                                ps.executeUpdate()
                                             }
-                                        }) ?: 0
-                                        updatedSegments.addAndGet(u)
-                                    }.onFailure { ex ->
-                                        log.warn("Deferred sub-chunk {}..{} failed: {}", sub.first(), sub.last(), ex.message)
+                                        } finally {
+                                            runCatching { conn.createStatement().use { it.execute("RESET statement_timeout") } }
+                                        }
+                                    }) ?: 0
+                                    updatedSegments.addAndGet(u)
+                                } catch (ex: Exception) {
+                                    val nextSize = nextAdaptiveChunkSize(sub.size)
+                                    val isTimeout = ex.message?.contains("statement timeout", ignoreCase = true) == true
+                                    if (isTimeout && nextSize > 0) {
+                                        log.warn(
+                                            "Deferred recalc sub-chunk {}..{} (size={}) timed out; splitting to size={}",
+                                            sub.first(),
+                                            sub.last(),
+                                            sub.size,
+                                            nextSize
+                                        )
+                                        sub.chunked(nextSize).forEach { pending.addLast(it) }
+                                    } else {
+                                        log.warn(
+                                            "Deferred recalc sub-chunk {}..{} (size={}) failed: {}",
+                                            sub.first(),
+                                            sub.last(),
+                                            sub.size,
+                                            ex.message
+                                        )
                                     }
                                 }
                             }
@@ -1111,4 +1137,10 @@ class StreetCoverageService(
             }
         }.getOrDefault(emptyList())
     }
+}
+
+internal fun nextAdaptiveChunkSize(currentSize: Int): Int = when {
+    currentSize > 10 -> 10
+    currentSize > 1 -> 1
+    else -> 0
 }
