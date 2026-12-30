@@ -64,8 +64,7 @@ class AuthFilterTest {
         for ((method, path) in listOf(
             "PUT" to "/api/v1/admin/config",
             "GET" to "/api/v1/admin/tasks",
-            "POST" to "/api/v1/osm/import",
-            "POST" to "/api/v1/batch-upload/enqueue"
+            "POST" to "/api/v1/osm/import"
         )) {
             val req = MockHttpServletRequest(method, path)
             req.addHeader("Authorization", "Bearer user-token")

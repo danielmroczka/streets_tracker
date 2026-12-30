@@ -453,7 +453,7 @@ class ActivityService(
         val sql = """
             SELECT id, name, activity_type, started_at, distance_m,
                    ST_AsGeoJSON(
-                       ST_SimplifyPreserveTopology(ST_RemoveRepeatedPoints(geom, 0.00005), 0.0008),
+                       ST_Simplify(ST_RemoveRepeatedPoints(geom, 0.00005), 0.0008),
                        5
                    ) AS geojson
             FROM activities

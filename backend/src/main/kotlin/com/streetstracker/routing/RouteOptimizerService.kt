@@ -311,7 +311,7 @@ class RouteOptimizerService(
             SELECT ST_AsGeoJSON(ST_Simplify(ss.geom, ?)) AS geojson
             FROM street_segments ss
             JOIN street_coverage sc ON sc.segment_id = ss.id AND sc.user_id = ?
-            WHERE sc.covered_ratio >= 0.5
+            WHERE sc.covered_ratio >= 0.1
               AND ss.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)
               AND ST_DWithin(
                   ss.geom::geography,

@@ -69,8 +69,7 @@ class AuthFilter(
         if (path == "/api/v1/admin/config" && method.equals("GET", ignoreCase = true)) return false
         return path.startsWith("/api/v1/admin/") ||
             path.startsWith("/api/v1/osm/") ||
-            path.startsWith("/api/v1/import/") ||
-            path.startsWith("/api/v1/batch-upload/")
+            path.startsWith("/api/v1/import/")
     }
 
     private fun isPublicPath(path: String): Boolean {

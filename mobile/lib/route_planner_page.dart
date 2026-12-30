@@ -371,7 +371,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             2500.0,
             const Distance().as(LengthUnit.Meter, LatLng(startLat, startLon), LatLng(endLat, endLon)) * 0.65 + 1500.0,
           )
-        : 2500.0;
+        : (() {
+            final zoom = _mapController.camera.zoom;
+            if (zoom <= 11.5) return 10000.0;
+            if (zoom <= 12.5) return 7500.0;
+            if (zoom <= 13.5) return 5000.0;
+            return 2500.0;
+          })();
     final cacheKey = '${lat.toStringAsFixed(3)},${lon.toStringAsFixed(3)},${radiusM.round()}';
     if (_walkedCacheKey == cacheKey && _walkedSegments.isNotEmpty) return;
     _walkedCacheKey = cacheKey;
@@ -386,7 +392,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     int offset = 0;
     const firstBatch = 250;
     const nextBatch = 350;
-    const maxSegments = 4000;
+    const maxSegments = 8000;
     final loaded = <List<LatLng>>[];
 
     try {
