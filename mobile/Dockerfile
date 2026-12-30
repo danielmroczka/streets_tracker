@@ -1,8 +1,9 @@
-FROM ghcr.io/cirruslabs/flutter:stable AS build
+ARG FLUTTER_IMAGE=ghcr.io/cirruslabs/flutter:stable
+FROM ${FLUTTER_IMAGE} AS build
 ARG API_URL=/api/v1
 WORKDIR /app
 COPY pubspec.yaml pubspec.lock* ./
-RUN flutter pub get
+RUN --mount=type=cache,target=/root/.pub-cache flutter pub get
 COPY lib ./lib
 COPY web ./web
 COPY analysis_options.yaml ./

@@ -57,6 +57,7 @@ The script copies `app-release.apk` to `backend/data/releases/streets-tracker-la
 ## 4. Verification & Git Pre-Commit Hook
 - Backend tests: `cd backend && ./gradlew test`
 - Flutter analysis & tests: `cd mobile && flutter analyze --no-fatal-infos && flutter test`
+- **Chrome Remote Debugging:** Open `chrome://inspect/#remote-debugging` in Chrome to inspect and debug running Flutter Web / Android WebView sessions.
 - Enable the shared pre-commit hook (blocks commits with backend/mobile build errors, failing tests, or untracked source files):
   ```bash
   git config core.hooksPath .githooks
