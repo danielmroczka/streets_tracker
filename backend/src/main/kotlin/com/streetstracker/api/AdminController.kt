@@ -399,6 +399,7 @@ class AdminController(
             FROM activities a1
             JOIN activities a2
               ON a1.id < a2.id
+             AND a1.user_id = a2.user_id
              AND a1.started_at IS NOT NULL
              AND a2.started_at IS NOT NULL
              AND a2.started_at BETWEEN a1.started_at - INTERVAL '15 seconds' AND a1.started_at + INTERVAL '15 seconds'
