@@ -619,3 +619,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-29 — Adaptive Track Refinement for Large Cities in `CityMapPage`
 - Removed the `_tracks.length <= 600` cutoff in `mobile/lib/city_map_page.dart` that left large cities like Kraków (`1,413` activities) permanently stuck on the coarse `tolerance=0.0005` (~55 m) preview.
 - Stage 2 background refinement now runs for all city sizes with adaptive tolerance (`0.00008` ≤ 600, `0.00015` ≤ 2,500, `0.00025` > 2,500 activities) and a `60s` timeout.
+
+## 2026-12-29 — Phase 2 RBAC Enforcement (`AuthFilter`)
+- Enforced `ADMIN` role (`403 Forbidden`) in `AuthFilter.kt` for `/api/v1/admin/**` (keeping `GET /api/v1/admin/config` accessible to authenticated users for default page size), `/api/v1/osm/**`, `/api/v1/import/**`, and `/api/v1/batch-upload/**`.
+- Added unit test in `AuthFilterTest.kt` verifying `403` for regular `USER`s and `200` on `GET /api/v1/admin/config`.
+- Updated `PLAN.md` to reflect completed sub-items (`03a9d3e`, `562f6c1`, `c11f76d`, RBAC).

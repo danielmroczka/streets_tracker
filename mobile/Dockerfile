@@ -1,7 +1,7 @@
 FROM ghcr.io/cirruslabs/flutter:stable AS build
 ARG API_URL=/api/v1
 WORKDIR /app
-COPY pubspec.yaml pubspec.lock ./
+COPY pubspec.yaml pubspec.lock* ./
 RUN flutter pub get
 COPY lib ./lib
 COPY web ./web

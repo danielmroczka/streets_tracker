@@ -53,4 +53,31 @@ class AuthFilterTest {
         assertEquals(200, res.status)
         assertEquals(user, req.getAttribute(AuthRequestHelper.ATTR_USER))
     }
+
+    @Test
+    fun `rejects non-admin user from admin-only endpoints with 403 while allowing GET config`() {
+        val authService = mock(AuthService::class.java)
+        val regularUser = UserDto(id = 2L, username = "walker", role = "USER", enabled = true, createdAt = "2026-12-25T00:00:00Z")
+        `when`(authService.findUserByToken("user-token")).thenReturn(regularUser)
+        val filter = AuthFilter(authService)
+
+        for ((method, path) in listOf(
+            "PUT" to "/api/v1/admin/config",
+            "GET" to "/api/v1/admin/tasks",
+            "POST" to "/api/v1/osm/import",
+            "POST" to "/api/v1/batch-upload/enqueue"
+        )) {
+            val req = MockHttpServletRequest(method, path)
+            req.addHeader("Authorization", "Bearer user-token")
+            val res = MockHttpServletResponse()
+            filter.doFilter(req, res, MockFilterChain())
+            assertEquals(403, res.status, "Expected 403 for $method $path")
+        }
+
+        val configReq = MockHttpServletRequest("GET", "/api/v1/admin/config")
+        configReq.addHeader("Authorization", "Bearer user-token")
+        val configRes = MockHttpServletResponse()
+        filter.doFilter(configReq, configRes, MockFilterChain())
+        assertEquals(200, configRes.status)
+    }
 }

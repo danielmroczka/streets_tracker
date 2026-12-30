@@ -46,8 +46,31 @@ class AuthFilter(
             return
         }
 
+        if (isAdminOnlyPath(request.method, request.requestURI) && !user.role.equals("ADMIN", ignoreCase = true)) {
+            val origin = request.getHeader("Origin")
+            if (!origin.isNullOrBlank()) {
+                response.setHeader("Access-Control-Allow-Origin", origin)
+                response.setHeader("Access-Control-Allow-Credentials", "true")
+                response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type")
+                response.setHeader("Vary", "Origin")
+            }
+            response.setHeader("Cache-Control", "no-store")
+            response.status = HttpServletResponse.SC_FORBIDDEN
+            response.contentType = MediaType.APPLICATION_JSON_VALUE
+            response.writer.write("""{"error":"Admin access required"}""")
+            return
+        }
+
         request.setAttribute(AuthRequestHelper.ATTR_USER, user)
         filterChain.doFilter(request, response)
+    }
+
+    private fun isAdminOnlyPath(method: String, path: String): Boolean {
+        if (path == "/api/v1/admin/config" && method.equals("GET", ignoreCase = true)) return false
+        return path.startsWith("/api/v1/admin/") ||
+            path.startsWith("/api/v1/osm/") ||
+            path.startsWith("/api/v1/import/") ||
+            path.startsWith("/api/v1/batch-upload/")
     }
 
     private fun isPublicPath(path: String): Boolean {
