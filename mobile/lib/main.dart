@@ -695,8 +695,9 @@ class _HomeShellState extends State<HomeShell> {
         return Scaffold(
           body: content,
           bottomNavigationBar: NavigationBar(
+            height: 60,
             selectedIndex: mobileSelected,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
             onDestinationSelected: (index) {
               if (index < 4) {
                 _selectTab(index);

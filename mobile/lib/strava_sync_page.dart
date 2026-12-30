@@ -128,7 +128,9 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
         ? _clientIdController.text.trim()
         : (_savedClientId ?? '');
     if (cid.isEmpty) return;
-    final redirectUri = '${widget.apiBaseUrl}/strava/oauth/callback';
+    final redirectUri = Uri.base
+        .resolve('${widget.apiBaseUrl}/strava/oauth/callback')
+        .toString();
     final authUri = Uri.https('www.strava.com', '/oauth/authorize', {
       'client_id': cid,
       'response_type': 'code',
