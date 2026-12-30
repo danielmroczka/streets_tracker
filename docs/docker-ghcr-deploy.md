@@ -99,7 +99,7 @@ tailscale serve --https=443 off
 
 Notes:
 - Because the frontend container uses `API_URL=/api/v1` (proxied through `nginx.conf`), API calls automatically stay on HTTPS with no mixed-content errors.
-- Public TLS certificates issued by Tailscale are bound to the full `*.ts.net` hostname (e.g. `https://inspiron.tail48f56d.ts.net/`), not the short hostname (`https://inspiron:3000`).
+- Public TLS certificates issued by Tailscale are bound to the full `*.ts.net` hostname (e.g. `https://your-host.tailnet.ts.net/`), not the short hostname (`https://your-host:3000`).
 - You can optionally expose port `3000` specifically with `tailscale serve --bg --https=3000 http://localhost:3000`, which gives `https://<host>.<tailnet>.ts.net:3000`.
 
 ## Troubleshooting
