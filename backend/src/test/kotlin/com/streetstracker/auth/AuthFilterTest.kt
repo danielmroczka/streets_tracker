@@ -15,7 +15,7 @@ class AuthFilterTest {
         val authService = mock(AuthService::class.java)
         val filter = AuthFilter(authService)
 
-        for (path in listOf("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/logout", "/api/v1/health", "/api/v1/app/version")) {
+        for (path in listOf("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/logout", "/api/v1/health", "/api/v1/app/version", "/api/v1/strava/oauth/callback")) {
             val req = MockHttpServletRequest("GET", path)
             val res = MockHttpServletResponse()
             val chain = MockFilterChain()
