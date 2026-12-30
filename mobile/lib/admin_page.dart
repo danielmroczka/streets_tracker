@@ -211,6 +211,15 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _loadTasks() async {
+    final user = AuthState.currentUser.value;
+    if (user != null && user.role.toUpperCase() != 'ADMIN') {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
+      return;
+    }
     try {
       final responses = await Future.wait([
         http.get(

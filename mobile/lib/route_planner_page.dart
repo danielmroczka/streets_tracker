@@ -398,6 +398,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
     try {
       while (mounted && _showWalkedRoads && gen == _walkedLoadGen && offset < maxSegments) {
         final limit = offset == 0 ? firstBatch : nextBatch;
+        final zoom = centerOverride != null ? _mapController.camera.zoom : 14.0;
+        final walkedTolerance = zoom <= 11.5
+            ? '0.00025'
+            : (zoom <= 12.5 ? '0.00018' : (zoom <= 13.5 ? '0.00012' : '0.00008'));
         final uri = Uri.parse('${widget.apiBaseUrl}/routes/walked-segments').replace(
           queryParameters: {
             'lat': lat.toString(),
@@ -405,7 +409,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             'radiusM': radiusM.round().toString(),
             'limit': limit.toString(),
             'offset': offset.toString(),
-            'tolerance': '0.00008',
+            'tolerance': walkedTolerance,
           },
         );
         final res = await sharedHttpClient.get(uri, headers: AuthState.authHeaders());

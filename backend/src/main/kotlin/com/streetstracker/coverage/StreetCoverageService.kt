@@ -433,6 +433,22 @@ class StreetCoverageService(
     @Volatile private var cachedCitySummaries: List<CityCoverageDto>? = null
     @Volatile private var cachedCitySummariesExpiresAtMs: Long = 0L
 
+    private data class CachedEntry<T>(val value: T, val expiresAtMs: Long)
+    private val cityDetailsCache: MutableMap<String, CachedEntry<CityDetailsDto>> =
+        java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, CachedEntry<CityDetailsDto>>(16, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedEntry<CityDetailsDto>>?): Boolean =
+                    size > 16
+            }
+        )
+    private val cityTracksCache: MutableMap<String, CachedEntry<List<List<TrackPoint>>>> =
+        java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, CachedEntry<List<List<TrackPoint>>>>(16, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedEntry<List<List<TrackPoint>>>>?): Boolean =
+                    size > 16
+            }
+        )
+
     fun refreshCityCoverageSummaryView() {
         runCatching {
             jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY city_coverage_summary")
@@ -454,6 +470,8 @@ class StreetCoverageService(
             )
         }
         cachedCitySummaries = null
+        cityDetailsCache.clear()
+        cityTracksCache.clear()
         eventPublisher?.publishEvent(CoverageUpdatedEvent)
     }
 
@@ -614,6 +632,9 @@ class StreetCoverageService(
         userId: Long = 1L
     ): List<List<TrackPoint>> {
         val safeTolerance = tolerance.coerceIn(0.00001, 0.005)
+        val cacheKey = "$cityId:$userId:$safeTolerance"
+        val nowMs = System.currentTimeMillis()
+        cityTracksCache[cacheKey]?.takeIf { it.expiresAtMs > nowMs }?.let { return it.value }
         val sql = """
             WITH city_box AS (
                 SELECT COALESCE(
@@ -649,7 +670,9 @@ class StreetCoverageService(
 
         val elapsedMs = System.currentTimeMillis() - startedAtMs
         log.info("Loaded city tracks (cityId={} activities={} points={} tolerance={} duration={}ms)", cityId, grouped.size, pointCount, safeTolerance, elapsedMs)
-        return grouped.values.toList()
+        return grouped.values.toList().also { result ->
+            cityTracksCache[cacheKey] = CachedEntry(result, System.currentTimeMillis() + 60_000L)
+        }
     }
 
     fun getAlmostFinishedStreets(): List<CityStreetProgressDto> {
@@ -676,6 +699,9 @@ class StreetCoverageService(
     }
 
     fun getCityDetails(cityId: Long, userId: Long = 1L): CityDetailsDto {
+        val cacheKey = "$cityId:$userId"
+        val nowMs = System.currentTimeMillis()
+        cityDetailsCache[cacheKey]?.takeIf { it.expiresAtMs > nowMs }?.let { return it.value }
         val hasBoundary = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM cities WHERE id = ? AND boundary IS NOT NULL",
             Long::class.java,
@@ -785,7 +811,9 @@ class StreetCoverageService(
             )
         }, cityId, cityId, userId)
 
-        return CityDetailsDto(boundary, completed, inProgress, activities, unwalked, completedInfo)
+        return CityDetailsDto(boundary, completed, inProgress, activities, unwalked, completedInfo).also { result ->
+            cityDetailsCache[cacheKey] = CachedEntry(result, System.currentTimeMillis() + 60_000L)
+        }
     }
 
     fun getCityTimeline(cityId: Long): List<CityTimelinePointDto> {
