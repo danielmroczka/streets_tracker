@@ -412,11 +412,25 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             .toList();
         if (chunk.isEmpty) break;
         loaded.addAll(chunk);
+        // When panning (centerOverride != null), keep previously visible segments until the
+        // new viewport finishes loading so streets do not flicker/disappear mid-pan.
+        if (centerOverride == null) {
+          setState(() {
+            _walkedSegments = List<List<LatLng>>.of(loaded);
+          });
+        }
+        offset += raw.length;
+        if (raw.length < limit) break;
+      }
+
+      if (centerOverride != null &&
+          mounted &&
+          _showWalkedRoads &&
+          gen == _walkedLoadGen &&
+          loaded.isNotEmpty) {
         setState(() {
           _walkedSegments = List<List<LatLng>>.of(loaded);
         });
-        offset += raw.length;
-        if (raw.length < limit) break;
       }
 
       // Single-pass load with balanced tolerance avoids redundant Stage 2 requests
