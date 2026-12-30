@@ -667,7 +667,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
             ),
           IconButton(
             icon: const Icon(Icons.upload_file),
-            tooltip: 'Upload GPX/TCX files',
+            tooltip: 'Upload activity files (.gpx, .tcx, .fit, .gz, .zip)',
             onPressed: _loading ? null : _uploadGpxFiles,
           ),
           IconButton(
@@ -757,8 +757,8 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                         ? EmptyStateView(
                             icon: Icons.directions_walk_outlined,
                             title: 'No activities yet',
-                            subtitle: 'Upload .gpx or .tcx files, drop them here, or connect Strava Sync.',
-                            actionLabel: 'Upload GPX / TCX',
+                            subtitle: 'Upload .gpx, .tcx, .fit, .gz, or .zip files, drop them here, or connect Strava Sync.',
+                            actionLabel: 'Upload activity files',
                             onAction: _uploadGpxFiles,
                           )
                         : LayoutBuilder(

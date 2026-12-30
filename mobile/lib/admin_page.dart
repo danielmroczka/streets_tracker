@@ -828,8 +828,10 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                 ],
                 if (_pbfCountries.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Row(
+                  const SizedBox(height: 24),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 4),
+                    child: Row(
                     children: [
                       const Text(
                         'Geofabrik PBF Manager',
@@ -862,6 +864,7 @@ class _AdminPageState extends State<AdminPage> {
                         },
                       ),
                     ],
+                  ),
                   ),
                   const SizedBox(height: 6),
                   Align(

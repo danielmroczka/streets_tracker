@@ -123,20 +123,27 @@ class AdminController(
             ?: return ResponseEntity.badRequest().body(mapOf("error" to "Unknown country: $country"))
         val url = entry.geofabrikUrl
             ?: return ResponseEntity.badRequest().body(mapOf("error" to "No Geofabrik URL configured for $country"))
-        val flagFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_request.json")
         val nowIso = java.time.Instant.now().toString()
+        val payload = """{"country":"${entry.country}","url":"$url","requestedAt":"$nowIso"}"""
+        val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+        val existing = getValhallaRebuiltDates().toMutableMap()
+        existing[entry.country] = nowIso
+        val pbfDir = run {
+            val primary = java.nio.file.Paths.get("./data/pbf")
+            val canWritePrimary = runCatching {
+                java.nio.file.Files.createDirectories(primary)
+                java.nio.file.Files.isWritable(primary)
+            }.getOrDefault(false)
+            if (canWritePrimary) primary else java.nio.file.Paths.get(System.getProperty("java.io.tmpdir"), "streets_tracker", "pbf")
+        }
+        val flagFile = pbfDir.resolve("valhalla_rebuild_request.json")
         runCatching {
-            java.nio.file.Files.createDirectories(flagFile.parent)
-            val payload = """{"country":"${entry.country}","url":"$url","requestedAt":"$nowIso"}"""
+            java.nio.file.Files.createDirectories(pbfDir)
             java.nio.file.Files.writeString(flagFile, payload)
-            val datesFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuilt_dates.json")
-            val mapper = com.fasterxml.jackson.databind.ObjectMapper()
-            val existing = getValhallaRebuiltDates().toMutableMap()
-            existing[entry.country] = nowIso
-            java.nio.file.Files.writeString(datesFile, mapper.writeValueAsString(existing))
+            java.nio.file.Files.writeString(pbfDir.resolve("valhalla_rebuilt_dates.json"), mapper.writeValueAsString(existing))
         }.onFailure { ex ->
             return ResponseEntity.internalServerError()
-                .body(mapOf("error" to "Failed to write rebuild request: ${ex.message}"))
+                .body(mapOf("error" to "Failed to write rebuild request: ${ex.javaClass.simpleName}: ${ex.message}"))
         }
         return ResponseEntity.ok(
             mapOf(

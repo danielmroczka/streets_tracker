@@ -8,7 +8,7 @@ const String apiBaseUrl = String.fromEnvironment(
 
 const String appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '0.9.1',
+  defaultValue: '0.9.2',
 );
 
 const int appBuildNumber = int.fromEnvironment(
