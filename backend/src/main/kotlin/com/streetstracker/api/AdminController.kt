@@ -170,6 +170,42 @@ class AdminController(
         }.getOrDefault(mapOf("state" to "IDLE", "queuedCount" to 0))
     }
 
+    @GetMapping("/pbf/valhalla-queue")
+    fun getValhallaQueue(): List<Map<String, Any?>> {
+        val queueFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_queue.jsonl")
+        if (!java.nio.file.Files.exists(queueFile)) return emptyList()
+        val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+        return runCatching {
+            java.nio.file.Files.readAllLines(queueFile)
+                .filter { it.isNotBlank() }
+                .mapIndexed { idx, line ->
+                    @Suppress("UNCHECKED_CAST")
+                    val entry = mapper.readValue(line, Map::class.java) as Map<String, Any?>
+                    entry + ("index" to idx)
+                }
+        }.getOrDefault(emptyList())
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/pbf/valhalla-queue")
+    fun removeFromValhallaQueue(@RequestParam country: String): Map<String, Any> {
+        val queueFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_queue.jsonl")
+        if (!java.nio.file.Files.exists(queueFile)) return mapOf("removed" to 0)
+        val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+        val lines = java.nio.file.Files.readAllLines(queueFile).filter { it.isNotBlank() }
+        val kept = lines.filterNot { line ->
+            runCatching {
+                val node = mapper.readTree(line)
+                node.path("country").asText("").equals(country.trim(), ignoreCase = true)
+            }.getOrDefault(false)
+        }
+        val removed = lines.size - kept.size
+        java.nio.file.Files.writeString(
+            queueFile,
+            if (kept.isEmpty()) "" else kept.joinToString("\n", postfix = "\n")
+        )
+        return mapOf("removed" to removed, "remaining" to kept.size)
+    }
+
     @PostMapping("/pbf/download")
     fun downloadPbf(@RequestParam country: String): PbfCountryStatusDto =
         geofabrikPbfService.startDownload(country)
