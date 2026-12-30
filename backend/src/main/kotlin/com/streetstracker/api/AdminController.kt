@@ -157,6 +157,19 @@ class AdminController(
         )
     }
 
+    @GetMapping("/pbf/valhalla-status")
+    fun getValhallaRebuildStatus(): Map<String, Any?> {
+        val statusFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_status.json")
+        if (!java.nio.file.Files.exists(statusFile)) {
+            return mapOf("state" to "IDLE", "queuedCount" to 0)
+        }
+        return runCatching {
+            val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+            @Suppress("UNCHECKED_CAST")
+            mapper.readValue(java.nio.file.Files.readString(statusFile), Map::class.java) as Map<String, Any?>
+        }.getOrDefault(mapOf("state" to "IDLE", "queuedCount" to 0))
+    }
+
     @PostMapping("/pbf/download")
     fun downloadPbf(@RequestParam country: String): PbfCountryStatusDto =
         geofabrikPbfService.startDownload(country)
