@@ -190,6 +190,7 @@ High-value additions aligned with the local-first PostGIS + Spring Boot + Flutte
 - [ ] **Phase 3 Backlog — Strava ↔ `.fit.gz` Dedup & Streaming Import:** Expand fuzzy duplicate detection window/route-signature matching for Strava vs. `.fit.gz` pairs and implement true `ZipInputStream` streaming consumer for `batchStreamingImport` *(authenticated GPX export header already shipped in `03a9d3e`)*.
 - [ ] **Phase 5 Backlog — Route Optimizer v2:** Separate shared spatial graph topology from per-user coverage bitsets/arrays, implement `nearest` / `max_new`, fix `evaluateRoute()` metric math, and decompose `RouteOptimizerService.kt` and `RoutePlannerPage` *(bounded `variant` jitter already shipped in `562f6c1`)*.
 - [ ] **In-app Live Navigation (PWA / Android):** Add a dedicated live walk-navigation mode showing current GPS position, auto-follow map, remaining distance along the exact route polyline, off-route alert, and live street completion progress (zero waypoint limits).
+- [ ] **Public Transit Bridge Routing (GTFS / City Schedules):** Integrate local transit schedules (bus, tram, metro) so Route Optimizer can automatically bridge already-walked areas with transit instead of generating long repetitive walking segments when no larger unwalked street clusters are nearby.
 
 ## Service Scaling — Low-Hanging Fruit
 
