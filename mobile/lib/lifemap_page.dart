@@ -510,6 +510,13 @@ class _LifeMapPageState extends State<LifeMapPage> {
                               minHeight: 4,
                               borderRadius: BorderRadius.circular(4),
                             ),
+                            if (_tracks.isNotEmpty && _tracks.last.startedAt != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                '${_tracks.last.startedAt!.month.toString().padLeft(2, '0')}/${_tracks.last.startedAt!.year}',
+                                style: const TextStyle(color: Colors.white70, fontSize: 11),
+                              ),
+                            ],
                           ],
                         ),
                       ),
