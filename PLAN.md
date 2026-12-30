@@ -192,11 +192,11 @@ High-value additions aligned with the local-first PostGIS + Spring Boot + Flutte
 
 ## Service Scaling — Low-Hanging Fruit
 
-- [ ] **Dynamic DNS resolver in `mobile/nginx.conf`:** Configure `resolver 127.0.0.11 valid=10s ipv6=off;` with a variable upstream (`set $backend_upstream http://backend:8080;`) so Nginx refreshes container IPs after backend restarts and distributes traffic across multiple backend replicas without requiring `docker compose restart frontend`.
-- [ ] **Prepare `docker-compose.yml` for `--scale backend=N`:** Remove fixed `container_name` and host port mapping (`8080:8080`) for scalable profiles/overrides, and add an explicit `mem_limit` to the `valhalla` service.
-- [ ] **Bound DB connection pools (HikariCP + PostgreSQL):** Set `spring.datasource.hikari.maximum-pool-size` explicitly (e.g., `10` per backend instance) so multiple backend replicas do not exhaust PostgreSQL `max_connections`.
+- [x] **Dynamic DNS resolver in `mobile/nginx.conf`:** Configure `resolver` (auto-detected from `/etc/resolv.conf` for Docker/Podman via `/docker-entrypoint.d/10-resolver.sh`) with a variable upstream (`set $backend_upstream http://backend:8080;`) so Nginx refreshes container IPs after backend restarts and distributes traffic across multiple backend replicas without requiring `docker compose restart frontend`.
+- [ ] **Prepare `docker-compose.yml` for `--scale backend=N`:** Remove fixed `container_name` and host port mapping (`8080:8080`) for scalable profiles/overrides *(explicit `mem_limit: 2g` already added to `valhalla`)*.
+- [x] **Bound DB connection pools (HikariCP + PostgreSQL):** `spring.datasource.hikari.maximum-pool-size: 10` and `minimum-idle: 2` are explicitly configured in `application.yml`.
 - [ ] **Multi-replica safety for background jobs & caches:** Guard batch/import/recalculate jobs with PostgreSQL advisory locks (`pg_advisory_lock`) and plan shared caching (Redis or versioned `ETag`/`Cache-Control`) to replace per-instance in-memory LRU caches (`getCityDetails`, `getCityActivityTracks`).
 - [ ] **Keyset pagination for LifeMap chunks:** Replace `OFFSET` in `/api/v1/activities/lifemap/chunks` with a `(started_at, id) < (?, ?)` cursor for constant-time chunk queries.
 - [ ] **Concurrency limits for heavy jobs:** Guard concurrent `Complete city` route optimizations and large `.zip`/GPX imports with a bounded semaphore or job queue so multiple users do not exhaust CPU or `mem_limit: 1g`.
 - [ ] **Externalize Strava in-memory state:** Move `oauthStates` (OAuth callback state tokens) and Strava rate-limit counters out of JVM memory into PostgreSQL or Redis for multi-replica correctness.
-- [ ] **Rate limiting & per-user quotas:** Add `limit_req_zone` in Nginx per IP and enforce per-user upload/storage quotas on the backend for public deployments.
+- [ ] **Rate limiting & per-user quotas:** Enforce per-user upload/storage quotas on the backend for public deployments *(Nginx per-IP `limit_req_zone` at `30r/s`, `burst=60` already added in `mobile/nginx.conf`)*.

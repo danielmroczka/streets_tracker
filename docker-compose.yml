@@ -79,6 +79,7 @@ services:
       - build_time_zones=False
     volumes:
       - valhalla_tiles:/custom_files
+    mem_limit: 2g
 
   prometheus:
     image: prom/prometheus:latest
