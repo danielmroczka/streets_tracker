@@ -542,6 +542,17 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  static String _navLabelKey(String slug) => switch (slug) {
+        'activities' => 'nav.activities',
+        'cities' => 'nav.cities',
+        'streets' => 'nav.street_check',
+        'routes' => 'nav.routes',
+        'lifemap' => 'nav.lifemap',
+        'strava' => 'nav.strava',
+        'admin' => 'nav.admin',
+        _ => slug,
+      };
+
   @override
   Widget build(BuildContext context) {
     final content = Column(
@@ -579,7 +590,9 @@ class _HomeShellState extends State<HomeShell> {
       ],
     );
 
-    return LayoutBuilder(
+    return ValueListenableBuilder<String>(
+      valueListenable: appLocaleNotifier,
+      builder: (context, locale, _) => LayoutBuilder(
       builder: (context, constraints) {
         final isDesktop = constraints.maxWidth >= 840;
         if (isDesktop) {
@@ -615,7 +628,7 @@ class _HomeShellState extends State<HomeShell> {
                       NavigationRailDestination(
                         icon: Icon(item.icon),
                         selectedIcon: Icon(item.selectedIcon),
-                        label: Text(item.label),
+                        label: Text(tr(_navLabelKey(item.slug), locale: locale)),
                       ),
                   ],
                   trailing: Expanded(
@@ -697,7 +710,7 @@ class _HomeShellState extends State<HomeShell> {
                                         ),
                                         IconButton(
                                           icon: const Icon(Icons.logout, size: 18),
-                                          tooltip: 'Sign out',
+                                          tooltip: tr('action.logout', locale: locale),
                                           onPressed: AuthState.logout,
                                         ),
                                       ],
@@ -738,36 +751,37 @@ class _HomeShellState extends State<HomeShell> {
                 _showMobileMoreSheet(context);
               }
             },
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.directions_walk_outlined),
-                selectedIcon: Icon(Icons.directions_walk),
-                label: 'Activities',
+                icon: const Icon(Icons.directions_walk_outlined),
+                selectedIcon: const Icon(Icons.directions_walk),
+                label: tr('nav.activities', locale: locale),
               ),
               NavigationDestination(
-                icon: Icon(Icons.location_city_outlined),
-                selectedIcon: Icon(Icons.location_city),
-                label: 'Cities',
+                icon: const Icon(Icons.location_city_outlined),
+                selectedIcon: const Icon(Icons.location_city),
+                label: tr('nav.cities', locale: locale),
               ),
               NavigationDestination(
-                icon: Icon(Icons.my_location_outlined),
-                selectedIcon: Icon(Icons.my_location),
-                label: 'Street Check',
+                icon: const Icon(Icons.my_location_outlined),
+                selectedIcon: const Icon(Icons.my_location),
+                label: tr('nav.street_check', locale: locale),
               ),
               NavigationDestination(
-                icon: Icon(Icons.route_outlined),
-                selectedIcon: Icon(Icons.route),
-                label: 'Routes',
+                icon: const Icon(Icons.route_outlined),
+                selectedIcon: const Icon(Icons.route),
+                label: tr('nav.routes', locale: locale),
               ),
               NavigationDestination(
-                icon: Icon(Icons.apps_outlined),
-                selectedIcon: Icon(Icons.apps),
-                label: 'More',
+                icon: const Icon(Icons.apps_outlined),
+                selectedIcon: const Icon(Icons.apps),
+                label: tr('nav.more', locale: locale),
               ),
             ],
           ),
         );
       },
+      ),
     );
   }
 }
