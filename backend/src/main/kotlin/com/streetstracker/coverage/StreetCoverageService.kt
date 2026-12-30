@@ -563,7 +563,7 @@ class StreetCoverageService(
                         COALESCE(SUM(seg.length_m), 0.0) AS street_total_m,
                         COALESCE(SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)), 0.0) AS street_covered_m
                     FROM cities c
-                    LEFT JOIN streets s ON s.city_id = c.id
+                    LEFT JOIN streets s ON s.city_id = c.id AND COALESCE(s.excluded, FALSE) = FALSE
                     LEFT JOIN street_segments seg ON seg.street_id = s.id
                     LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
                     GROUP BY c.id, c.name, c.country, s.id
@@ -995,6 +995,23 @@ class StreetCoverageService(
         return StreetGeometryDto(segments = segments, coveredSegments = coveredSegments)
     }
 
+    fun setStreetExcluded(cityId: Long, streetName: String, excluded: Boolean, reason: String? = null): Int {
+        val updated = jdbcTemplate.update(
+            """
+            UPDATE streets
+            SET excluded = ?, excluded_reason = ?
+            WHERE city_id = ? AND LOWER(name) = LOWER(?)
+            """.trimIndent(),
+            excluded,
+            reason?.trim()?.ifEmpty { null },
+            cityId,
+            streetName.trim()
+        )
+        cityDetailsCache.clear()
+        cityTracksCache.clear()
+        return updated
+    }
+
     fun getCityIncompleteSegments(cityId: Long, userId: Long = 1L): CityIncompleteSegmentsDto {
         val sql = """
             SELECT
@@ -1004,6 +1021,7 @@ class StreetCoverageService(
             JOIN streets s ON s.id = seg.street_id
             LEFT JOIN street_coverage sc ON sc.segment_id = seg.id AND sc.user_id = ?
             WHERE s.city_id = ?
+              AND COALESCE(s.excluded, FALSE) = FALSE
               AND COALESCE(sc.covered_ratio, 0.0) < $COMPLETION_THRESHOLD
             LIMIT 8000
         """.trimIndent()

@@ -141,6 +141,19 @@ class StreetController(
     fun cityStreetGeometry(@PathVariable cityId: Long, @RequestParam name: String) =
         streetCoverageService.getCityStreetGeometry(cityId, name)
 
+    @org.springframework.web.bind.annotation.PatchMapping("/cities/{cityId}/streets/exclude")
+    fun excludeStreet(
+        @PathVariable cityId: Long,
+        @RequestParam name: String,
+        @RequestParam(defaultValue = "true") excluded: Boolean,
+        @RequestParam(required = false) reason: String?
+    ): Map<String, Any> = mapOf(
+        "cityId" to cityId,
+        "name" to name,
+        "excluded" to excluded,
+        "updated" to streetCoverageService.setStreetExcluded(cityId, name, excluded, reason)
+    )
+
     @GetMapping("/streets/almost-finished")
     fun almostFinishedStreets() = streetCoverageService.getAlmostFinishedStreets()
 
