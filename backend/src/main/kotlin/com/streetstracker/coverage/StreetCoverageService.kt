@@ -70,6 +70,7 @@ class StreetCoverageService(
     }
 
     companion object {
+        const val COMPLETION_THRESHOLD = 0.99
         private const val FOOT_ACTIVITY_TYPES_SQL =
             "LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')"
     }
@@ -573,7 +574,7 @@ class StreetCoverageService(
                     country,
                     COUNT(street_id) AS total_streets,
                     COUNT(street_id) FILTER (
-                        WHERE street_total_m > 0.0 AND (street_covered_m / street_total_m) >= 0.995
+                        WHERE street_total_m > 0.0 AND (street_covered_m / street_total_m) >= $COMPLETION_THRESHOLD
                     ) AS covered_streets,
                     COALESCE(SUM(street_total_m), 0.0) AS total_length_m,
                     COALESCE(SUM(street_covered_m), 0.0) AS covered_length_m
@@ -686,7 +687,7 @@ class StreetCoverageService(
             GROUP BY s.id, s.name
             HAVING SUM(seg.length_m) > 0
                AND (SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) >= 0.80
-               AND (SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) < 0.99
+               AND (SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) < $COMPLETION_THRESHOLD
             ORDER BY pct DESC, s.name ASC
             LIMIT 100
         """.trimIndent()
@@ -1003,7 +1004,7 @@ class StreetCoverageService(
             JOIN streets s ON s.id = seg.street_id
             LEFT JOIN street_coverage sc ON sc.segment_id = seg.id AND sc.user_id = ?
             WHERE s.city_id = ?
-              AND COALESCE(sc.covered_ratio, 0.0) < 0.995
+              AND COALESCE(sc.covered_ratio, 0.0) < $COMPLETION_THRESHOLD
             LIMIT 8000
         """.trimIndent()
 
@@ -1048,7 +1049,7 @@ class StreetCoverageService(
                 val pts = parseGeoJsonLine(rs.getString("geojson"))
                 if (pts.size >= 2) {
                     allSegments.add(pts)
-                    if (ratio >= 0.99) coveredSegments.add(pts)
+                    if (ratio >= COMPLETION_THRESHOLD) coveredSegments.add(pts)
                 }
             },
             cityId,
