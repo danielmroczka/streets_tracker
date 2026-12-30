@@ -80,6 +80,7 @@ services:
     volumes:
       - valhalla_tiles:/custom_files
     mem_limit: 2g
+    cpu_shares: 256
 
   prometheus:
     image: prom/prometheus:latest
