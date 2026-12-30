@@ -1,8 +1,6 @@
 FROM gradle:jdk25-alpine AS build
 WORKDIR /app
 COPY settings.gradle build.gradle ./
-# Cache Gradle dependencies separately from source code for fast incremental rebuilds
-RUN --mount=type=cache,target=/root/.gradle gradle dependencies --no-daemon || true
 COPY src ./src
 RUN --mount=type=cache,target=/root/.gradle gradle bootJar --no-daemon -x test
 
