@@ -511,11 +511,12 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                                   _radiusM.toDouble(),
                                   90,
                                 ),
-                                width: 28,
-                                height: 28,
+                                width: 112,
+                                height: 44,
                                 child: MouseRegion(
                                   cursor: SystemMouseCursors.resizeLeftRight,
                                   child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
                                     onPanUpdate: (details) {
                                       final lat = double.tryParse(_latController.text.trim()) ?? 0.0;
                                       final zoom = _streetMapController.camera.zoom;
@@ -532,23 +533,46 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
                                       }
                                     },
                                     onPanEnd: (_) => _checkStreets(),
-                                    child: Tooltip(
-                                      message: 'Drag to resize radius ($_radiusM m)',
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: Colors.lightBlueAccent,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: Colors.white, width: 2),
-                                          boxShadow: const [
-                                            BoxShadow(color: Colors.black38, blurRadius: 4),
-                                          ],
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          width: 26,
+                                          height: 26,
+                                          decoration: BoxDecoration(
+                                            color: Colors.lightBlueAccent,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: Colors.white, width: 2),
+                                            boxShadow: const [
+                                              BoxShadow(color: Colors.black38, blurRadius: 4),
+                                            ],
+                                          ),
+                                          child: const Icon(
+                                            Icons.open_in_full,
+                                            size: 13,
+                                            color: Colors.white,
+                                          ),
                                         ),
-                                        child: const Icon(
-                                          Icons.open_in_full,
-                                          size: 14,
-                                          color: Colors.white,
+                                        const SizedBox(width: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.72),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            _radiusM >= 1000
+                                                ? '${(_radiusM / 1000).toStringAsFixed(1)} km'
+                                                : '$_radiusM m',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -788,7 +812,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
     );
   }
   List<StreetCoverage> get _visibleNearbyStreets {
-    final incomplete = _nearbyStreets.where((s) => s.coveredRatio < 0.995).toList();
+    final incomplete = _nearbyStreets.where((s) => s.coveredRatio < 0.99).toList();
     incomplete.sort((a, b) => b.coveredRatio.compareTo(a.coveredRatio));
     return incomplete;
   }
