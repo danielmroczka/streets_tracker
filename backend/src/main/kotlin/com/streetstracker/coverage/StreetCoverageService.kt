@@ -92,7 +92,7 @@ class StreetCoverageService(
                         ST_Buffer(
                             ST_MakeValid(
                                 ST_SimplifyPreserveTopology(
-                                    ST_ClipByBox2D(act.geom, ST_Expand(seg.geom, 0.0004)),
+                                    act.clipped_geom,
                                     0.00003
                                 )
                             ),
@@ -101,10 +101,17 @@ class StreetCoverageService(
                         )
                     )
                 ) AS union_geom
-            FROM activities act
-            WHERE act.geom && ST_Expand(seg.geom, 0.0004)
-              AND ST_DWithin(seg.geom, act.geom, ?)
-              AND $FOOT_ACTIVITY_TYPES_SQL
+            FROM (
+                SELECT
+                    a.user_id,
+                    ST_ClipByBox2D(a.geom, ST_Expand(seg.geom, 0.0004)) AS clipped_geom,
+                    ROW_NUMBER() OVER (PARTITION BY a.user_id ORDER BY a.started_at DESC NULLS LAST) AS rn
+                FROM activities a
+                WHERE a.geom && ST_Expand(seg.geom, 0.0004)
+                  AND ST_DWithin(seg.geom, a.geom, ?)
+                  AND ${FOOT_ACTIVITY_TYPES_SQL.replace("act.", "a.")}
+            ) act
+            WHERE act.rn <= 50
             GROUP BY act.user_id
         ) buffered ON buffered.union_geom IS NOT NULL
         CROSS JOIN LATERAL (
