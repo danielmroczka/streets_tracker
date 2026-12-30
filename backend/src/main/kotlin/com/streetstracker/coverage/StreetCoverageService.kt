@@ -764,7 +764,6 @@ class StreetCoverageService(
             WHERE city_box.geom IS NOT NULL
               AND act.geom && city_box.geom
             ORDER BY act.started_at DESC NULLS LAST, act.id DESC
-            LIMIT 200
         """.trimIndent()
 
         val activities = jdbcTemplate.query(activitiesSql, { rs, _ ->
