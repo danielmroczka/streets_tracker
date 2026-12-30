@@ -83,6 +83,13 @@ flutter test
 
 - **`osmium-tool`** (Linux: `sudo apt install osmium-tool`) — Optional CLI required only if you want to use the **Geofabrik PBF Manager** in Admin to extract city streets locally from downloaded `.osm.pbf` country files instead of querying Overpass API.
 
+## About & Author
+
+Created and maintained by **Daniel Mroczka** ([@danielmroczka](https://github.com/danielmroczka)).
+
+- **Repository:** [github.com/danielmroczka/streets_tracker](https://github.com/danielmroczka/streets_tracker)
+- **Built with:** Kotlin/Spring Boot, PostgreSQL/PostGIS, Dart/Flutter, and OpenStreetMap data.
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
