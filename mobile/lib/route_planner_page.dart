@@ -17,6 +17,7 @@ import 'services/auth_service.dart';
 import 'services/geocode_cache.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 import 'utils/navigation_links.dart';
+import 'widgets/google_maps_pin_icon.dart';
 
 class RoutePlannerPage extends StatefulWidget {
   const RoutePlannerPage({
@@ -2627,30 +2628,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                             subtitle: const Text('Walking plan (max 15 via-points)'),
                                           ),
                                         ),
-                                        PopupMenuItem(
+                                        const PopupMenuItem(
                                           value: 'google',
                                           child: ListTile(
                                             dense: true,
                                             contentPadding: EdgeInsets.zero,
-                                            leading: Container(
-                                              width: 22,
-                                              height: 22,
-                                              alignment: Alignment.center,
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFF4285F4),
-                                                borderRadius: BorderRadius.circular(5),
-                                              ),
-                                              child: const Text(
-                                                'G',
-                                                style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                            ),
-                                            title: const Text('Open in Google Maps'),
-                                            subtitle: const Text('Simplified (max 9 stops)'),
+                                            leading: GoogleMapsPinIcon(size: 22),
+                                            title: Text('Open in Google Maps'),
+                                            subtitle: Text('Simplified (max 9 stops)'),
                                           ),
                                         ),
                                         const PopupMenuDivider(),
