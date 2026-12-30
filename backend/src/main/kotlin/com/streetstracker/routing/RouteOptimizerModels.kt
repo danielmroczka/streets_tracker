@@ -11,7 +11,8 @@ data class StreetProgressDto(
 data class RouteSegmentDto(
     val points: List<TrackPoint>,
     val isRepetition: Boolean,
-    val isDeadEndReturn: Boolean = false
+    val isDeadEndReturn: Boolean = false,
+    val isRewalkInRoute: Boolean = false
 )
 
 data class RoadTypeBreakdownDto(
@@ -28,6 +29,7 @@ data class OptimalRouteDto(
     val newCoverageRatio: Double,
     val streetNames: List<String>,
     val completedStreets: List<String> = emptyList(),
+    val completedStreetDetails: List<StreetProgressDto> = emptyList(),
     val progressedStreets: List<String> = emptyList(),
     val progressedStreetDetails: List<StreetProgressDto> = emptyList(),
     val segments: List<RouteSegmentDto> = emptyList(),
@@ -38,6 +40,7 @@ data class OptimalRouteDto(
     val elevationLossM: Double? = null,
     val learningBucket: String? = null,
     val cityBoundary: List<TrackPoint> = emptyList(),
+    val cityName: String? = null,
     val cityTotalStreets: Int? = null,
     val cityCompletedBefore: Int? = null,
     val cityCompletedAfter: Int? = null,

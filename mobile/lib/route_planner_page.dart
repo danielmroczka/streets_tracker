@@ -106,16 +106,18 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   double? _elevationLossM;
   List<Map<String, dynamic>> _roadTypeBreakdown = [];
   List<String> _completedStreets = [];
+  Map<String, int> _completedStreetGains = {};
   List<String> _routeWarnings = [];
   List<String> _progressedStreetDetails = [];
   List<LatLng> _routePoints = [];
   List<LatLng> _cityBoundary = [];
+  String? _cityName;
   int? _cityTotalStreets;
   int? _cityCompletedBefore;
   int? _cityCompletedAfter;
   double? _cityProgressBeforePct;
   double? _cityProgressAfterPct;
-  List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})> _routeSegments = [];
+  List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn, bool isRewalkInRoute})> _routeSegments = [];
   Map<String, LatLng> _streetCenters = {};
   Map<String, List<List<LatLng>>> _streetPolylines = {};
   String? _selectedStreetName;
@@ -688,7 +690,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _routeSegments = [];
           _routePoints = [];
         });
-        final streamedSegments = <({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})>[];
+        final streamedSegments = <({List<LatLng> points, bool isRepetition, bool isDeadEndReturn, bool isRewalkInRoute})>[];
         final streamedPoints = <LatLng>[];
         var lastFlushMs = 0;
         String currentEvent = '';
@@ -713,6 +715,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     points: pts,
                     isRepetition: m['isRepetition'] == true,
                     isDeadEndReturn: m['isDeadEndReturn'] == true,
+                    isRewalkInRoute: m['isRewalkInRoute'] == true,
                   ));
                   streamedPoints.addAll(pts);
                   addedAny = true;
@@ -766,33 +769,36 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
 
   /// Merges consecutive segments sharing the same style flags so CanvasKit
   /// draws far fewer polylines on large city/radius routes with identical visuals.
-  List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})> _mergeRouteSegments(
-    List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})> raw,
+  List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn, bool isRewalkInRoute})> _mergeRouteSegments(
+    List<({List<LatLng> points, bool isRepetition, bool isDeadEndReturn, bool isRewalkInRoute})> raw,
   ) {
     if (raw.length <= 1) return raw;
-    final merged = <({List<LatLng> points, bool isRepetition, bool isDeadEndReturn})>[];
+    final merged = <({List<LatLng> points, bool isRepetition, bool isDeadEndReturn, bool isRewalkInRoute})>[];
     var curPoints = List<LatLng>.of(raw.first.points);
     var curRep = raw.first.isRepetition;
     var curDead = raw.first.isDeadEndReturn;
+    var curRewalk = raw.first.isRewalkInRoute;
     for (int i = 1; i < raw.length; i++) {
       final seg = raw[i];
       if (seg.points.length < 2) continue;
       if (seg.isRepetition == curRep &&
           seg.isDeadEndReturn == curDead &&
+          seg.isRewalkInRoute == curRewalk &&
           curPoints.isNotEmpty &&
           curPoints.last == seg.points.first) {
         curPoints.addAll(seg.points.skip(1));
       } else {
         if (curPoints.length >= 2) {
-          merged.add((points: curPoints, isRepetition: curRep, isDeadEndReturn: curDead));
+          merged.add((points: curPoints, isRepetition: curRep, isDeadEndReturn: curDead, isRewalkInRoute: curRewalk));
         }
         curPoints = List<LatLng>.of(seg.points);
         curRep = seg.isRepetition;
         curDead = seg.isDeadEndReturn;
+        curRewalk = seg.isRewalkInRoute;
       }
     }
     if (curPoints.length >= 2) {
-      merged.add((points: curPoints, isRepetition: curRep, isDeadEndReturn: curDead));
+      merged.add((points: curPoints, isRepetition: curRep, isDeadEndReturn: curDead, isRewalkInRoute: curRewalk));
     }
     return merged;
   }
@@ -807,6 +813,18 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         'cycleway' => const Color(0xFF22D3EE),
         'service' || 'living_street' => const Color(0xFF94A3B8),
         _ => const Color(0xFF64748B),
+      };
+
+  IconData _roadTypeIcon(String raw) => switch (raw.trim().toLowerCase()) {
+        'residential' || 'living_street' => Icons.home_outlined,
+        'footway' || 'pedestrian' => Icons.directions_walk,
+        'steps' => Icons.stairs,
+        'path' || 'track' || 'bridleway' => Icons.terrain,
+        'cycleway' => Icons.directions_bike,
+        'primary' || 'trunk' => Icons.add_road,
+        'secondary' || 'tertiary' || 'unclassified' => Icons.alt_route,
+        'service' => Icons.local_parking,
+        _ => Icons.more_horiz,
       };
 
   String _roadTypeLabel(String raw) {
@@ -878,7 +896,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         ClipRRect(
           borderRadius: BorderRadius.circular(5),
           child: SizedBox(
-            height: 8,
+            height: 10,
             child: Row(
               children: [
                 for (int i = 0; i < entries.length; i++)
@@ -897,52 +915,22 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Wrap(
           spacing: 6,
           runSpacing: 4,
           children: [
             for (final e in entries)
               Tooltip(
-                message: '${e.label}: ${e.km.toStringAsFixed(2)} km (${e.pct}%)',
+                message: '${e.label}: ${e.pct}% (${e.km.toStringAsFixed(1)} km)',
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
                     color: e.color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: e.color.withValues(alpha: 0.45), width: 0.8),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(color: e.color, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        e.label,
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${e.pct}%',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: e.color,
-                        ),
-                      ),
-                      if (e.km >= 0.1) ...[
-                        const SizedBox(width: 3),
-                        Text(
-                          '${e.km >= 100 ? e.km.round() : e.km.toStringAsFixed(1)} km',
-                          style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant),
-                        ),
-                      ],
-                    ],
-                  ),
+                  child: Icon(_roadTypeIcon(e.type), size: 14, color: e.color),
                 ),
               ),
           ],
@@ -1012,6 +1000,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _cityBoundary = (data['cityBoundary'] as List<dynamic>? ?? [])
           .map((pt) => LatLng((pt['lat'] as num).toDouble(), (pt['lon'] as num).toDouble()))
           .toList();
+      _cityName = data['cityName']?.toString();
       _cityTotalStreets = (data['cityTotalStreets'] as num?)?.toInt();
       _cityCompletedBefore = (data['cityCompletedBefore'] as num?)?.toInt();
       _cityCompletedAfter = (data['cityCompletedAfter'] as num?)?.toInt();
@@ -1023,6 +1012,11 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       _completedStreets = (data['completedStreets'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList();
+      _completedStreetGains = {
+        for (final e in (data['completedStreetDetails'] as List<dynamic>? ?? []))
+          if (e is Map && e['name'] != null)
+            e['name'].toString(): (((e['afterPct'] as num?)?.toInt() ?? 0) - ((e['beforePct'] as num?)?.toInt() ?? 0)).clamp(0, 100),
+      };
       _progressedStreetDetails = (data['progressedStreetDetails'] as List<dynamic>? ?? [])
           .map((e) {
             final before = (e['beforePct'] as num?)?.toInt() ?? 0;
@@ -1039,6 +1033,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                       .toList(),
                   isRepetition: seg['isRepetition'] == true,
                   isDeadEndReturn: seg['isDeadEndReturn'] == true,
+                  isRewalkInRoute: seg['isRewalkInRoute'] == true,
                 ))
             .where((seg) => seg.points.length >= 2)
             .toList(),
@@ -1173,6 +1168,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
           _cityBoundary = (data['cityBoundary'] as List<dynamic>? ?? [])
           .map((pt) => LatLng((pt['lat'] as num).toDouble(), (pt['lon'] as num).toDouble()))
           .toList();
+      _cityName = data['cityName']?.toString();
       _cityTotalStreets = (data['cityTotalStreets'] as num?)?.toInt();
       _cityCompletedBefore = (data['cityCompletedBefore'] as num?)?.toInt();
       _cityCompletedAfter = (data['cityCompletedAfter'] as num?)?.toInt();
@@ -1972,10 +1968,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                     polylines: _routeSegments
                         .map((seg) => Polyline(
                               points: seg.points,
-                              strokeWidth: seg.isDeadEndReturn ? 3.5 : 4.5,
+                              strokeWidth: seg.isDeadEndReturn ? 3.5 : (seg.isRewalkInRoute ? 3.8 : 4.5),
                               color: seg.isDeadEndReturn
                                   ? Colors.orangeAccent.shade200
-                                  : (seg.isRepetition ? mapColors.repetition : mapColors.newCoverage),
+                                  : (seg.isRewalkInRoute
+                                      ? Colors.purpleAccent
+                                      : (seg.isRepetition ? mapColors.repetition : mapColors.newCoverage)),
                             ))
                         .toList(),
                   )
@@ -2251,7 +2249,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
-                                        'City: ${beforePct.toStringAsFixed(1)}% → ${afterPct.toStringAsFixed(1)}% ($beforeCnt → $afterCnt / $totalCnt)',
+                                        '${(_cityName != null && _cityName!.isNotEmpty) ? _cityName! : 'City'}: ${beforePct.toStringAsFixed(1)}% → ${afterPct.toStringAsFixed(1)}% ($beforeCnt → $afterCnt / $totalCnt)',
                                         style: TextStyle(
                                           color: accent,
                                           fontSize: 12,
@@ -2351,6 +2349,13 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   const SizedBox(width: 6),
                                   const Text(
                                     'Dead-end return',
+                                    style: TextStyle(color: Colors.white, fontSize: 11),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Container(width: 14, height: 3, color: Colors.purpleAccent),
+                                  const SizedBox(width: 4),
+                                  const Text(
+                                    'Re-walk (new)',
                                     style: TextStyle(color: Colors.white, fontSize: 11),
                                   ),
                                 ],
@@ -2589,7 +2594,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        '- $name',
+                                        _completedStreetGains.containsKey(name)
+                                            ? '- $name (+${_completedStreetGains[name]}%)'
+                                            : '- $name',
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: _selectedStreetName == name ? FontWeight.w600 : FontWeight.normal,

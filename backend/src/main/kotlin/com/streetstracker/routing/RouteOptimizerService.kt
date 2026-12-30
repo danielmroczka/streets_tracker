@@ -210,8 +210,18 @@ class RouteOptimizerService(
             }
             val beforePct = if (totalStreets > 0) (completedBefore.toDouble() / totalStreets) * 100.0 else 0.0
             val afterPct = if (totalStreets > 0) (completedAfter.toDouble() / totalStreets) * 100.0 else 0.0
+            val resolvedCityName = targetCityId?.let { cid ->
+                runCatching {
+                    jdbcTemplate.query(
+                        "SELECT name FROM cities WHERE id = ?",
+                        { rs, _ -> rs.getString("name") },
+                        cid
+                    ).firstOrNull()
+                }.getOrNull()
+            }
             result.copy(
                 cityBoundary = cityBoundary.ifEmpty { result.cityBoundary },
+                cityName = resolvedCityName,
                 cityTotalStreets = totalStreets,
                 cityCompletedBefore = completedBefore,
                 cityCompletedAfter = completedAfter,
@@ -1228,9 +1238,10 @@ class RouteOptimizerService(
             roadTypeMeters[hw] = (roadTypeMeters[hw] ?: 0.0) + edge.lengthM
             val isFirstVisit = seenEdges.add(edge.edgeKey)
             val isDeadEndReturn = !isFirstVisit && edge.coveredRatio < 0.9 && edge.edgeKey in deadEndEdgeKeys
-            val isRepetition = if (isDeadEndReturn) false else (!isFirstVisit || edge.coveredRatio >= 0.9)
+            val isRewalkInRoute = !isFirstVisit && !isDeadEndReturn && edge.coveredRatio < 0.9
+            val isRepetition = !isDeadEndReturn && !isRewalkInRoute && edge.coveredRatio >= 0.9
             if (edge.points.size >= 2) {
-                routeSegments.add(RouteSegmentDto(edge.points, isRepetition, isDeadEndReturn))
+                routeSegments.add(RouteSegmentDto(edge.points, isRepetition, isDeadEndReturn, isRewalkInRoute))
             }
 
             if (isFirstVisit) {
@@ -1288,6 +1299,7 @@ class RouteOptimizerService(
         }
 
         val completedStreets = mutableListOf<String>()
+        val completedStreetDetails = mutableListOf<StreetProgressDto>()
         val progressedStreets = mutableListOf<String>()
         val progressedStreetDetails = mutableListOf<StreetProgressDto>()
         for (name in streetNames) {
@@ -1297,12 +1309,13 @@ class RouteOptimizerService(
             val preCovered = graphStreetPreCoveredM[name] ?: streetVisitedCoveredM[name] ?: 0.0
             if (total > 0.0 && preCovered / total >= 0.995) continue
             val afterCovered = (preCovered + newlyWalked).coerceAtMost(total)
+            val beforePct = if (total > 0.0) ((preCovered / total) * 100.0).roundToLong().toInt().coerceIn(0, 99) else 0
+            val afterPct = if (total > 0.0) ((afterCovered / total) * 100.0).roundToLong().toInt().coerceIn(beforePct, 100) else 100
             if (total > 0.0 && afterCovered / total >= 0.9) {
                 completedStreets.add(name)
+                completedStreetDetails.add(StreetProgressDto(name, beforePct, afterPct))
             } else {
                 progressedStreets.add(name)
-                val beforePct = if (total > 0.0) ((preCovered / total) * 100.0).roundToLong().toInt().coerceIn(0, 99) else 0
-                val afterPct = if (total > 0.0) ((afterCovered / total) * 100.0).roundToLong().toInt().coerceIn(beforePct, 100) else 100
                 progressedStreetDetails.add(StreetProgressDto(name, beforePct, afterPct))
             }
         }
@@ -1321,6 +1334,7 @@ class RouteOptimizerService(
             newCoverageRatio = (ratio * 1000.0).roundToLong() / 1000.0,
             streetNames = streetNames,
             completedStreets = completedStreets,
+            completedStreetDetails = completedStreetDetails,
             progressedStreets = progressedStreets,
             progressedStreetDetails = progressedStreetDetails,
             segments = routeSegments,
