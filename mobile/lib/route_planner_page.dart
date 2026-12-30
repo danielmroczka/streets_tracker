@@ -2590,6 +2590,14 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                           if (uri != null) openExternalUrl(uri.toString());
                                         } else if (value == 'gpxmapy') {
                                           openExternalUrl('https://gpxmapy.cz');
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(
+                                                content: Text('Opening gpxmapy.cz (allow popups if blocked)'),
+                                                duration: Duration(seconds: 3),
+                                              ),
+                                            );
+                                          }
                                         }
                                       },
                                       itemBuilder: (_) => [
@@ -2619,14 +2627,30 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                             subtitle: const Text('Walking plan (max 15 via-points)'),
                                           ),
                                         ),
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'google',
                                           child: ListTile(
                                             dense: true,
                                             contentPadding: EdgeInsets.zero,
-                                            leading: Icon(Icons.location_on, size: 20, color: Colors.redAccent),
-                                            title: Text('Open in Google Maps'),
-                                            subtitle: Text('Simplified (max 9 stops)'),
+                                            leading: Container(
+                                              width: 22,
+                                              height: 22,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF4285F4),
+                                                borderRadius: BorderRadius.circular(5),
+                                              ),
+                                              child: const Text(
+                                                'G',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                            title: const Text('Open in Google Maps'),
+                                            subtitle: const Text('Simplified (max 9 stops)'),
                                           ),
                                         ),
                                         const PopupMenuDivider(),
