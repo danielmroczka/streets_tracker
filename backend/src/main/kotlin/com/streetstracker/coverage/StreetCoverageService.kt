@@ -317,13 +317,17 @@ class StreetCoverageService(
                                     updatedSegments.addAndGet(u)
                                 } catch (ex: Exception) {
                                     val nextSize = nextAdaptiveChunkSize(sub.size)
-                                    val isTimeout = ex.message?.contains("statement timeout", ignoreCase = true) == true
-                                    if (isTimeout && nextSize > 0) {
+                                    val msg = ex.message ?: ""
+                                    val shouldSplit = msg.contains("statement timeout", ignoreCase = true) ||
+                                        msg.contains("I/O error", ignoreCase = true) ||
+                                        msg.contains("connection has been closed", ignoreCase = true)
+                                    if (shouldSplit && nextSize > 0) {
                                         log.warn(
-                                            "Deferred recalc sub-chunk {}..{} (size={}) timed out; splitting to size={}",
+                                            "Deferred recalc sub-chunk {}..{} (size={}) failed ({}); splitting to size={}",
                                             sub.first(),
                                             sub.last(),
                                             sub.size,
+                                            msg,
                                             nextSize
                                         )
                                         sub.chunked(nextSize).forEach { pending.addLast(it) }
