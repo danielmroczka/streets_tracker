@@ -80,6 +80,28 @@ docker compose pull backend frontend
 docker compose up -d postgres backend frontend
 ```
 
+## 5. Enable HTTPS via Tailscale Serve (Required for Browser GPS)
+
+Browsers block `navigator.geolocation` (GPS) on non-HTTPS origins other than `localhost` / `127.0.0.1`. If you access the remote frontend over plain `http://inspiron:3000`, the browser will deny location access.
+
+Using **Tailscale Serve**, you get a valid HTTPS certificate for your tailnet domain without configuring Nginx/Caddy certificates manually:
+
+```bash
+# Expose local port 3000 over HTTPS (runs persistently in the background)
+tailscale serve --bg http://localhost:3000
+
+# Check the assigned HTTPS URL (e.g. https://<host>.<tailnet>.ts.net/)
+tailscale serve status
+
+# Disable when no longer needed
+tailscale serve --https=443 off
+```
+
+Notes:
+- Because the frontend container uses `API_URL=/api/v1` (proxied through `nginx.conf`), API calls automatically stay on HTTPS with no mixed-content errors.
+- Public TLS certificates issued by Tailscale are bound to the full `*.ts.net` hostname (e.g. `https://inspiron.tail48f56d.ts.net/`), not the short hostname (`https://inspiron:3000`).
+- You can optionally expose port `3000` specifically with `tailscale serve --bg --https=3000 http://localhost:3000`, which gives `https://<host>.<tailnet>.ts.net:3000`.
+
 ## Troubleshooting
 
 - **`error from registry: denied`:** Packages are private and the server is not logged in. Log in with a PAT that has `read:packages`, or change package visibility to **Public** on GitHub.

@@ -19,7 +19,7 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 ## Tech Stack
 
 - **Backend:** JVM (Kotlin `2.3.21` / **Java 25**, GraalVM-ready), Spring Boot `3.5.16`, Springdoc OpenAPI `2.10.2`, Gradle (Groovy DSL), JaCoCo test coverage
-- **Database & Spatial Engine:** PostgreSQL + PostGIS (local, Flyway `V1..V17`, `ST_SimplifyPreserveTopology`, `ST_RemoveRepeatedPoints`, GiST indexing)
+- **Database & Spatial Engine:** PostgreSQL + PostGIS (local, Flyway `V1..V18`, `ST_SimplifyPreserveTopology`, `ST_RemoveRepeatedPoints`, GiST indexing)
 - **Map Data:** OpenStreetMap (OSM) extracts (Overpass API & Geofabrik `.osm.pbf`)
 - **Mobile / Web App:** Dart + Flutter (`flutter_map`, `geolocator`, `http`, `file_picker`, `cupertino_icons 2.0.0`)
 - **AI Collaboration:** Structured documentation (`AGENTS.md`, `SPEC.md`, `ARCHITECTURE.md`, `PLAN.md`, `HISTORY.md`, `LEARNING_DART.md`)
@@ -44,6 +44,11 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 | [CODING_GUIDELINES.md](CODING_GUIDELINES.md) | Kotlin and Dart/Flutter coding standards and best practices. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Remote Linux backend deployment, local Flutter Web setup, and test commands. |
 | [RUNBOOK.md](RUNBOOK.md) | Local/server operations guide (Docker, bootJar, Flutter Web/PWA, Android APK). |
+| [Docker GHCR & HTTPS](docs/docker-ghcr-deploy.md) | Build & push images to GHCR, pull on low-resource servers, and enable HTTPS/GPS via Tailscale Serve. |
+| [Route Modes](docs/ROUTE_MODES.md) | Detailed reference for the 7 route optimization modes and Learning Mode. |
+| [MCP Server](docs/MCP.md) | Model Context Protocol integration for AI assistants. |
+| [GraalVM Native](docs/GRAALVM_NATIVE.md) | Notes and build instructions for GraalVM Native Image (`Dockerfile.native`). |
+| [Valhalla Countries](docs/VALHALLA_COUNTRIES.md) | Configuring and rebuilding Valhalla pedestrian routing tiles. |
 | [ADR 0001](docs/adr/0001-local-first-postgis-and-event-driven-coverage.md) | Architecture Decision Record: PostGIS, event-driven pipeline, and self-hosted updates. |
 | [ADR 0002](docs/adr/0002-route-optimizer-strategies.md) | Architecture Decision Record: Sub-edge graph model (`edgeKey`) and 6 route strategies. |
 | [Strava-Free Sync](docs/strava-free-sync.md) | Zero-API automatic activity sync guide (archive ZIP, Syncthing, WebDAV). |

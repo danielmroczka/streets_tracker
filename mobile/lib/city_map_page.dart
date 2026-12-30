@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'services/auth_service.dart';
 import 'widgets/osm_tile_layer.dart';
@@ -418,6 +419,126 @@ class _CityMapPageState extends State<CityMapPage> {
     setState(() => _timelinePlayTimer = timer);
   }
 
+  void _handleMapTap(LatLng tapPoint) {
+    if (_tracks.isEmpty || !_showCompleted) return;
+    final zoom = _mapController.camera.zoom;
+    final cosLat = math.cos(tapPoint.latitude * math.pi / 180.0).abs().clamp(0.1, 1.0);
+    final metersPerPixel = 156543.03392 * cosLat / math.pow(2.0, zoom);
+    final maxDistM = (metersPerPixel * 14.0).clamp(15.0, 400.0);
+
+    final visibleCount = (_showTimeline && _timelinePoints.isNotEmpty)
+        ? ((_timelinePoints[_timelineIndex].cumCount /
+                    _timelinePoints.last.cumCount.clamp(1, 1 << 30)) *
+                _tracks.length)
+            .round()
+            .clamp(0, _tracks.length)
+        : _tracks.length;
+
+    const mPerDegLat = 111320.0;
+    final mPerDegLon = 111320.0 * cosLat;
+    final hits = <({int index, double dist})>[];
+
+    for (int t = 0; t < visibleCount; t++) {
+      final pts = _tracks[t];
+      double minDist = maxDistM;
+      for (int i = 0; i < pts.length - 1; i++) {
+        final ax = (pts[i].longitude - tapPoint.longitude) * mPerDegLon;
+        final ay = (pts[i].latitude - tapPoint.latitude) * mPerDegLat;
+        final bx = (pts[i + 1].longitude - tapPoint.longitude) * mPerDegLon;
+        final by = (pts[i + 1].latitude - tapPoint.latitude) * mPerDegLat;
+        final dx = bx - ax;
+        final dy = by - ay;
+        final lenSq = dx * dx + dy * dy;
+        double proj = 0.0;
+        if (lenSq > 0.0) {
+          proj = (-(ax * dx + ay * dy) / lenSq).clamp(0.0, 1.0);
+        }
+        final cx = ax + proj * dx;
+        final cy = ay + proj * dy;
+        final dist = math.sqrt(cx * cx + cy * cy);
+        if (dist < minDist) {
+          minDist = dist;
+        }
+      }
+      if (minDist < maxDistM) {
+        hits.add((index: t, dist: minDist));
+      }
+    }
+
+    if (hits.isEmpty) {
+      setState(() => _selectedActivityIndex = null);
+      return;
+    }
+
+    if (hits.length == 1) {
+      setState(() => _selectedActivityIndex = hits.first.index);
+      return;
+    }
+
+    final candidates = hits.where((h) => h.index < _activities.length).toList();
+    if (candidates.length <= 1) {
+      setState(() => _selectedActivityIndex = hits.first.index);
+      return;
+    }
+
+    if (candidates.length < 10) {
+      candidates.sort((a, b) {
+        final da = _activities[a.index].dateTime ?? '';
+        final db = _activities[b.index].dateTime ?? '';
+        return da.compareTo(db);
+      });
+    } else {
+      candidates.sort((a, b) => a.dist.compareTo(b.dist));
+    }
+
+    showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          candidates.length < 10
+              ? 'Activities here (${candidates.length}, chronological)'
+              : 'Activities here (${candidates.length}, nearest first)',
+        ),
+        content: SizedBox(
+          width: 360,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 380),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: candidates.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (_, i) {
+                final idx = candidates[i].index;
+                final act = _activities[idx];
+                return ListTile(
+                  dense: true,
+                  title: Text(act.name, style: const TextStyle(fontSize: 13)),
+                  subtitle: Text(
+                    [
+                      if (act.dateTime != null) act.dateTime!,
+                      if (act.distanceKm != null) '${act.distanceKm!.toStringAsFixed(2)} km',
+                    ].join('  •  '),
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  onTap: () => Navigator.of(ctx).pop(idx),
+                );
+              },
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    ).then((pickedIndex) {
+      if (!mounted || pickedIndex == null) return;
+      setState(() => _selectedActivityIndex = pickedIndex);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasSidebarContent =
@@ -483,6 +604,7 @@ class _CityMapPageState extends State<CityMapPage> {
                                     ? _tracks.first.first
                                     : const LatLng(50.0647, 19.9450),
                                 initialZoom: 12,
+                                onTap: (_, latLng) => _handleMapTap(latLng),
                               ),
                               children: [
                                 buildOsmTileLayer(),

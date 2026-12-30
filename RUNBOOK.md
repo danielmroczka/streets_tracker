@@ -10,10 +10,11 @@
 - **Resources:** ~4–8 GB RAM and ~5–8 GB free disk space
 - *No local Java, Gradle, Flutter, or PostgreSQL installation is required when deploying via Compose.*
 
-Start PostgreSQL + PostGIS, backend (`gradle:jdk21-alpine` → minimal `jlink` JRE on `alpine:3.20`), frontend (Flutter Web behind `nginx:alpine` with same-origin `/api/v1` proxy), Valhalla, Prometheus, and Grafana:
+Start PostgreSQL + PostGIS, backend (`gradle:jdk25-alpine` → `eclipse-temurin:25-jre-alpine`), frontend (Flutter Web behind `nginx:alpine` with gzip, caching, and same-origin `/api/v1` proxy), Valhalla, Prometheus, and Grafana:
 ```bash
 docker compose up -d --build
 ```
+> **Low-resource servers:** Prebuild and push images to GHCR from a faster machine using `./scripts/build_and_push_ghcr.sh`, then run `docker compose pull backend frontend && docker compose up -d postgres backend frontend`. See [docs/docker-ghcr-deploy.md](docs/docker-ghcr-deploy.md) for full instructions and Tailscale Serve HTTPS setup (required for browser GPS).
 - **Frontend:** `http://localhost:3000`
 - **Backend / Swagger UI:** `http://localhost:8080/swagger-ui.html`
 - **Prometheus:** `http://localhost:9090` | **Grafana (optional profile):** `docker compose --profile monitoring up -d grafana` → `http://localhost:3001` (`admin` / `admin`)
@@ -32,7 +33,7 @@ cd backend
 java -jar build/libs/streets-tracker.jar
 ```
 - **Java Version:** Local Gradle builds and tests target **Java 25**.
-- **Database Migrations:** Flyway applies `V1..V17` automatically on startup (including `V16__performance_indexes.sql` and `V17__routing_connectors.sql`). After upgrading existing cities, run **Admin → Segments → Import connectors** (or `POST /api/v1/admin/cities/{cityId}/import-connectors`) so `complete_city` traverses real OSM connecting ways instead of skipping disconnected islands.
+- **Database Migrations:** Flyway applies `V1..V18` automatically on startup (including `V16__performance_indexes.sql`, `V17__routing_connectors.sql`, and `V18__user_favorite_cities.sql`). After upgrading existing cities, run **Admin → Segments → Import connectors** (or `POST /api/v1/admin/cities/{cityId}/import-connectors`) so `complete_city` traverses real OSM connecting ways instead of skipping disconnected islands.
 - **Runtime Configuration:** Persisted in `backend/data/runtime_config.json`; edits via Admin Panel apply immediately without restart.
 - **Overpass Mirror Health:** Persisted in `backend/data/overpass_mirror_stats.json`.
 - **Route Learning Weights:** Stored atomically in `backend/data/route_learning.json` (with `.bak` fallback) and mirrored to PostgreSQL table `route_learning_profiles` (`V10`).

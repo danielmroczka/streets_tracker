@@ -632,3 +632,4 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 
 ## 2026-12-30 — Activity Popup & Start/Finish Markers on `CityMapPage`
 - Selecting an activity in `CityMapPage` now zooms the map to fit the full track, renders green Start (`Icons.play_arrow`) and red Finish (`Icons.flag`) markers in a flat `MarkerLayer`, and displays a floating popup card with the activity name, date, distance, and close button.
+- Added zoom-aware polyline hit-testing in `MapOptions.onTap` (`_handleMapTap`) so clicking directly on any visible activity line on the map selects it and shows the popup and Start/Finish markers.
