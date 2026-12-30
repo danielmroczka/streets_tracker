@@ -812,7 +812,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
     );
   }
   List<StreetCoverage> get _visibleNearbyStreets {
-    final incomplete = _nearbyStreets.where((s) => s.coveredRatio < 0.95).toList();
+    final incomplete = _nearbyStreets.where((s) => s.coveredRatio < 0.99).toList();
     incomplete.sort((a, b) => b.coveredRatio.compareTo(a.coveredRatio));
     return incomplete;
   }

@@ -1060,7 +1060,7 @@ class _CityMapPageState extends State<CityMapPage> {
                                         : widget.city.coveredStreets;
                                     final totalCount = widget.city.totalStreets;
                                     final streetPct = totalCount > 0 ? ((doneCount / totalCount) * 100).round() : 0;
-                                    return '$streetPct% • $doneCount/$totalCount streets • ${widget.city.coveredPercent}% dist';
+                                    return '$streetPct% • $doneCount/$totalCount streets';
                                   }(),
                                   style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
                                 ),
