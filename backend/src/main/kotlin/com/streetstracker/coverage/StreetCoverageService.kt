@@ -296,9 +296,12 @@ class StreetCoverageService(
                                     pending.addLast(bigChunk)
                                 }
                             }
+                            val totalDeferredSegments = pending.sumOf { it.size }
+                            var processedDeferredSegments = 0
                             while (pending.isNotEmpty()) {
                                 if (!recalculating.get()) break
                                 val sub = pending.removeFirst()
+                                currentRecalcCity = "Retrying deferred: $processedDeferredSegments/$totalDeferredSegments seg (${pending.size} queued, size=${sub.size}, id=${sub.first()}..${sub.last()})"
                                 val subPlaceholders = sub.joinToString(",") { "?" }
                                 val subSql = buildCoverageUpsertSql("WHERE seg.id IN ($subPlaceholders)")
                                 val subParams = arrayOf<Any>(bufferDeg, bufferQuadSegs, dWithinDeg, *sub.toTypedArray())
@@ -315,6 +318,7 @@ class StreetCoverageService(
                                         }
                                     }) ?: 0
                                     updatedSegments.addAndGet(u)
+                                    processedDeferredSegments += sub.size
                                 } catch (ex: Exception) {
                                     val nextSize = nextAdaptiveChunkSize(sub.size)
                                     val msg = ex.message ?: ""
@@ -332,6 +336,7 @@ class StreetCoverageService(
                                         )
                                         sub.chunked(nextSize).forEach { pending.addLast(it) }
                                     } else {
+                                        processedDeferredSegments += sub.size
                                         log.warn(
                                             "Deferred recalc sub-chunk {}..{} (size={}) failed: {}",
                                             sub.first(),
