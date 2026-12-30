@@ -2510,7 +2510,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                 SizedBox(
                                   width: double.infinity,
                                   child: FilledButton.tonalIcon(
-                                    onPressed: () async {
+                                    onPressed: (_routePoints.length < 2 || (_totalDistanceKm ?? 0) <= 0)
+                                        ? null
+                                        : () async {
                                       final startLat = double.tryParse(_startLatController.text.trim());
                                       final startLon = double.tryParse(_startLonController.text.trim());
                                       if (startLat == null || startLon == null) return;
@@ -2576,7 +2578,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                     label: const Text('Download GPX'),
                                   ),
                                 ),
-                                if (_routePoints.length >= 2) ...[
+                                if (_routePoints.length >= 2 && (_totalDistanceKm ?? 0) > 0) ...[
                                   const SizedBox(height: 6),
                                   SizedBox(
                                     width: double.infinity,
