@@ -1019,8 +1019,10 @@ class _AdminPageState extends State<AdminPage> {
                                 const SizedBox(height: 2),
                                 Text(
                                   [
-                                    if (_valhallaStatus['startedAt'] != null) 'Started: ${_valhallaStatus['startedAt'].toString().replaceFirst('T', ' ').split('.').first}',
-                                    if (_valhallaStatus['updatedAt'] != null) 'Updated: ${_valhallaStatus['updatedAt'].toString().replaceFirst('T', ' ').split('.').first}',
+                                    if (_valhallaStatus['startedAt'] != null)
+                                      'Started: ${(DateTime.tryParse(_valhallaStatus['startedAt'].toString())?.toLocal().toString() ?? _valhallaStatus['startedAt'].toString()).replaceFirst('T', ' ').split('.').first}',
+                                    if (_valhallaStatus['updatedAt'] != null)
+                                      'Updated: ${(DateTime.tryParse(_valhallaStatus['updatedAt'].toString())?.toLocal().toString() ?? _valhallaStatus['updatedAt'].toString()).replaceFirst('T', ' ').split('.').first}',
                                     if (_valhallaStatus['queuedCount'] != null) 'Queued: ${_valhallaStatus['queuedCount']}',
                                   ].join(' • '),
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.white60),
