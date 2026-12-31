@@ -182,6 +182,18 @@ class AdminController(
         return mapOf("logs" to lines.joinToString("\n"))
     }
 
+    @PostMapping("/pbf/valhalla-stop")
+    fun stopValhallaRebuild(): Map<String, Any> {
+        val pbfDir = java.nio.file.Paths.get("./data/pbf")
+        java.nio.file.Files.createDirectories(pbfDir)
+        java.nio.file.Files.writeString(pbfDir.resolve("valhalla_stop_request"), java.time.Instant.now().toString())
+        java.nio.file.Files.writeString(
+            pbfDir.resolve("valhalla_rebuild_status.json"),
+            """{"state":"IDLE","queuedCount":0,"message":"Stop requested from UI"}"""
+        )
+        return mapOf("status" to "stop_requested")
+    }
+
     @GetMapping("/pbf/valhalla-queue")
     fun getValhallaQueue(): List<Map<String, Any?>> {
         val queueFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_queue.jsonl")

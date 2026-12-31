@@ -967,6 +967,34 @@ class _AdminPageState extends State<AdminPage> {
                                     ),
                                   ],
                                   const Spacer(),
+                                  if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: Colors.redAccent,
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      icon: const Icon(Icons.stop_circle_outlined, size: 16),
+                                      label: const Text('Stop', style: TextStyle(fontSize: 12)),
+                                      onPressed: () async {
+                                        try {
+                                          final res = await http.post(
+                                            Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-stop'),
+                                            headers: AuthState.authHeaders(),
+                                          );
+                                          if (!mounted) return;
+                                          setState(() {
+                                            _statusMessage = res.statusCode == 200
+                                                ? 'Stop requested for Valhalla build.'
+                                                : 'Failed to stop Valhalla (HTTP ${res.statusCode}).';
+                                          });
+                                          await _loadValhallaStatusAndQueue();
+                                        } catch (e) {
+                                          if (mounted) setState(() => _statusMessage = 'Error stopping Valhalla: $e');
+                                        }
+                                      },
+                                    ),
                                   IconButton(
                                     icon: const Icon(Icons.refresh, size: 18),
                                     tooltip: 'Refresh Valhalla status & queue',
