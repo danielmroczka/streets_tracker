@@ -1026,6 +1026,56 @@ class _AdminPageState extends State<AdminPage> {
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.white60),
                                 ),
                               ],
+                              if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS') ...[
+                                const SizedBox(height: 8),
+                                Builder(builder: (_) {
+                                  final logLower = _valhallaLogs.toLowerCase();
+                                  double pct = 0.08;
+                                  String stage = 'Downloading / preparing PBF';
+                                  if (logLower.contains('hierarchybuilder') || logLower.contains('creating shortcuts')) {
+                                    pct = 0.92;
+                                    stage = 'Building hierarchy & shortcuts';
+                                  } else if (logLower.contains('enhancing local graph')) {
+                                    pct = 0.80;
+                                    stage = 'Enhancing graph';
+                                  } else if (logLower.contains('building ') && logLower.contains(' tiles')) {
+                                    pct = 0.65;
+                                    stage = 'Building routing tiles';
+                                  } else if (logLower.contains('parsing nodes')) {
+                                    pct = 0.50;
+                                    stage = 'Parsing OSM nodes';
+                                  } else if (logLower.contains('parsing relations') || logLower.contains('turn restrictions')) {
+                                    pct = 0.35;
+                                    stage = 'Parsing relations';
+                                  } else if (logLower.contains('parsing ways')) {
+                                    pct = 0.20;
+                                    stage = 'Parsing OSM ways';
+                                  }
+                                  final tsRaw = (_valhallaStatus['startedAt'] ?? _valhallaStatus['updatedAt'])?.toString();
+                                  final startedDt = tsRaw != null ? DateTime.tryParse(tsRaw) : null;
+                                  final elapsedMin = startedDt != null
+                                      ? DateTime.now().toUtc().difference(startedDt.toUtc()).inMinutes.clamp(0, 999)
+                                      : null;
+                                  final etaMin = (elapsedMin != null && pct > 0.1 && elapsedMin > 0)
+                                      ? ((elapsedMin / pct) - elapsedMin).round().clamp(1, 999)
+                                      : null;
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      LinearProgressIndicator(value: pct, minHeight: 6, borderRadius: BorderRadius.circular(3)),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        [
+                                          'Stage: $stage (~${(pct * 100).round()}%)',
+                                          if (elapsedMin != null) 'Elapsed: ${elapsedMin}m',
+                                          if (etaMin != null) 'ETA: ~${etaMin}m',
+                                        ].join(' • '),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.lightBlueAccent),
+                                      ),
+                                    ],
+                                  );
+                                }),
+                              ],
                               if (_valhallaLogs.trim().isNotEmpty) ...[
                                 const SizedBox(height: 8),
                                 Container(
