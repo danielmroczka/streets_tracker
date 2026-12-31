@@ -12,7 +12,23 @@ object OsmWalkableFilter {
         "trunk_link"
     )
 
-    private val deniedAccess = setOf("private", "no")
+    private val nonStreetHighways = setOf(
+        "construction",
+        "proposed",
+        "raceway",
+        "escape",
+        "bus_guideway"
+    )
+
+    private val excludedServiceTypes = setOf(
+        "parking_aisle",
+        "driveway",
+        "drive-through",
+        "alley",
+        "emergency_access"
+    )
+
+    private val deniedAccess = setOf("private", "no", "customers", "delivery", "restricted")
     private val allowedFootOverrides = setOf("yes", "designated", "permissive")
     private val sidewalkValues = setOf("both", "left", "right", "yes", "separate")
 
@@ -21,13 +37,16 @@ object OsmWalkableFilter {
         val foot = tags["foot"]?.trim()?.lowercase()
         val access = tags["access"]?.trim()?.lowercase()
         val sidewalk = tags["sidewalk"]?.trim()?.lowercase()
+        val service = tags["service"]?.trim()?.lowercase()
 
+        if (highway in nonStreetHighways) return false
         if (foot in deniedAccess) return false
 
         val hasExplicitFoot = foot in allowedFootOverrides
         val hasSidewalk = sidewalk in sidewalkValues
 
         if (highway in motorwaysAndTrunks && !hasExplicitFoot && !hasSidewalk) return false
+        if (highway == "service" && service in excludedServiceTypes && !hasExplicitFoot) return false
         if (access in deniedAccess && !hasExplicitFoot) return false
 
         return true

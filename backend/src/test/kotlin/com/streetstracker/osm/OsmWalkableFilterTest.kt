@@ -21,4 +21,16 @@ class OsmWalkableFilterTest {
         assertTrue(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "service", "access" to "private", "foot" to "permissive")))
         assertTrue(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "residential")))
     }
+
+    @Test
+    fun `excludes CityStrides-ineligible service roads, restricted access, and non-street highways`() {
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "service", "service" to "parking_aisle")))
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "service", "service" to "driveway")))
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "service", "service" to "alley")))
+        assertTrue(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "service", "service" to "alley", "foot" to "yes")))
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "residential", "access" to "customers")))
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "residential", "access" to "delivery")))
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "construction")))
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "proposed")))
+    }
 }
