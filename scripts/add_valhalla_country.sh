@@ -70,11 +70,12 @@ cd "${ROOT_DIR}"
 docker compose stop valhalla || true
 docker compose rm -f valhalla || true
 
-VOL_NAME="$(docker volume ls -q | grep valhalla_tiles || true)"
-if [ -n "${VOL_NAME}" ]; then
-  echo "Removing old Valhalla tiles volume: ${VOL_NAME}"
-  docker volume rm "${VOL_NAME}"
-fi
+docker volume ls -q | grep valhalla_tiles | while read -r vol; do
+  if [ -n "${vol}" ]; then
+    echo "Removing old Valhalla tiles volume: ${vol}"
+    docker volume rm "${vol}" || true
+  fi
+done
 
 # Create the volume and seed it with matching local PBF files to avoid re-downloading from Geofabrik
 docker compose create valhalla
