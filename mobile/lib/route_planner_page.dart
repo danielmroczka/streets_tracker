@@ -999,6 +999,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         _historyIndex = _routeHistory.length - 1;
       }
       _totalDistanceKm = (data['totalDistanceKm'] as num?)?.toDouble();
+      if (mounted && MediaQuery.of(context).size.width < 840) {
+        _showControls = false;
+      }
       _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
       _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
       _deadEndReturnKm = (data['deadEndReturnKm'] as num?)?.toDouble();
@@ -1168,6 +1171,9 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         setState(() {
           _totalDistanceKm = (data['totalDistanceKm'] as num?)?.toDouble();
+      if (mounted && MediaQuery.of(context).size.width < 840) {
+        _showControls = false;
+      }
           _newCoverageKm = (data['newCoverageKm'] as num?)?.toDouble();
           _repetitionKm = (data['repetitionKm'] as num?)?.toDouble();
           _deadEndReturnKm = (data['deadEndReturnKm'] as num?)?.toDouble();
