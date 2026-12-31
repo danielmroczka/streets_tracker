@@ -69,13 +69,29 @@ fi
 cd "${ROOT_DIR}"
 docker compose stop valhalla || true
 docker compose rm -f valhalla || true
-docker stop streets_tracker_valhalla || true
-docker rm -f streets_tracker_valhalla || true
 
 VOL_NAME="$(docker volume ls -q | grep valhalla_tiles || true)"
 if [ -n "${VOL_NAME}" ]; then
   echo "Removing old Valhalla tiles volume: ${VOL_NAME}"
   docker volume rm "${VOL_NAME}"
+fi
+
+# Create the volume and seed it with matching local PBF files to avoid re-downloading from Geofabrik
+docker compose create valhalla
+VOL_NAME="$(docker volume ls -q | grep valhalla_tiles | head -n 1 || true)"
+if [ -n "${VOL_NAME}" ]; then
+  SEED_FILES=""
+  for u in ${UPDATED_URLS}; do
+    fname="$(basename "${u}")"
+    if [ -f "${PBF_DIR}/${fname}" ]; then
+      SEED_FILES="${SEED_FILES} ${fname}"
+    fi
+  done
+  if [ -n "${SEED_FILES}" ]; then
+    echo "Seeding ${VOL_NAME} with local PBF files:${SEED_FILES}"
+    docker run --rm -v "${VOL_NAME}:/custom_files" -v "${PBF_DIR}:/local_pbf:ro" alpine sh -c \
+      "for f in ${SEED_FILES}; do cp -n \"/local_pbf/\$f\" \"/custom_files/\$f\" 2>/dev/null || cp \"/local_pbf/\$f\" \"/custom_files/\$f\"; done"
+  fi
 fi
 
 docker compose up -d valhalla
