@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -290,7 +291,7 @@ class _StreetCheckPageState extends State<StreetCheckPage> {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Street Check'),
+        title: Text(tr('street_check.title')),
         actions: [
           IconButton(
             icon: Icon(_showSidebar ? Icons.view_sidebar : Icons.view_sidebar_outlined),

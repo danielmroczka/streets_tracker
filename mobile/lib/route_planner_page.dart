@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'l10n/app_strings.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -1223,7 +1224,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Route Optimizer'),
+        title: Text(tr('routes.title')),
         actions: [
           if (_totalDistanceKm != null)
             IconButton(
@@ -1720,7 +1721,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.route, size: 17),
-                      label: const Text('Calculate'),
+                      label: Text(tr('routes.calculate')),
                     ),
                     ];
                     if (isSingleRowWide) {

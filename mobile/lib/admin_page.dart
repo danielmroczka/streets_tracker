@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'l10n/app_strings.dart';
 import 'package:http/http.dart' as http;
 
 import 'app_config.dart' show appBuildNumber;
@@ -421,12 +422,12 @@ class _AdminPageState extends State<AdminPage> {
             isScrollable: true,
             tabAlignment: TabAlignment.center,
             tabs: [
-              const Tab(icon: Icon(Icons.task_alt), text: 'Tasks & Logs'),
-              const Tab(icon: Icon(Icons.tune), text: 'Runtime Parameters'),
-              const Tab(icon: Icon(Icons.new_releases_outlined), text: 'Release Notes'),
-              const Tab(icon: Icon(Icons.upload_file), text: 'Batch Import'),
-              const Tab(icon: Icon(Icons.timeline), text: 'Segments'),
-              if (isAdmin) const Tab(icon: Icon(Icons.manage_accounts_outlined), text: 'Users'),
+              Tab(icon: const Icon(Icons.task_alt), text: tr('admin.tab_tasks')),
+              Tab(icon: const Icon(Icons.tune), text: tr('admin.tab_params')),
+              Tab(icon: const Icon(Icons.new_releases_outlined), text: tr('admin.tab_releases')),
+              Tab(icon: const Icon(Icons.upload_file), text: tr('admin.tab_batch')),
+              Tab(icon: const Icon(Icons.timeline), text: tr('admin.tab_segments')),
+              if (isAdmin) Tab(icon: const Icon(Icons.manage_accounts_outlined), text: tr('admin.tab_users')),
             ],
           ),
           actions: [
