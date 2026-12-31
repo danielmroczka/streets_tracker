@@ -92,11 +92,11 @@ class StreetCoverageService(
                 seg.geom,
                 seg.length_m,
                 a.user_id,
-                ST_ClipByBox2D(a.geom, ST_Expand(seg.geom, 0.0005)) AS clipped_geom
+                ST_ClipByBox2D(a.geom, ST_Expand(seg.geom, GREATEST(0.0005, p.dwithin_deg))) AS clipped_geom
             FROM street_segments seg
             CROSS JOIN params p
             JOIN activities a
-              ON a.geom && ST_Expand(seg.geom, 0.0005)
+              ON a.geom && ST_Expand(seg.geom, GREATEST(0.0005, p.dwithin_deg))
              AND ST_DWithin(seg.geom, a.geom, p.dwithin_deg)
              AND ${FOOT_ACTIVITY_TYPES_SQL.replace("act.", "a.")}
             $whereClause
