@@ -89,7 +89,7 @@ services:
     restart: unless-stopped
     working_dir: /workspace
     volumes:
-      - ./scripts:/workspace/scripts:ro
+      - ./scripts:/workspace/scripts
       - ./backend/data/pbf:/workspace/backend/data/pbf
       - ./docker-compose.yml:/workspace/docker-compose.yml:ro
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:z
