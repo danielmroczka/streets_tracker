@@ -1038,19 +1038,43 @@ class _AdminPageState extends State<AdminPage> {
                                         p.status == 'update_available' ||
                                         (p.progressMessage?.toLowerCase().contains('update available') ?? false)) ...[
                                       const SizedBox(width: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.orange.withValues(alpha: 0.2),
-                                          border: Border.all(color: Colors.orange),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: const Text(
-                                          'UPDATE AVAILABLE',
-                                          style: TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.orange,
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(10),
+                                        onTap: () async {
+                                          setState(() => _statusMessage = 'Updating PBF for ${p.country}...');
+                                          try {
+                                            final res = await http.post(
+                                              Uri.parse('${widget.apiBaseUrl}/admin/pbf/download?country=${Uri.encodeQueryComponent(p.country)}'),
+                                              headers: AuthState.authHeaders(),
+                                            );
+                                            if (!mounted) return;
+                                            if (res.statusCode == 200) {
+                                              setState(() {
+                                                _outdatedPbfCountries.remove(p.country);
+                                                _statusMessage = 'Started PBF update for ${p.country}.';
+                                              });
+                                              await _loadTasks();
+                                            } else {
+                                              setState(() => _statusMessage = 'PBF update failed for ${p.country} (HTTP ${res.statusCode}).');
+                                            }
+                                          } catch (e) {
+                                            if (mounted) setState(() => _statusMessage = 'Error updating PBF: $e');
+                                          }
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.orange.withValues(alpha: 0.2),
+                                            border: Border.all(color: Colors.orange),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: const Text(
+                                            'UPDATE AVAILABLE ↻',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.orange,
+                                            ),
                                           ),
                                         ),
                                       ),
