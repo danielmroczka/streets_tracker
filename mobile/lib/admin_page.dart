@@ -423,7 +423,7 @@ class _AdminPageState extends State<AdminPage> {
         AuthState.currentUser.value?.id == 1;
 
     return DefaultTabController(
-      length: isAdmin ? 6 : 5,
+      length: isAdmin ? 7 : 6,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Admin Panel'),
@@ -432,6 +432,7 @@ class _AdminPageState extends State<AdminPage> {
             tabAlignment: TabAlignment.center,
             tabs: [
               Tab(icon: const Icon(Icons.task_alt), text: tr('admin.tab_tasks')),
+              const Tab(icon: Icon(Icons.public), text: 'Geofabrik'),
               Tab(icon: const Icon(Icons.tune), text: tr('admin.tab_params')),
               Tab(icon: const Icon(Icons.new_releases_outlined), text: tr('admin.tab_releases')),
               Tab(icon: const Icon(Icons.upload_file), text: tr('admin.tab_batch')),
@@ -883,6 +884,11 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                   ),
                 ],
+                    ],
+                  ),
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
                 if (_pbfCountries.isNotEmpty) ...[
                   const SizedBox(height: 24),
                   Padding(
