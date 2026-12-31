@@ -75,49 +75,74 @@ class StreetCoverageService(
             "LOWER(TRIM(COALESCE(act.activity_type, ''))) IN ('walk', 'walking', 'run', 'running', 'hike', 'hiking', 'trail_run', 'trail run', 'trailrun', 'virtualrun')"
     }
 
+    /**
+     * Node-based coverage calculation (CityStrides-style) using true-meter geography distance.
+     * Immune to PostGIS TopologyException and avoids expensive polygon ST_Buffer/ST_UnaryUnion/ST_Intersection.
+     */
     private fun buildCoverageUpsertSql(whereClause: String): String = """
+        WITH params AS (
+            SELECT
+                LEAST(50.0, GREATEST(10.0, ? * 74500.0)) AS radius_m,
+                (? >= 0) AS _unused_quad_segs,
+                ? AS dwithin_deg
+        ),
+        seg_candidates AS (
+            SELECT
+                seg.id AS segment_id,
+                seg.geom,
+                seg.length_m,
+                a.user_id,
+                ST_ClipByBox2D(a.geom, ST_Expand(seg.geom, 0.0005)) AS clipped_geom
+            FROM street_segments seg
+            CROSS JOIN params p
+            JOIN activities a
+              ON a.geom && ST_Expand(seg.geom, 0.0005)
+             AND ST_DWithin(seg.geom, a.geom, p.dwithin_deg)
+             AND ${FOOT_ACTIVITY_TYPES_SQL.replace("act.", "a.")}
+            $whereClause
+        ),
+        seg_users AS (
+            SELECT DISTINCT segment_id, geom, length_m, user_id
+            FROM seg_candidates
+        ),
+        sampled_hits AS (
+            SELECT
+                su.user_id,
+                su.segment_id,
+                su.geom,
+                COUNT(*)::double precision AS total_pts,
+                COUNT(*) FILTER (
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM seg_candidates sc, params p
+                        WHERE sc.segment_id = su.segment_id
+                          AND sc.user_id = su.user_id
+                          AND ST_DWithin(
+                              ST_LineInterpolatePoint(su.geom, gs.i::double precision / GREATEST(1, gs.max_i))::geography,
+                              sc.clipped_geom::geography,
+                              p.radius_m
+                          )
+                    )
+                )::double precision AS hit_pts
+            FROM seg_users su
+            CROSS JOIN LATERAL (
+                SELECT
+                    generate_series(0, GREATEST(1, LEAST(100, CEIL(COALESCE(su.length_m, 10.0) / 5.0)::int))) AS i,
+                    GREATEST(1, LEAST(100, CEIL(COALESCE(su.length_m, 10.0) / 5.0)::int)) AS max_i
+            ) gs
+            GROUP BY su.user_id, su.segment_id, su.geom
+        )
         INSERT INTO street_coverage (user_id, segment_id, covered_ratio, covered_geom, updated_at)
         SELECT
-            buffered.user_id,
-            seg.id AS segment_id,
-            LEAST(1.0, COALESCE(ST_Length(inter.geom::geography), 0.0) / NULLIF(seg.length_m, 0.0)) AS covered_ratio,
-            ST_Multi(inter.geom) AS covered_geom,
+            user_id,
+            segment_id,
+            LEAST(1.0, hit_pts / NULLIF(total_pts, 0.0)) AS covered_ratio,
+            CASE
+                WHEN (hit_pts / NULLIF(total_pts, 0.0)) >= $COMPLETION_THRESHOLD THEN ST_Multi(geom)
+                ELSE NULL
+            END AS covered_geom,
             NOW()
-        FROM street_segments seg
-        JOIN LATERAL (
-            SELECT
-                act.user_id,
-                ST_UnaryUnion(
-                    ST_Collect(
-                        ST_Buffer(
-                            ST_MakeValid(
-                                ST_Simplify(
-                                    act.clipped_geom,
-                                    0.00003
-                                )
-                            ),
-                            ?,
-                            LEAST(?, 3)
-                        )
-                    )
-                ) AS union_geom
-            FROM (
-                SELECT
-                    a.user_id,
-                    ST_ClipByBox2D(a.geom, ST_Expand(seg.geom, 0.0004)) AS clipped_geom,
-                    ROW_NUMBER() OVER (PARTITION BY a.user_id ORDER BY a.started_at DESC NULLS LAST) AS rn
-                FROM activities a
-                WHERE a.geom && ST_Expand(seg.geom, 0.0004)
-                  AND ST_DWithin(seg.geom, a.geom, ?)
-                  AND ${FOOT_ACTIVITY_TYPES_SQL.replace("act.", "a.")}
-            ) act
-            WHERE act.rn <= 25
-            GROUP BY act.user_id
-        ) buffered ON buffered.union_geom IS NOT NULL
-        CROSS JOIN LATERAL (
-            SELECT ST_CollectionExtract(ST_Intersection(seg.geom, buffered.union_geom), 2) AS geom
-        ) inter
-        $whereClause
+        FROM sampled_hits
         ON CONFLICT (user_id, segment_id) DO UPDATE SET
             covered_ratio = EXCLUDED.covered_ratio,
             covered_geom = EXCLUDED.covered_geom,
