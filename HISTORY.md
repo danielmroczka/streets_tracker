@@ -118,6 +118,24 @@ All changes to requirements, scope, or architecture are recorded here chronologi
   - Throttled concurrent `ActivitiesPage` mini-map `/track` requests (max 4 in-flight) and added `Release Notes` tab in `AdminPage`.
 - **Mobile Install & Self-Update (`AppVersionController.kt`, `AppVersionControllerTest.kt`, `manifest.json`, `AndroidManifest.xml`, `main.dart`, `admin_page.dart`):**
   - Added `/api/v1/app/version` and `/api/v1/app/android/latest.apk` endpoints for version checking and self-hosted Android APK updates (`./data/releases/streets-tracker-latest.apk`).
+
+## 2026-12-31 — Node-Based Coverage Engine, User Isolation Fixes, Mobile UX & Admin Tooling
+- **Coverage Engine (`StreetCoverageService.kt`):**
+  - Replaced polygon-based `ST_Buffer` / `ST_UnaryUnion` / `ST_Intersection` in `buildCoverageUpsertSql` with a CityStrides-style node-based engine (`ST_LineInterpolatePoint` every ~5 m + true-meter `ST_DWithin(::geography, radius_m)`), eliminating `TopologyException` and scaling recalculation to ~924 seg/s.
+  - Added adaptive deferred chunk splitting on `I/O error` and closed connections (`f60c1e1`), live deferred progress reporting in `currentRecalcCity` (`5cb50ae`), lower `ROW_NUMBER()` cap (`25`) and `20s` timeout for multi-segment deferred chunks (`def5cb0`).
+  - **Review notes:** `radius_m` currently converts `bufferDeg * 74500.0` clamped to `[10, 50] m`; `covered_geom` stores `ST_Multi(geom)` when `ratio >= 0.99` and `NULL` otherwise; `dwithin_deg` is capped at `ST_Expand(..., 0.0005)` so values above `0.0005` should be kept in sync in future work.
+- **Multi-User Isolation (`StreetCoverageService.kt`):**
+  - Removed the `if (userId != 1L)` bypass in `getCityCoverageSummaries` (`9b34a0b`) that caused `user_id = 1` to read the mixed `city_coverage_summary` MV (`602` vs `635` in Kraków).
+  - Scoped `getCityDetails` (`5b2d509`), `getCurrentStreet`, `getNearbyStreets`, `getAlmostFinishedStreets` (`1c1c2f5`), `getStreetGeometry`, and `getCityStreetGeometry` (`802bf84`) strictly by `user_id`.
+- **OSM Walkable Filter (`OsmWalkableFilter.kt`, `OsmWalkableFilterTest.kt`):**
+  - Tightened filter to exclude CityStrides-ineligible `service` types (`parking_aisle`, `driveway`, `drive-through`, `alley`, `emergency_access`), restricted `access` (`customers`, `delivery`, `restricted`), and non-street highways (`construction`, `proposed`, `raceway`, `escape`, `bus_guideway`) (`93ebd73`).
+- **Admin, Mobile UX & i18n (`mobile/`, `scripts/`):**
+  - Added live Valhalla build status & deduplicated queue card with `Clear all` in `AdminPage` (`5c651e2`, `1ea0b22`).
+  - Added live meters hint for `Recalc Buffer Degrees` and `Recalc DWithin Degrees` (`5b98d01`).
+  - Added `scripts/build_and_upload_apk.sh` for fast local APK builds deployed via `scp` (`8e97f73`).
+  - Auto-collapsed `RoutePlannerPage` controls on mobile after calculating routes (`a3f33fa`) and made the bottom summary card collapsible (`4dd2484`).
+  - Added `currentCity` and `#currentSegmentId` to the `CitiesPage` recalculation banner (`1c54bdf`).
+  - Localized remaining main screen titles, `Calculate`, and `AdminPage` tabs (`48b8149`).
   - Updated PWA `manifest.json` (`Streets Tracker`, standalone, Sky Blue/Slate colors) and Android `AndroidManifest.xml` (`INTERNET`, `REQUEST_INSTALL_PACKAGES`).
   - Added startup update banner in `HomeShell` (Reload on Web / Download APK on Android) and a `Mobile Install & Updates` card in `AdminPage` -> `Release Notes`.
 - **Local-Area Concentric Routing & Customizable Map Colors (`RouteOptimizerService.kt`, `RouteOptimizerServiceTest.kt`, `map_colors.dart`, `admin_page.dart`, `route_planner_page.dart`):**
