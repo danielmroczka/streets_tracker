@@ -69,6 +69,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
   String _pickMode = 'start';
   String _optimizeMode = 'complete';
   bool _showControls = true;
+  bool _reportExpanded = true;
   bool _showReport = true;
   bool _showWalkedRoads = false;
   bool _loading = false;
@@ -2433,10 +2434,23 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  '${(_totalDistanceKm ?? 0).toStringAsFixed(2)} km  •  New: ${(_newCoverageKm ?? 0).toStringAsFixed(2)} km',
-                                  style: Theme.of(context).textTheme.titleSmall,
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${(_totalDistanceKm ?? 0).toStringAsFixed(2)} km  •  New: ${(_newCoverageKm ?? 0).toStringAsFixed(2)} km',
+                                        style: Theme.of(context).textTheme.titleSmall,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: Icon(_reportExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up, size: 20),
+                                      tooltip: _reportExpanded ? 'Collapse summary' : 'Expand summary',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => setState(() => _reportExpanded = !_reportExpanded),
+                                    ),
+                                  ],
                                 ),
+                                if (_reportExpanded) ...[
                                 Text(
                                   ((_deadEndReturnKm ?? 0) > 0)
                                       ? 'Repeat: ${(_repetitionKm ?? 0).toStringAsFixed(2)} km  •  Dead-end: ${(_deadEndReturnKm ?? 0).toStringAsFixed(2)} km  •  ${((_newCoverageRatio ?? 0) * 100).toStringAsFixed(1)}% new'
@@ -2480,6 +2494,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                   ),
                                 if (_roadTypeBreakdown.isNotEmpty)
                                   _buildRoadTypeBreakdown(context),
+                                ],
                                 if (_routeHistory.length > 1) ...[
                                   const SizedBox(height: 8),
                                   DropdownButtonFormField<int>(
