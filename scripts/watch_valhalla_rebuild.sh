@@ -65,8 +65,29 @@ echo "[$(date -Is)] Starting Valhalla rebuild for ${COUNTRY:-unknown}: $URL (que
 
 chmod +x "$REPO_DIR/scripts/add_valhalla_country.sh"
 if "$REPO_DIR/scripts/add_valhalla_country.sh" "$URL" >> "$LOG_FILE" 2>&1; then
-  echo "[$(date -Is)] Completed Valhalla rebuild for ${COUNTRY:-unknown}" >> "$LOG_FILE"
-  write_status "COMPLETED" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING"
+  STOP_FILE="$PBF_DIR/valhalla_stop_request"
+  echo "[$(date -Is)] Waiting for streets_tracker_valhalla to finish building tiles and become healthy..." >> "$LOG_FILE"
+  while true; do
+    if [[ -f "$STOP_FILE" ]]; then
+      rm -f "$STOP_FILE"
+      docker stop streets_tracker_valhalla >/dev/null 2>&1 || true
+      echo "[$(date -Is)] Valhalla rebuild stopped by user request" >> "$LOG_FILE"
+      write_status "IDLE" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING"
+      exit 0
+    fi
+    HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' streets_tracker_valhalla 2>/dev/null || echo 'missing')"
+    if [[ "$HEALTH" == "healthy" ]]; then
+      echo "[$(date -Is)] Completed Valhalla rebuild for ${COUNTRY:-unknown} (container healthy)" >> "$LOG_FILE"
+      write_status "COMPLETED" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING"
+      break
+    elif [[ "$HEALTH" == "exited" || "$HEALTH" == "dead" || "$HEALTH" == "missing" ]]; then
+      echo "[$(date -Is)] FAILED Valhalla rebuild for ${COUNTRY:-unknown} (container state=$HEALTH)" >> "$LOG_FILE"
+      write_status "FAILED" "${COUNTRY:-unknown}" "$URL" 1 "$REMAINING"
+      exit 1
+    fi
+    docker logs --tail 40 streets_tracker_valhalla > "$PBF_DIR/valhalla_build.log" 2>&1 || true
+    sleep 10
+  done
 else
   RC=$?
   echo "[$(date -Is)] FAILED Valhalla rebuild for ${COUNTRY:-unknown} (exit=$RC)" >> "$LOG_FILE"

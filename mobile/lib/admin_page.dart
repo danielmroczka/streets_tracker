@@ -32,6 +32,7 @@ class _AdminPageState extends State<AdminPage> {
   Map<String, dynamic> _valhallaStatus = const {'state': 'IDLE', 'queuedCount': 0};
   List<Map<String, dynamic>> _valhallaQueue = const [];
   String _valhallaLogs = '';
+  String _pbfFilter = 'all';
 
   // Task state
   bool _recalcRunning = false;
@@ -1160,6 +1161,28 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                   ),
                   const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: Text('All (${_pbfCountries.length})'),
+                        selected: _pbfFilter == 'all',
+                        onSelected: (_) => setState(() => _pbfFilter = 'all'),
+                      ),
+                      ChoiceChip(
+                        label: Text('Downloaded (${_pbfCountries.where((p) => p.downloaded).length})'),
+                        selected: _pbfFilter == 'downloaded',
+                        onSelected: (_) => setState(() => _pbfFilter = 'downloaded'),
+                      ),
+                      ChoiceChip(
+                        label: Text('Needs update (${_pbfCountries.where((p) => _outdatedPbfCountries.contains(p.country) || p.status == 'update_available' || (p.progressMessage?.toLowerCase().contains('update available') ?? false)).length})'),
+                        selected: _pbfFilter == 'updates',
+                        onSelected: (_) => setState(() => _pbfFilter = 'updates'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ConstrainedBox(
@@ -1167,7 +1190,15 @@ class _AdminPageState extends State<AdminPage> {
                       child: Card(
                         child: Column(
                           children: [
-                            for (final p in _pbfCountries)
+                            for (final p in _pbfCountries.where((p) {
+                              if (_pbfFilter == 'downloaded') return p.downloaded;
+                              if (_pbfFilter == 'updates') {
+                                return _outdatedPbfCountries.contains(p.country) ||
+                                    p.status == 'update_available' ||
+                                    (p.progressMessage?.toLowerCase().contains('update available') ?? false);
+                              }
+                              return true;
+                            }))
                               ListTile(
                                 dense: true,
                                 title: Row(
