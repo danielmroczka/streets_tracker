@@ -790,6 +790,10 @@ class StreetCoverageService(
             SELECT
                 s.name,
                 CASE WHEN SUM(seg.length_m) > 0
+                    THEN LEAST(1.0, SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m))
+                    ELSE 0.0
+                END AS ratio,
+                CASE WHEN SUM(seg.length_m) > 0
                     THEN LEAST(100, ROUND((SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) * 100)::int)
                     ELSE 0
                 END AS pct,
@@ -797,10 +801,10 @@ class StreetCoverageService(
                 COALESCE(SUM(seg.length_m), 0.0) / 1000.0 AS total_km
             FROM streets s
             JOIN street_segments seg ON seg.street_id = s.id
-            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
-            WHERE s.city_id = ?
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
+            WHERE s.city_id = ? AND COALESCE(s.excluded, FALSE) = FALSE
             GROUP BY s.id, s.name
-            ORDER BY pct DESC, s.name ASC
+            ORDER BY ratio DESC, s.name ASC
         """.trimIndent()
 
         val completed = mutableListOf<String>()
@@ -809,21 +813,22 @@ class StreetCoverageService(
         val unwalked = mutableListOf<String>()
         jdbcTemplate.query(streetsSql, { rs ->
             val name = rs.getString("name") ?: ""
+            val ratio = rs.getDouble("ratio")
             val pct = rs.getInt("pct")
             if (name.isNotBlank()) {
                 when {
-                    pct >= 100 -> {
+                    ratio >= COMPLETION_THRESHOLD -> {
                         completed.add(name)
                         completedInfo.add(
                             CityStreetProgressDto(
                                 name = name,
-                                coveredPercent = pct,
+                                coveredPercent = 100,
                                 coveredKm = rs.getDouble("covered_km"),
                                 totalKm = rs.getDouble("total_km")
                             )
                         )
                     }
-                    pct > 0 -> inProgress.add(
+                    ratio > 0.0 -> inProgress.add(
                         CityStreetProgressDto(
                             name = name,
                             coveredPercent = pct,
@@ -834,7 +839,7 @@ class StreetCoverageService(
                     else -> unwalked.add(name)
                 }
             }
-        }, cityId)
+        }, userId, cityId)
 
         val activitiesSql = """
             WITH city_box AS (
