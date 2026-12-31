@@ -1038,9 +1038,21 @@ class _AdminPageState extends State<AdminPage> {
                                   ),
                                   child: SingleChildScrollView(
                                     reverse: true,
-                                    child: SelectableText(
-                                      _valhallaLogs,
-                                      style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: Colors.white70),
+                                    child: SelectableText.rich(
+                                      TextSpan(
+                                        style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, height: 1.35),
+                                        children: _valhallaLogs.split('\n').map((rawLine) {
+                                          final clean = rawLine.replaceAll(RegExp(r'\x1b\[[0-9;]*m|\[[0-9;]+m'), '');
+                                          final color = clean.contains('[ERROR]') || clean.contains('FAILED')
+                                              ? Colors.redAccent
+                                              : clean.contains('[WARN]')
+                                                  ? Colors.amberAccent
+                                                  : clean.contains('[INFO]')
+                                                      ? Colors.greenAccent
+                                                      : Colors.white70;
+                                          return TextSpan(text: '$clean\n', style: TextStyle(color: color));
+                                        }).toList(),
+                                      ),
                                     ),
                                   ),
                                 ),
