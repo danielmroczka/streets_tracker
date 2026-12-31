@@ -31,6 +31,7 @@ class _AdminPageState extends State<AdminPage> {
   final Map<String, String> _valhallaRebuiltDates = {};
   Map<String, dynamic> _valhallaStatus = const {'state': 'IDLE', 'queuedCount': 0};
   List<Map<String, dynamic>> _valhallaQueue = const [];
+  String _valhallaLogs = '';
 
   // Task state
   bool _recalcRunning = false;
@@ -224,6 +225,10 @@ class _AdminPageState extends State<AdminPage> {
         Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-queue'),
         headers: AuthState.authHeaders(),
       );
+      final logsRes = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-logs'),
+        headers: AuthState.authHeaders(),
+      );
       if (!mounted) return;
       setState(() {
         if (statusRes.statusCode == 200) {
@@ -231,6 +236,9 @@ class _AdminPageState extends State<AdminPage> {
         }
         if (queueRes.statusCode == 200) {
           _valhallaQueue = (jsonDecode(queueRes.body) as List<dynamic>).cast<Map<String, dynamic>>();
+        }
+        if (logsRes.statusCode == 200) {
+          _valhallaLogs = (jsonDecode(logsRes.body) as Map<String, dynamic>)['logs']?.toString() ?? '';
         }
       });
     } catch (_) {
@@ -988,6 +996,25 @@ class _AdminPageState extends State<AdminPage> {
                                     if (_valhallaStatus['queuedCount'] != null) 'Queued: ${_valhallaStatus['queuedCount']}',
                                   ].join(' • '),
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.white60),
+                                ),
+                              ],
+                              if (_valhallaLogs.trim().isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  constraints: const BoxConstraints(maxHeight: 160),
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: SingleChildScrollView(
+                                    reverse: true,
+                                    child: SelectableText(
+                                      _valhallaLogs,
+                                      style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: Colors.white70),
+                                    ),
+                                  ),
                                 ),
                               ],
                               if (_valhallaQueue.isNotEmpty) ...[
