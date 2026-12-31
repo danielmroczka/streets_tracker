@@ -344,6 +344,13 @@ class _CitiesPageState extends State<CitiesPage> {
             final total = (data['totalSegments'] as num?)?.toInt() ?? 0;
             final processed = (data['processedSegments'] as num?)?.toInt() ?? 0;
             final updated = (data['updatedSegments'] as num?)?.toInt() ?? 0;
+            final currentCity = data['currentCity']?.toString().trim();
+            final currentSegmentId = (data['currentSegmentId'] as num?)?.toInt();
+            final locationSuffix = [
+              if (currentCity != null && currentCity.isNotEmpty) currentCity,
+              if (currentSegmentId != null) '#$currentSegmentId',
+            ].join(' ');
+            final locTag = locationSuffix.isNotEmpty ? ' • $locationSuffix' : '';
             if (!mounted) return;
             setState(() {
               _recalcProgress = total > 0 ? processed / total : null;
@@ -352,7 +359,7 @@ class _CitiesPageState extends State<CitiesPage> {
               } else if (processed == 0) {
                 final elapsedSec = DateTime.now().difference(recalcStartedAt).inSeconds;
                 _statusMessage =
-                    'Matching GPS tracks to street segments ($total total, ${elapsedSec}s elapsed, calculating ETA...)';
+                    'Matching GPS tracks to street segments ($total total, ${elapsedSec}s elapsed, calculating ETA...)$locTag';
               } else {
                 final elapsedSec =
                     DateTime.now().difference(recalcStartedAt).inMilliseconds / 1000.0;
@@ -363,7 +370,7 @@ class _CitiesPageState extends State<CitiesPage> {
                     : '${remainingSec}s';
                 final pct = total > 0 ? (processed * 100 / total).toStringAsFixed(1) : '0.0';
                 _statusMessage =
-                    'Matching GPS tracks: $processed/$total ($pct%, $updated updated) • ${rate.toStringAsFixed(0)} seg/s • ETA ~$etaText';
+                    'Matching GPS tracks: $processed/$total ($pct%, $updated updated) • ${rate.toStringAsFixed(0)} seg/s • ETA ~$etaText$locTag';
               }
             });
             if (!running) {
