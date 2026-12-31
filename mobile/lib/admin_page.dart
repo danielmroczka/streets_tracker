@@ -935,7 +935,7 @@ class _AdminPageState extends State<AdminPage> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: (_valhallaStatus['state'] == 'RUNNING'
+                                      color: ((_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
                                               ? Colors.blue
                                               : _valhallaStatus['state'] == 'FAILED'
                                                   ? Colors.red
@@ -950,6 +950,14 @@ class _AdminPageState extends State<AdminPage> {
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                                     ),
                                   ),
+                                  if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS') ...[
+                                    const SizedBox(width: 8),
+                                    const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                  ],
                                   const Spacer(),
                                   IconButton(
                                     icon: const Icon(Icons.refresh, size: 18),
@@ -959,14 +967,27 @@ class _AdminPageState extends State<AdminPage> {
                                 ],
                               ),
                               if ((_valhallaStatus['country']?.toString().isNotEmpty ?? false) ||
-                                  (_valhallaStatus['message']?.toString().isNotEmpty ?? false)) ...[
+                                  (_valhallaStatus['message']?.toString().isNotEmpty ?? false) ||
+                                  (_valhallaStatus['error']?.toString().isNotEmpty ?? false)) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   [
                                     if (_valhallaStatus['country'] != null) 'Country: ${_valhallaStatus['country']}',
                                     if (_valhallaStatus['message'] != null) '${_valhallaStatus['message']}',
+                                    if (_valhallaStatus['error'] != null) 'Error: ${_valhallaStatus['error']}',
                                   ].join(' — '),
                                   style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                              if (_valhallaStatus['startedAt'] != null || _valhallaStatus['updatedAt'] != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  [
+                                    if (_valhallaStatus['startedAt'] != null) 'Started: ${_valhallaStatus['startedAt'].toString().replaceFirst('T', ' ').split('.').first}',
+                                    if (_valhallaStatus['updatedAt'] != null) 'Updated: ${_valhallaStatus['updatedAt'].toString().replaceFirst('T', ' ').split('.').first}',
+                                    if (_valhallaStatus['queuedCount'] != null) 'Queued: ${_valhallaStatus['queuedCount']}',
+                                  ].join(' • '),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.white60),
                                 ),
                               ],
                               if (_valhallaQueue.isNotEmpty) ...[
