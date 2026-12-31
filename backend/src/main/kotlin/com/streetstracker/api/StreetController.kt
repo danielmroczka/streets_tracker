@@ -77,7 +77,7 @@ class StreetController(
 
     private val cityCoverageCache = java.util.concurrent.ConcurrentHashMap<Long, CacheEntry<List<CityCoverageDto>>>()
     private val cityTracksCache = java.util.concurrent.ConcurrentHashMap<String, CacheEntry<List<List<TrackPoint>>>>()
-    private val coverageCacheTtlMs = 30_000L
+    private val coverageCacheTtlMs = 300_000L
     private val tracksCacheTtlMs = 60_000L
 
     private fun invalidateCoverageCaches() {

@@ -535,7 +535,11 @@ class ActivityService(
     fun getActivityStreets(id: Long): List<StreetCoverageDto> {
         val sql = """
             WITH act AS (
-                SELECT geom FROM activities WHERE id = ?
+                SELECT
+                    geom,
+                    ST_Buffer(geom::geography, 35.0)::geometry AS buf_geom
+                FROM activities
+                WHERE id = ?
             ),
             matched AS (
                 SELECT
@@ -549,7 +553,7 @@ class ActivityService(
                             COALESCE(
                                 ST_Length(
                                     ST_CollectionExtract(
-                                        ST_Intersection(seg.geom, ST_Buffer(act.geom::geography, 35.0)::geometry),
+                                        ST_Intersection(seg.geom, act.buf_geom),
                                         2
                                     )::geography
                                 ),
@@ -558,7 +562,9 @@ class ActivityService(
                         )
                     ) AS covered_length_m
                 FROM act
-                JOIN street_segments seg ON ST_DWithin(seg.geom::geography, act.geom::geography, 35.0)
+                JOIN street_segments seg
+                    ON seg.geom && act.buf_geom
+                   AND ST_DWithin(seg.geom::geography, act.geom::geography, 35.0)
                 JOIN streets s ON s.id = seg.street_id
                 GROUP BY s.id, s.name, s.highway, s.total_length_m
             )
