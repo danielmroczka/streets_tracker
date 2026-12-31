@@ -83,6 +83,21 @@ services:
     mem_limit: 4g
     cpu_shares: 256
 
+  valhalla-watcher:
+    image: docker:cli
+    container_name: streets_tracker_valhalla_watcher
+    restart: unless-stopped
+    working_dir: /workspace
+    volumes:
+      - ./scripts:/workspace/scripts:ro
+      - ./backend/data/pbf:/workspace/backend/data/pbf
+      - ./docker-compose.yml:/workspace/docker-compose.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: >
+      sh -c "apk add --no-cache bash jq util-linux coreutils >/dev/null 2>&1 &&
+      exec bash /workspace/scripts/watch_valhalla_rebuild.sh"
+    cpu_shares: 128
+
   prometheus:
     image: prom/prometheus:latest
     container_name: streets_tracker_prometheus
