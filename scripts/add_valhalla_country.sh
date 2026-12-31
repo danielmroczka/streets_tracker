@@ -69,6 +69,8 @@ fi
 cd "${ROOT_DIR}"
 docker compose stop valhalla || true
 docker compose rm -f valhalla || true
+docker stop streets_tracker_valhalla || true
+docker rm -f streets_tracker_valhalla || true
 
 VOL_NAME="$(docker volume ls -q | grep valhalla_tiles || true)"
 if [ -n "${VOL_NAME}" ]; then
