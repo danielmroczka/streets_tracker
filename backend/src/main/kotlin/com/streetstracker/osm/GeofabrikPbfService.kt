@@ -344,9 +344,9 @@ class GeofabrikPbfService(
         return Files.exists(path)
     }
 
-    private fun ensureFilteredPbf(sourcePbf: Path, suffix: String, filterExpr: String): Path {
+    private fun ensureFilteredPbf(sourcePbf: Path, suffix: String, filterExpr: String, force: Boolean = false): Path {
         val filtered = sourcePbf.resolveSibling("${sourcePbf.fileName}.$suffix.osm.pbf")
-        if (Files.exists(filtered) && Files.getLastModifiedTime(filtered) >= Files.getLastModifiedTime(sourcePbf)) {
+        if (!force && Files.exists(filtered) && Files.getLastModifiedTime(filtered) >= Files.getLastModifiedTime(sourcePbf)) {
             return filtered
         }
         val tmp = sourcePbf.resolveSibling("${sourcePbf.fileName}.$suffix.tmp.osm.pbf")
