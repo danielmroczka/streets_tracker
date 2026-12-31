@@ -405,7 +405,7 @@ class StreetCoverageService(
         return RecalculateSummary(updated)
     }
 
-    fun getCurrentStreet(lat: Double, lon: Double): StreetCoverageDto? {
+    fun getCurrentStreet(lat: Double, lon: Double, userId: Long = 1L): StreetCoverageDto? {
         val sql = """
             WITH nearest AS (
                 SELECT seg.street_id,
@@ -425,7 +425,7 @@ class StreetCoverageService(
             FROM nearest n
             JOIN streets s ON s.id = n.street_id
             JOIN street_segments seg ON seg.street_id = s.id
-            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
             GROUP BY s.id, s.name, s.highway, s.total_length_m, n.dist_m
         """.trimIndent()
 
@@ -442,10 +442,10 @@ class StreetCoverageService(
                 coveredRatio = if (total > 0) covered / total else 0.0,
                 distanceToUserM = rs.getDouble("distance_to_user_m")
             )
-        }, lon, lat, lon, lat).firstOrNull()
+        }, lon, lat, lon, lat, userId).firstOrNull()
     }
 
-    fun getNearbyStreets(lat: Double, lon: Double, radiusMeters: Double = 300.0): List<StreetCoverageDto> {
+    fun getNearbyStreets(lat: Double, lon: Double, radiusMeters: Double = 300.0, userId: Long = 1L): List<StreetCoverageDto> {
         val sql = """
             WITH nearby AS (
                 SELECT
@@ -465,7 +465,7 @@ class StreetCoverageService(
             FROM nearby n
             JOIN streets s ON s.id = n.street_id
             JOIN street_segments seg ON seg.street_id = s.id
-            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
             GROUP BY s.id, s.name, s.highway, s.total_length_m, n.distance_to_user_m
             ORDER BY n.distance_to_user_m ASC
         """.trimIndent()
@@ -483,7 +483,7 @@ class StreetCoverageService(
                 coveredRatio = if (total > 0) covered / total else 0.0,
                 distanceToUserM = rs.getDouble("distance_to_user_m")
             )
-        }, lon, lat, lon, lat, radiusMeters)
+        }, lon, lat, lon, lat, radiusMeters, userId)
     }
 
     @Volatile private var cachedCitySummaries: List<CityCoverageDto>? = null
@@ -731,14 +731,15 @@ class StreetCoverageService(
         }
     }
 
-    fun getAlmostFinishedStreets(): List<CityStreetProgressDto> {
+    fun getAlmostFinishedStreets(userId: Long = 1L): List<CityStreetProgressDto> {
         val sql = """
             SELECT
                 s.name,
                 ROUND((SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / NULLIF(SUM(seg.length_m), 0.0)) * 100)::int AS pct
             FROM streets s
             JOIN street_segments seg ON seg.street_id = s.id
-            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id
+            LEFT JOIN street_coverage cov ON cov.segment_id = seg.id AND cov.user_id = ?
+            WHERE COALESCE(s.excluded, FALSE) = FALSE
             GROUP BY s.id, s.name
             HAVING SUM(seg.length_m) > 0
                AND (SUM(seg.length_m * COALESCE(cov.covered_ratio, 0.0)) / SUM(seg.length_m)) >= 0.80
@@ -746,12 +747,12 @@ class StreetCoverageService(
             ORDER BY pct DESC, s.name ASC
             LIMIT 100
         """.trimIndent()
-        return jdbcTemplate.query(sql) { rs, _ ->
+        return jdbcTemplate.query(sql, { rs, _ ->
             CityStreetProgressDto(
                 name = rs.getString("name") ?: "",
                 coveredPercent = rs.getInt("pct")
             )
-        }
+        }, userId)
     }
 
     fun getCityDetails(cityId: Long, userId: Long = 1L): CityDetailsDto {
