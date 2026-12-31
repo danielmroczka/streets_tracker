@@ -82,6 +82,12 @@ services:
       - valhalla_tiles:/custom_files
     mem_limit: 4g
     cpu_shares: 256
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8002/status >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
   valhalla-watcher:
     image: docker:cli
@@ -94,7 +100,7 @@ services:
       - ./docker-compose.yml:/workspace/docker-compose.yml:ro
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:z
     command: >
-      sh -c "apk add --no-cache bash jq util-linux coreutils >/dev/null 2>&1 &&
+      sh -c "set -e; apk add --no-cache bash jq util-linux coreutils;
       (while true; do docker logs --tail 40 streets_tracker_valhalla > /workspace/backend/data/pbf/valhalla_build.log 2>&1 || true; sleep 5; done) &
       exec bash /workspace/scripts/watch_valhalla_rebuild.sh"
     mem_limit: 256m
