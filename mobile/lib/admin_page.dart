@@ -28,6 +28,8 @@ class _AdminPageState extends State<AdminPage> {
   bool _loading = true;
   String? _statusMessage;
   final Map<String, String> _valhallaRebuiltDates = {};
+  Map<String, dynamic> _valhallaStatus = const {'state': 'IDLE', 'queuedCount': 0};
+  List<Map<String, dynamic>> _valhallaQueue = const [];
 
   // Task state
   bool _recalcRunning = false;
@@ -211,6 +213,48 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
+  Future<void> _loadValhallaStatusAndQueue() async {
+    try {
+      final statusRes = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-status'),
+        headers: AuthState.authHeaders(),
+      );
+      final queueRes = await http.get(
+        Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-queue'),
+        headers: AuthState.authHeaders(),
+      );
+      if (!mounted) return;
+      setState(() {
+        if (statusRes.statusCode == 200) {
+          _valhallaStatus = (jsonDecode(statusRes.body) as Map<String, dynamic>);
+        }
+        if (queueRes.statusCode == 200) {
+          _valhallaQueue = (jsonDecode(queueRes.body) as List<dynamic>).cast<Map<String, dynamic>>();
+        }
+      });
+    } catch (_) {
+      // Ignore transient polling errors
+    }
+  }
+
+  Future<void> _removeFromValhallaQueue(String country) async {
+    try {
+      final res = await http.delete(
+        Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-queue?country=${Uri.encodeQueryComponent(country)}'),
+        headers: AuthState.authHeaders(),
+      );
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        setState(() => _statusMessage = 'Removed $country from Valhalla build queue.');
+        await _loadValhallaStatusAndQueue();
+      } else {
+        setState(() => _statusMessage = 'Failed to remove $country from queue (HTTP ${res.statusCode}).');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _statusMessage = 'Error removing $country from queue: $e');
+    }
+  }
+
   Future<void> _loadTasks() async {
     final user = AuthState.currentUser.value;
     if (user != null && user.role.toUpperCase() != 'ADMIN') {
@@ -289,6 +333,7 @@ class _AdminPageState extends State<AdminPage> {
               ? 'Running (${discovery['importedCities'] ?? 0} imported)'
               : 'Idle';
         });
+        unawaited(_loadValhallaStatusAndQueue());
       }
     } catch (_) {}
   }
@@ -867,6 +912,84 @@ class _AdminPageState extends State<AdminPage> {
                       ),
                     ],
                   ),
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Card(
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.route, size: 18),
+                                  const SizedBox(width: 8),
+                                  const Text('Valhalla Build Status', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: (_valhallaStatus['state'] == 'RUNNING'
+                                              ? Colors.blue
+                                              : _valhallaStatus['state'] == 'FAILED'
+                                                  ? Colors.red
+                                                  : _valhallaStatus['state'] == 'COMPLETED'
+                                                      ? Colors.green
+                                                      : Colors.grey)
+                                          .withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '${_valhallaStatus['state'] ?? 'IDLE'}',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  IconButton(
+                                    icon: const Icon(Icons.refresh, size: 18),
+                                    tooltip: 'Refresh Valhalla status & queue',
+                                    onPressed: _loadValhallaStatusAndQueue,
+                                  ),
+                                ],
+                              ),
+                              if ((_valhallaStatus['country']?.toString().isNotEmpty ?? false) ||
+                                  (_valhallaStatus['message']?.toString().isNotEmpty ?? false)) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  [
+                                    if (_valhallaStatus['country'] != null) 'Country: ${_valhallaStatus['country']}',
+                                    if (_valhallaStatus['message'] != null) '${_valhallaStatus['message']}',
+                                  ].join(' — '),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                              if (_valhallaQueue.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text('Queued (${_valhallaQueue.length}):', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final q in _valhallaQueue)
+                                      InputChip(
+                                        label: Text(q['country']?.toString() ?? '?'),
+                                        onDeleted: () => _removeFromValhallaQueue(q['country']?.toString() ?? ''),
+                                        deleteIcon: const Icon(Icons.close, size: 16),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Align(
