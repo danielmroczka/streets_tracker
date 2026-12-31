@@ -111,7 +111,7 @@ class StreetCoverageService(
                   AND ST_DWithin(seg.geom, a.geom, ?)
                   AND ${FOOT_ACTIVITY_TYPES_SQL.replace("act.", "a.")}
             ) act
-            WHERE act.rn <= 50
+            WHERE act.rn <= 25
             GROUP BY act.user_id
         ) buffered ON buffered.union_geom IS NOT NULL
         CROSS JOIN LATERAL (
@@ -306,8 +306,9 @@ class StreetCoverageService(
                                 val subSql = buildCoverageUpsertSql("WHERE seg.id IN ($subPlaceholders)")
                                 val subParams = arrayOf<Any>(bufferDeg, bufferQuadSegs, dWithinDeg, *sub.toTypedArray())
                                 try {
+                                    val timeoutMs = if (sub.size > 1) 20000 else 60000
                                     val u = jdbcTemplate.execute(org.springframework.jdbc.core.ConnectionCallback { conn ->
-                                        conn.createStatement().use { it.execute("SET statement_timeout = 60000") }
+                                        conn.createStatement().use { it.execute("SET statement_timeout = $timeoutMs") }
                                         try {
                                             conn.prepareStatement(subSql).use { ps ->
                                                 subParams.forEachIndexed { idx, v -> ps.setObject(idx + 1, v) }
