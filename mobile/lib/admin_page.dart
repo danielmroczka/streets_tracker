@@ -970,19 +970,46 @@ class _AdminPageState extends State<AdminPage> {
                               ],
                               if (_valhallaQueue.isNotEmpty) ...[
                                 const SizedBox(height: 8),
-                                Text('Queued (${_valhallaQueue.length}):', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                const SizedBox(height: 4),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
+                                Row(
                                   children: [
-                                    for (final q in _valhallaQueue)
-                                      InputChip(
-                                        label: Text(q['country']?.toString() ?? '?'),
-                                        onDeleted: () => _removeFromValhallaQueue(q['country']?.toString() ?? ''),
-                                        deleteIcon: const Icon(Icons.close, size: 16),
-                                      ),
+                                    Text('Queued (${_valhallaQueue.length}):', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    const Spacer(),
+                                    TextButton.icon(
+                                      icon: const Icon(Icons.delete_sweep, size: 16),
+                                      label: const Text('Clear all', style: TextStyle(fontSize: 12)),
+                                      onPressed: () async {
+                                        final countries = _valhallaQueue
+                                            .map((q) => q['country']?.toString() ?? '')
+                                            .where((c) => c.isNotEmpty)
+                                            .toSet();
+                                        for (final c in countries) {
+                                          await _removeFromValhallaQueue(c);
+                                        }
+                                      },
+                                    ),
                                   ],
+                                ),
+                                const SizedBox(height: 4),
+                                Builder(
+                                  builder: (_) {
+                                    final counts = <String, int>{};
+                                    for (final q in _valhallaQueue) {
+                                      final c = q['country']?.toString() ?? '?';
+                                      counts[c] = (counts[c] ?? 0) + 1;
+                                    }
+                                    return Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        for (final entry in counts.entries)
+                                          InputChip(
+                                            label: Text(entry.value > 1 ? '${entry.key} (×${entry.value})' : entry.key),
+                                            onDeleted: () => _removeFromValhallaQueue(entry.key),
+                                            deleteIcon: const Icon(Icons.close, size: 16),
+                                          ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               ],
                             ],
