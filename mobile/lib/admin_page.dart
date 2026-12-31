@@ -1157,39 +1157,56 @@ class _AdminPageState extends State<AdminPage> {
                                               },
                                             ),
                                           if (p.downloaded && p.geofabrikUrl != null)
-                                            IconButton(
-                                              tooltip: _valhallaRebuiltDates[p.country] != null
+                                            Tooltip(
+                                              message: _valhallaRebuiltDates[p.country] != null
                                                   ? 'Add / rebuild in Valhalla (last: ${_valhallaRebuiltDates[p.country]!.split('T').first})'
                                                   : 'Add / rebuild in Valhalla',
-                                              icon: Icon(
-                                                Icons.alt_route,
-                                                size: 20,
-                                                color: _valhallaRebuiltDates[p.country] != null
-                                                    ? Colors.greenAccent
-                                                    : Colors.lightBlueAccent,
-                                              ),
-                                              onPressed: () async {
-                                                setState(() => _statusMessage = 'Queueing Valhalla rebuild for ${p.country}...');
-                                                try {
-                                                  final res = await http.post(
-                                                    Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-rebuild?country=${Uri.encodeQueryComponent(p.country)}'),
-                                                    headers: AuthState.authHeaders(),
-                                                  );
-                                                  if (!mounted) return;
-                                                  if (res.statusCode == 200) {
-                                                    final data = jsonDecode(res.body) as Map<String, dynamic>;
-                                                    final requestedAt = data['requestedAt']?.toString() ?? DateTime.now().toIso8601String();
-                                                    setState(() {
-                                                      _valhallaRebuiltDates[p.country] = requestedAt;
-                                                      _statusMessage = 'Queued Valhalla rebuild for ${p.country}. Run on host: ${data['command'] ?? ''}';
-                                                    });
-                                                  } else {
-                                                    setState(() => _statusMessage = 'Valhalla rebuild request failed (HTTP ${res.statusCode}).');
+                                              child: TextButton.icon(
+                                                style: TextButton.styleFrom(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  minimumSize: Size.zero,
+                                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                                ),
+                                                icon: Icon(
+                                                  Icons.alt_route,
+                                                  size: 16,
+                                                  color: _valhallaRebuiltDates[p.country] != null
+                                                      ? Colors.greenAccent
+                                                      : Colors.lightBlueAccent,
+                                                ),
+                                                label: Text(
+                                                  'Valhalla',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: _valhallaRebuiltDates[p.country] != null
+                                                        ? Colors.greenAccent
+                                                        : Colors.lightBlueAccent,
+                                                  ),
+                                                ),
+                                                onPressed: () async {
+                                                  setState(() => _statusMessage = 'Queueing Valhalla rebuild for ${p.country}...');
+                                                  try {
+                                                    final res = await http.post(
+                                                      Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-rebuild?country=${Uri.encodeQueryComponent(p.country)}'),
+                                                      headers: AuthState.authHeaders(),
+                                                    );
+                                                    if (!mounted) return;
+                                                    if (res.statusCode == 200) {
+                                                      final data = jsonDecode(res.body) as Map<String, dynamic>;
+                                                      final requestedAt = data['requestedAt']?.toString() ?? DateTime.now().toIso8601String();
+                                                      setState(() {
+                                                        _valhallaRebuiltDates[p.country] = requestedAt;
+                                                        _statusMessage = 'Queued Valhalla rebuild for ${p.country}.';
+                                                      });
+                                                      await _loadValhallaStatusAndQueue();
+                                                    } else {
+                                                      setState(() => _statusMessage = 'Valhalla rebuild request failed (HTTP ${res.statusCode}).');
+                                                    }
+                                                  } catch (e) {
+                                                    if (mounted) setState(() => _statusMessage = 'Error requesting Valhalla rebuild: $e');
                                                   }
-                                                } catch (e) {
-                                                  if (mounted) setState(() => _statusMessage = 'Error requesting Valhalla rebuild: $e');
-                                                }
-                                              },
+                                                },
+                                              ),
                                             ),
                                           if (p.downloaded && p.status != 'downloading' && p.status != 'importing' && p.status != 'queued')
                                             IconButton(
