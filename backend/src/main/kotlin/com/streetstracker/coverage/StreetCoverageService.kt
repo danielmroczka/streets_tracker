@@ -1012,7 +1012,7 @@ class StreetCoverageService(
         )
     }
 
-    fun getStreetGeometry(streetId: Long): StreetGeometryDto {
+    fun getStreetGeometry(streetId: Long, userId: Long = 1L): StreetGeometryDto {
         val segmentIds = jdbcTemplate.queryForList(
             "SELECT id FROM street_segments WHERE street_id = ?",
             Long::class.java,
@@ -1038,7 +1038,7 @@ class StreetCoverageService(
                    ST_X((ST_DumpPoints((ST_Dump(cov.covered_geom)).geom)).geom) AS lon
             FROM street_coverage cov
             JOIN street_segments seg ON seg.id = cov.segment_id
-            WHERE seg.street_id = ? AND cov.covered_geom IS NOT NULL
+            WHERE seg.street_id = ? AND cov.user_id = ? AND cov.covered_geom IS NOT NULL
             """.trimIndent(),
             { rs, _ ->
                 Triple(
@@ -1047,7 +1047,8 @@ class StreetCoverageService(
                     rs.getDouble("lon")
                 )
             },
-            streetId
+            streetId,
+            userId
         ).groupBy { it.first }
             .values
             .map { pts -> pts.map { TrackPoint(it.second, it.third) } }
@@ -1107,14 +1108,14 @@ class StreetCoverageService(
         return CityIncompleteSegmentsDto(inProgress = inProgress, unwalked = unwalked)
     }
 
-    fun getCityStreetGeometry(cityId: Long, streetName: String): StreetGeometryDto {
+    fun getCityStreetGeometry(cityId: Long, streetName: String, userId: Long = 1L): StreetGeometryDto {
         val sql = """
             SELECT
                 COALESCE(sc.covered_ratio, 0.0) AS ratio,
                 ST_AsGeoJSON(seg.geom) AS geojson
             FROM street_segments seg
             JOIN streets s ON s.id = seg.street_id
-            LEFT JOIN street_coverage sc ON sc.segment_id = seg.id
+            LEFT JOIN street_coverage sc ON sc.segment_id = seg.id AND sc.user_id = ?
             WHERE s.city_id = ?
               AND LOWER(s.name) = LOWER(?)
         """.trimIndent()
@@ -1131,6 +1132,7 @@ class StreetCoverageService(
                     if (ratio >= COMPLETION_THRESHOLD) coveredSegments.add(pts)
                 }
             },
+            userId,
             cityId,
             streetName
         )
