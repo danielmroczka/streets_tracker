@@ -95,6 +95,7 @@ services:
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:z
     command: >
       sh -c "apk add --no-cache bash jq util-linux coreutils >/dev/null 2>&1 &&
+      (while true; do docker logs --tail 40 streets_tracker_valhalla > /workspace/backend/data/pbf/valhalla_build.log 2>&1 || true; sleep 5; done) &
       exec bash /workspace/scripts/watch_valhalla_rebuild.sh"
     mem_limit: 256m
     cpu_shares: 128
