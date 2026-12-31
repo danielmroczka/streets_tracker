@@ -1261,8 +1261,32 @@ class _AdminPageState extends State<AdminPage> {
                       const SizedBox(height: 12),
                 _numField(_batchSizeCtrl, 'Recalc Batch Size (10 - 1000)'),
                 _numField(_workersCtrl, 'Recalc Parallel Workers (1 - 8)'),
-                _numField(_bufferDegCtrl, 'Recalc Buffer Degrees (e.g. 0.00028)'),
-                _numField(_dWithinDegCtrl, 'Recalc DWithin Degrees (e.g. 0.0003)'),
+                _numField(_bufferDegCtrl, 'Recalc Buffer Degrees (e.g. 0.00035 ≈ 26m E–W @ 48°N)'),
+                Builder(builder: (_) {
+                  final d = double.tryParse(_bufferDegCtrl.text.trim()) ?? 0.0;
+                  final ns = (d * 111320).round();
+                  final ew = (d * 74500).round();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8, left: 4),
+                    child: Text(
+                      '≈ $ns m N–S / $ew m E–W at 48°N (Europe). Tip: 0.00035 ≈ 26 m E–W (CityStrides uses 25 m).',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  );
+                }),
+                _numField(_dWithinDegCtrl, 'Recalc DWithin Degrees (e.g. 0.0004)'),
+                Builder(builder: (_) {
+                  final d = double.tryParse(_dWithinDegCtrl.text.trim()) ?? 0.0;
+                  final ns = (d * 111320).round();
+                  final ew = (d * 74500).round();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8, left: 4),
+                    child: Text(
+                      '≈ $ns m N–S / $ew m E–W at 48°N (keep ≥ Recalc Buffer Degrees).',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  );
+                }),
                 _numField(_quadSegsCtrl, 'Recalc Buffer Quad Segs (1 - 8)'),
                 _numField(_activityLimitCtrl, 'Default Activity List Limit (20 - 1000)'),
                 _numField(_routeMaxKmCtrl, 'Route Max Distance km (5 - 200)'),
