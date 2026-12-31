@@ -170,6 +170,18 @@ class AdminController(
         }.getOrDefault(mapOf("state" to "IDLE", "queuedCount" to 0))
     }
 
+    @GetMapping("/pbf/valhalla-logs")
+    fun getValhallaBuildLogs(): Map<String, String> {
+        val logFile = java.nio.file.Paths.get("./data/pbf/valhalla_build.log")
+        if (!java.nio.file.Files.exists(logFile)) {
+            return mapOf("logs" to "")
+        }
+        val lines = runCatching {
+            java.nio.file.Files.readAllLines(logFile).takeLast(40)
+        }.getOrDefault(emptyList())
+        return mapOf("logs" to lines.joinToString("\n"))
+    }
+
     @GetMapping("/pbf/valhalla-queue")
     fun getValhallaQueue(): List<Map<String, Any?>> {
         val queueFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_queue.jsonl")
