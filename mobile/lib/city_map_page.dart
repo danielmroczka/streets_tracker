@@ -70,6 +70,25 @@ class _CityMapPageState extends State<CityMapPage> {
     super.dispose();
   }
 
+  static const _distance = Distance();
+
+  static List<List<LatLng>> _splitGpsSpikes(List<LatLng> pts) {
+    if (pts.length < 2) return const [];
+    final chunks = <List<LatLng>>[];
+    var current = <LatLng>[pts.first];
+    for (var i = 1; i < pts.length; i++) {
+      final d = _distance.as(LengthUnit.Meter, pts[i - 1], pts[i]);
+      if (d > 5000) {
+        if (current.length >= 2) chunks.add(current);
+        current = <LatLng>[pts[i]];
+      } else {
+        current.add(pts[i]);
+      }
+    }
+    if (current.length >= 2) chunks.add(current);
+    return chunks;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -707,6 +726,7 @@ class _CityMapPageState extends State<CityMapPage> {
                                             : Colors.teal;
                                         return _tracks
                                             .take(visibleCount)
+                                            .expand(_splitGpsSpikes)
                                             .map((pts) => Polyline(
                                                   points: pts,
                                                   strokeWidth: _selectedActivityIndex != null ? 2.8 : 3.5,
@@ -716,10 +736,12 @@ class _CityMapPageState extends State<CityMapPage> {
                                       })(),
                                     if (_selectedActivityIndex != null &&
                                         _selectedActivityIndex! < _tracks.length)
-                                      Polyline(
-                                        points: _tracks[_selectedActivityIndex!],
-                                        strokeWidth: 4.5,
-                                        color: Colors.purpleAccent,
+                                      ..._splitGpsSpikes(_tracks[_selectedActivityIndex!]).map(
+                                        (pts) => Polyline(
+                                          points: pts,
+                                          strokeWidth: 4.5,
+                                          color: Colors.purpleAccent,
+                                        ),
                                       ),
                                     ..._highlightedStreetSegments.map((pts) => Polyline(
                                           points: pts,
