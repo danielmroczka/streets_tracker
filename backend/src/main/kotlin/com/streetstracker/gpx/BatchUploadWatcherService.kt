@@ -98,17 +98,33 @@ class BatchUploadWatcherService(
         return getStatus()
     }
 
+    @Volatile
+    private var cachedDiskUsageBytes: Long = 0L
+
+    @Volatile
+    private var cachedPendingCount: Int = 0
+
+    @Volatile
+    private var cachedFsStatsExpiresAtMs: Long = 0L
+
     fun getStatus(): BatchUploadStatusDto {
         val uploadDir = Path.of(uploadDirPath).toAbsolutePath().normalize()
-        val parentDir = uploadDir.parent ?: uploadDir
-        val totalBytes = folderSizeBytes(uploadDir) +
-            folderSizeBytes(parentDir.resolve("completed")) +
-            folderSizeBytes(parentDir.resolve("error"))
+        val now = System.currentTimeMillis()
+        if (now >= cachedFsStatsExpiresAtMs) {
+            val parentDir = uploadDir.parent ?: uploadDir
+            cachedDiskUsageBytes = folderSizeBytes(uploadDir) +
+                folderSizeBytes(parentDir.resolve("completed")) +
+                folderSizeBytes(parentDir.resolve("error"))
+            cachedPendingCount = countGpxFiles(uploadDir)
+            cachedFsStatsExpiresAtMs = now + 5_000L
+        }
+        val totalBytes = cachedDiskUsageBytes
+        val pendingCount = cachedPendingCount
         return BatchUploadStatusDto(
             enabled = enabled.get(),
             running = running.get(),
             uploadDir = uploadDir.toString(),
-            pendingCount = countGpxFiles(uploadDir),
+            pendingCount = pendingCount,
             processingCount = batchProcessing.get(),
             completedCount = batchCompleted.get(),
             ignoredCount = batchIgnored.get(),
@@ -198,7 +214,7 @@ class BatchUploadWatcherService(
         val sortTime: Instant
     )
 
-    @Scheduled(fixedDelay = 10_000)
+    @Scheduled(fixedDelay = 2_000)
     fun processUploadFolder() {
         if (!enabled.get() || !running.compareAndSet(false, true)) return
         var batchRunStarted = false
