@@ -974,16 +974,31 @@ class _AdminPageState extends State<AdminPage> {
                                     ),
                                   ],
                                   const Spacer(),
-                                  if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
+                                  if (_valhallaStatus['state'] == 'RUNNING' ||
+                                      _valhallaStatus['state'] == 'IN_PROGRESS' ||
+                                      _valhallaStatus['state'] == 'FAILED' ||
+                                      _valhallaStatus['state'] == 'COMPLETED')
                                     TextButton.icon(
                                       style: TextButton.styleFrom(
-                                        foregroundColor: Colors.redAccent,
+                                        foregroundColor: (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
+                                            ? Colors.redAccent
+                                            : Colors.white70,
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                         minimumSize: Size.zero,
                                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       ),
-                                      icon: const Icon(Icons.stop_circle_outlined, size: 16),
-                                      label: const Text('Stop', style: TextStyle(fontSize: 12)),
+                                      icon: Icon(
+                                        (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
+                                            ? Icons.stop_circle_outlined
+                                            : Icons.close,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
+                                            ? 'Stop'
+                                            : 'Clear status',
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
                                       onPressed: () async {
                                         try {
                                           final res = await http.post(
