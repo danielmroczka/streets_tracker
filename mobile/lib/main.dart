@@ -12,6 +12,7 @@ import 'lifemap_page.dart';
 import 'pages/activities_page.dart';
 import 'pages/auth_page.dart';
 import 'pages/cities_page.dart';
+import 'pages/stats_page.dart';
 import 'pages/street_check_page.dart';
 import 'route_planner_page.dart';
 import 'services/auth_service.dart';
@@ -476,6 +477,19 @@ class _HomeShellState extends State<HomeShell> {
                   _selectTab(i);
                 },
               ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.bar_chart_outlined),
+              title: const Text('Stats / Report'),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StatsPage(apiBaseUrl: apiBaseUrl),
+                  ),
+                );
+              },
+            ),
             const Divider(height: 1),
             ValueListenableBuilder<ThemeMode>(
               valueListenable: themeModeNotifier,

@@ -11,11 +11,6 @@ LOG_FILE="$PBF_DIR/valhalla_rebuild.log"
 
 mkdir -p "$PBF_DIR"
 
-# Keep watcher log bounded (last 500 lines)
-if [[ -f "$LOG_FILE" ]]; then
-  tail -n 500 "$LOG_FILE" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "$LOG_FILE"
-fi
-
 # Move single legacy request file into the FIFO queue if present
 if [[ -f "$REQ_FILE" ]]; then
   cat "$REQ_FILE" >> "$QUEUE_FILE"
@@ -27,6 +22,16 @@ fi
 exec 9>"$LOCK_FILE"
 if ! flock -n 9; then
   exit 0
+fi
+
+cleanup() {
+  rm -f "${LOG_FILE}.tmp" "${QUEUE_FILE}.tmp" "$PBF_DIR/valhalla_stop_request"
+}
+trap cleanup EXIT
+
+# Keep watcher log bounded (last 500 lines) safely under flock
+if [[ -f "$LOG_FILE" ]]; then
+  tail -n 500 "$LOG_FILE" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "$LOG_FILE"
 fi
 
 write_status() {
