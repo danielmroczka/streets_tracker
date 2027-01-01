@@ -62,8 +62,10 @@ object OsmWalkableFilter {
         val service = tags["service"]?.trim()?.lowercase()
         val motorroad = tags["motorroad"]?.trim()?.lowercase()
         val indoor = tags["indoor"]?.trim()?.lowercase()
+        val tunnel = tags["tunnel"]?.trim()?.lowercase()
 
         if (highway in nonStreetHighways) return false
+        if (tunnel == "building_passage") return false
         if (foot in deniedAccess) return false
 
         val hasExplicitFoot = foot in allowedFootOverrides
