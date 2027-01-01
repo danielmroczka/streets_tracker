@@ -53,7 +53,7 @@ if [[ -f "$QUEUE_FILE" ]]; then
 fi
 
 if [[ ! -s "$QUEUE_FILE" ]]; then
-  if [[ -f "$STATUS_FILE" ]] && grep -qE '"state":"(IN_PROGRESS|FAILED)"' "$STATUS_FILE"; then
+  if [[ -f "$STATUS_FILE" ]] && grep -qE '"state":"IN_PROGRESS"' "$STATUS_FILE"; then
     HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' streets_tracker_valhalla 2>/dev/null || echo 'missing')"
     if [[ "$HEALTH" == "healthy" ]]; then
       write_status "IDLE" "" "" 0 0
