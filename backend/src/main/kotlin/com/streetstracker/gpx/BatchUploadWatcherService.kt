@@ -257,6 +257,7 @@ class BatchUploadWatcherService(
         batchDuplicated.set(0)
         batchAdded.set(0)
         batchErrors.set(0)
+        lastProcessedFile = null
         lastError = null
         recentErrors.clear()
 
