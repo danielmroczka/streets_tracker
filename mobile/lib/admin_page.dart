@@ -1312,6 +1312,8 @@ class _AdminPageState extends State<AdminPage> {
                                             '${(p.fileSizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB'
                                           else
                                             'Not downloaded',
+                                          if (p.downloaded && _valhallaRebuiltDates[p.country] != null)
+                                            'Valhalla: ${_valhallaRebuiltDates[p.country]!.split('T').first}',
                                           if (p.progressMessage != null)
                                             p.progressMessage!.replaceAll(' (ready for local import)', ''),
                                         ].join(' • '),
