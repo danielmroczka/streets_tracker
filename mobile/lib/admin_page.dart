@@ -1063,9 +1063,13 @@ class _AdminPageState extends State<AdminPage> {
                               if (_valhallaStatus['state'] == 'FAILED' && _valhallaStatus['error'] == null) ...[
                                 const SizedBox(height: 4),
                                 Text(
-                                  _valhallaStatus['exitCode'] != null
-                                      ? 'Build failed (exit code ${_valhallaStatus['exitCode']}). Check the log below for details.'
-                                      : 'Build failed. Check the log below for details.',
+                                  _valhallaLogs.trim().isNotEmpty
+                                      ? (_valhallaStatus['exitCode'] != null
+                                          ? 'Build failed (exit code ${_valhallaStatus['exitCode']}). Check the log below for details.'
+                                          : 'Build failed. Check the log below for details.')
+                                      : (_valhallaStatus['exitCode'] != null
+                                          ? 'Build failed (exit code ${_valhallaStatus['exitCode']}). Check valhalla_rebuild.log or click "Clear status" to dismiss.'
+                                          : 'Build failed. Check valhalla_rebuild.log or click "Clear status" to dismiss.'),
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.redAccent),
                                 ),
                               ],
