@@ -1367,6 +1367,21 @@ class _CityMapPageState extends State<CityMapPage> {
                                                      ),
                                                      const Spacer(),
                                                      IconButton(
+                                                       icon: const Icon(Icons.my_location, size: 15, color: Colors.lightBlueAccent),
+                                                       tooltip: 'Next best street',
+                                                       padding: EdgeInsets.zero,
+                                                       constraints: const BoxConstraints(),
+                                                       onPressed: () {
+                                                         if (_inProgressStreets.isNotEmpty) {
+                                                           final best = _inProgressStreets.reduce((a, b) => a.pct >= b.pct ? a : b);
+                                                           _selectStreet(best.name);
+                                                         } else if (filteredUnwalked.isNotEmpty) {
+                                                           _selectStreet(filteredUnwalked.first);
+                                                         }
+                                                       },
+                                                     ),
+                                                     const SizedBox(width: 8),
+                                                     IconButton(
                                                        icon: const Icon(Icons.copy, size: 15),
                                                        tooltip: 'Copy to-do streets list',
                                                        padding: EdgeInsets.zero,

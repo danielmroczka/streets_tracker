@@ -117,6 +117,7 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
   Widget build(BuildContext context) {
     final title = widget.activity.name ?? 'Activity #${widget.activity.id}';
     final closedCount = _streets.where((s) => s.coveredRatio >= 0.995).length;
+    final progressedCount = _streets.where((s) => s.coveredRatio > 0 && s.coveredRatio < 0.995).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -267,7 +268,7 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             child: Text(
-                              'Streets: ${_streets.length} ($closedCount closed)',
+                              'Streets: ${_streets.length}  (+$closedCount completed • +$progressedCount progressed)',
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                           ),
