@@ -25,6 +25,7 @@ class ActivityMapPage extends StatefulWidget {
 
 class _ActivityMapPageState extends State<ActivityMapPage> {
   bool _loading = true;
+  bool _recalculating = false;
   bool _loadingStreets = true;
   bool _showSidebar = true;
   String? _error;
@@ -121,6 +122,44 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
       appBar: AppBar(
         title: Text(title),
         actions: [
+          IconButton(
+            icon: _recalculating
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh),
+            tooltip: 'Recalculate coverage for this activity',
+            onPressed: _recalculating
+                ? null
+                : () async {
+                    setState(() => _recalculating = true);
+                    try {
+                      final res = await http.post(
+                        Uri.parse('${widget.apiBaseUrl}/activities/${widget.activity.id}/recalculate'),
+                        headers: AuthState.authHeaders(),
+                      );
+                      if (!mounted) return;
+                      if (res.statusCode == 200) {
+                        final data = jsonDecode(res.body) as Map<String, dynamic>;
+                        final updated = (data['updatedSegments'] as num?)?.toInt() ?? 0;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Recalculated $updated segments — refreshing view...')),
+                        );
+                        await _loadData();
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Recalculate failed (HTTP ${res.statusCode})')),
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Error recalculating: $e')),
+                        );
+                      }
+                    } finally {
+                      if (mounted) setState(() => _recalculating = false);
+                    }
+                  },
+          ),
           IconButton(
             icon: Icon(_showSidebar ? Icons.view_sidebar : Icons.view_sidebar_outlined),
             tooltip: _showSidebar ? 'Hide street breakdown' : 'Show street breakdown',

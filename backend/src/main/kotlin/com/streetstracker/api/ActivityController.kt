@@ -3,6 +3,7 @@ package com.streetstracker.api
 import com.streetstracker.admin.RuntimeConfigService
 import com.streetstracker.auth.AuthRequestHelper
 import com.streetstracker.auth.AuthService
+import com.streetstracker.coverage.StreetCoverageService
 import com.streetstracker.coverage.StreetCoverageDto
 import jakarta.servlet.http.HttpServletRequest
 import com.streetstracker.gpx.ActivityDto
@@ -30,7 +31,8 @@ data class BatchDeleteRequest(
 class ActivityController(
     private val activityService: ActivityService,
     private val runtimeConfigService: RuntimeConfigService,
-    private val authService: AuthService? = null
+    private val authService: AuthService? = null,
+    private val streetCoverageService: StreetCoverageService? = null
 ) {
 
     private fun currentUserId(request: HttpServletRequest): Long? {
@@ -94,6 +96,12 @@ class ActivityController(
     @GetMapping("/{id}/streets")
     fun streets(@PathVariable id: Long): List<StreetCoverageDto> =
         activityService.getActivityStreets(id)
+
+    @PostMapping("/{id}/recalculate")
+    fun recalculateActivity(@PathVariable id: Long): Map<String, Int> {
+        val updated = streetCoverageService?.recalculateNearActivityIds(listOf(id)) ?: 0
+        return mapOf("updatedSegments" to updated)
+    }
 
     @PostMapping("/upload")
     fun upload(
