@@ -321,6 +321,18 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                       'Queued: $_pending file(s) waiting to be processed.',
                       style: const TextStyle(fontWeight: FontWeight.w500),
                     ),
+                  ] else if (_pending == 0 && _processing == 0 && _completed > 0) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle, size: 18, color: Colors.greenAccent),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Import completed ($_completed processed, $_added added)',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.greenAccent),
+                        ),
+                      ],
+                    ),
                   ],
                   const SizedBox(height: 8),
                   Text(
