@@ -78,6 +78,7 @@ services:
       - build_admins=False
       - build_time_zones=False
       - use_tiles_ignore_pbf=True
+      - TZ=Europe/Warsaw
     volumes:
       - valhalla_tiles:/custom_files
     mem_limit: 8g
