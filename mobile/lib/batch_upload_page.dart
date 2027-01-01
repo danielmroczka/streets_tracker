@@ -300,12 +300,20 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                         Expanded(
                           child: Text(
                             total > 0
-                                ? 'Processing in progress... ($_completed/$total)'
+                                ? ((_processing == 0 && _completed == 0)
+                                    ? 'Scanning / preparing... (0/$total)'
+                                    : 'Processing in progress... ($_completed/$total • ${(100.0 * _completed / total).toStringAsFixed(1)}%)')
                                 : 'Processing in progress...',
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(
+                      value: (total > 0 && _completed > 0) ? (_completed / total).clamp(0.0, 1.0) : null,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ] else if (_pending > 0) ...[
                     const SizedBox(height: 8),
