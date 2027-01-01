@@ -467,8 +467,8 @@ class _AdminPageState extends State<AdminPage> {
                       style: TextStyle(color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
-                const Text(
-                  'Background Tasks',
+                Text(
+                  tr('admin.background_tasks'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
@@ -481,8 +481,8 @@ class _AdminPageState extends State<AdminPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Coverage Recalculation',
+                            Text(
+                              tr('admin.coverage_recalc'),
                               style: TextStyle(fontWeight: FontWeight.w600),
                             ),
                             Chip(
@@ -525,7 +525,7 @@ class _AdminPageState extends State<AdminPage> {
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.playlist_add_check),
-                                label: const Text('Recalculate Missing'),
+                                label: Text(tr('admin.recalc_missing')),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () async {
@@ -536,7 +536,7 @@ class _AdminPageState extends State<AdminPage> {
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.refresh),
-                                label: const Text('Force All'),
+                                label: Text(tr('admin.force_all')),
                               ),
                             ],
                             if (_recalcRunning && !_recalcPaused)
@@ -576,8 +576,8 @@ class _AdminPageState extends State<AdminPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'City Auto-Discovery',
+                                  Text(
+                                    tr('admin.city_auto_discovery'),
                                     style: TextStyle(fontWeight: FontWeight.w600),
                                   ),
                                   const SizedBox(height: 2),
@@ -628,8 +628,8 @@ class _AdminPageState extends State<AdminPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'City Street Segments Import',
+                            Text(
+                              tr('admin.segments_import'),
                               style: TextStyle(fontWeight: FontWeight.w600),
                             ),
                             Chip(
@@ -665,7 +665,7 @@ class _AdminPageState extends State<AdminPage> {
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.playlist_add),
-                                label: const Text('Incremental'),
+                                label: Text(tr('admin.incremental')),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () async {
@@ -673,7 +673,7 @@ class _AdminPageState extends State<AdminPage> {
                                   await _loadTasks();
                                 },
                                 icon: const Icon(Icons.refresh),
-                                label: const Text('Force All'),
+                                label: Text(tr('admin.force_all')),
                               ),
                             ],
                             if (_segRunning && !_segPaused)
@@ -717,7 +717,7 @@ class _AdminPageState extends State<AdminPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Data Maintenance',
+                          tr('admin.data_maintenance'),
                           style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
@@ -744,12 +744,12 @@ class _AdminPageState extends State<AdminPage> {
                                 }
                               },
                               icon: const Icon(Icons.merge_type),
-                              label: const Text('Merge Duplicate Cities'),
+                              label: Text(tr('admin.merge_duplicates')),
                             ),
                             OutlinedButton.icon(
                               onPressed: _openDuplicateActivitiesDialog,
                               icon: const Icon(Icons.find_replace),
-                              label: const Text('Find Duplicate Activities'),
+                              label: Text(tr('admin.find_duplicates')),
                             ),
                             OutlinedButton.icon(
                               onPressed: () async {
@@ -773,7 +773,7 @@ class _AdminPageState extends State<AdminPage> {
                                 }
                               },
                               icon: const Icon(Icons.auto_fix_high),
-                              label: const Text('Backfill Activity Names'),
+                              label: Text(tr('admin.backfill_names')),
                             ),
                           ],
                         ),
@@ -789,7 +789,7 @@ class _AdminPageState extends State<AdminPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Diagnostics & Statistics',
+                          tr('admin.diagnostics'),
                           style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
@@ -800,17 +800,17 @@ class _AdminPageState extends State<AdminPage> {
                             OutlinedButton.icon(
                               onPressed: _openLogsDialog,
                               icon: const Icon(Icons.article_outlined),
-                              label: const Text('View Server Logs'),
+                              label: Text(tr('admin.view_logs')),
                             ),
                             OutlinedButton.icon(
                               onPressed: _openCityAnomaliesDialog,
                               icon: const Icon(Icons.warning_amber_outlined),
-                              label: const Text('City Boundary Anomalies'),
+                              label: Text(tr('admin.boundary_anomalies')),
                             ),
                             OutlinedButton.icon(
                               onPressed: _openStatsOverviewDialog,
                               icon: const Icon(Icons.bar_chart),
-                              label: const Text('Stats & Streaks'),
+                              label: Text(tr('admin.stats_streaks')),
                             ),
                           ],
                         ),
@@ -832,7 +832,7 @@ class _AdminPageState extends State<AdminPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Danger Zone',
+                            tr('admin.danger_zone'),
                             style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.red,
@@ -842,7 +842,7 @@ class _AdminPageState extends State<AdminPage> {
                         OutlinedButton.icon(
                           onPressed: _confirmDeleteAllActivities,
                           icon: const Icon(Icons.delete_forever, color: Colors.red),
-                          label: const Text('Delete All Activities', style: TextStyle(color: Colors.red)),
+                          label: Text(tr('admin.delete_all_activities'), style: const TextStyle(color: Colors.red)),
                         ),
                       ],
                     ),
@@ -850,8 +850,8 @@ class _AdminPageState extends State<AdminPage> {
                 ),
                 if (_mirrors.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Text(
-                    'Overpass Mirrors Health',
+                  Text(
+                    tr('admin.overpass_health'),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 6),
