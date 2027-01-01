@@ -91,6 +91,7 @@ class BatchUploadWatcherService(
 
     companion object {
         internal const val MAX_RECENT_ERRORS = 50
+        internal const val PARSE_CHUNK_SIZE = 50
     }
 
     fun setEnabled(value: Boolean): BatchUploadStatusDto {
@@ -259,7 +260,7 @@ class BatchUploadWatcherService(
         lastError = null
         recentErrors.clear()
 
-        // Parse in parallel on virtual threads with concurrency scaled to available heap
+        // Parse and import in bounded chunks so we never hold all files/trackpoints in heap at once.
         val maxHeapMb = Runtime.getRuntime().maxMemory() / (1024 * 1024)
         val maxParsers = when {
             maxHeapMb < 512 -> 2
@@ -267,34 +268,32 @@ class BatchUploadWatcherService(
             else -> 8
         }
         val parsePermits = java.util.concurrent.Semaphore(maxParsers)
-        val candidates = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor().use { pool ->
-            files.map { file ->
-                pool.submit<CandidateFile?> {
+        val sortedFiles = files.sortedBy { file ->
+            runCatching { Files.getLastModifiedTime(file).toInstant() }.getOrDefault(Instant.EPOCH)
+        }
+
+        val importedIds = mutableListOf<Long>()
+        val batchUserId = currentBatchUserId.get()
+        val existingHashes = jdbcTemplate.queryForList(
+            "SELECT file_hash FROM activities WHERE user_id = ? AND started_at IS NOT NULL",
+            String::class.java,
+            batchUserId
+        ).toHashSet()
+
+        val executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()
+        try {
+        for (chunk in sortedFiles.chunked(PARSE_CHUNK_SIZE)) {
+            if (stopRequested.get()) {
+                log.info("Batch upload stopped by user request after {} processed file(s)", batchCompleted.get())
+                break
+            }
+            val candidates = chunk.map { file ->
+                executor.submit<CandidateFile?> {
                     if (stopRequested.get()) return@submit null
                     parsePermits.acquire()
                     try {
                         if (stopRequested.get()) return@submit null
-                        val bytes = Files.readAllBytes(file)
-                        val lower = file.fileName.toString().lowercase()
-                        val parsed = runCatching {
-                            val rawBytes = if (lower.endsWith(".gz")) {
-                                GZIPInputStream(bytes.inputStream()).use { it.readAllBytes() }
-                            } else {
-                                bytes
-                            }
-                            val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz") ||
-                                (rawBytes.size >= 12 && rawBytes[8] == '.'.code.toByte() && rawBytes[9] == 'F'.code.toByte() && rawBytes[10] == 'I'.code.toByte() && rawBytes[11] == 'T'.code.toByte())
-                            val isTcx = !isFit && (lower.endsWith(".tcx") || lower.endsWith(".tcx.gz") ||
-                                String(rawBytes, 0, minOf(rawBytes.size, 512), Charsets.UTF_8).contains("<TrainingCenterDatabase"))
-                            rawBytes.inputStream().use {
-                                when {
-                                    isFit -> fitParser.parse(it, null)
-                                    isTcx -> tcxParser.parse(it)
-                                    else -> gpxParser.parse(it)
-                                }
-                            }
-                        }.getOrNull()
-
+                        val (bytes, parsed) = parseActivityFile(file)
                         val fallbackTime = runCatching { Files.getLastModifiedTime(file).toInstant() }
                             .getOrDefault(Instant.EPOCH)
 
@@ -308,16 +307,7 @@ class BatchUploadWatcherService(
                         parsePermits.release()
                     }
                 }
-            }.mapNotNull { it.get() }
-        }.sortedBy { it.sortTime }
-
-        val importedIds = mutableListOf<Long>()
-        val batchUserId = currentBatchUserId.get()
-        val existingHashes = jdbcTemplate.queryForList(
-            "SELECT file_hash FROM activities WHERE user_id = ? AND started_at IS NOT NULL",
-            String::class.java,
-            batchUserId
-        ).toHashSet()
+            }.mapNotNull { it.get() }.sortedBy { it.sortTime }
         for (candidate in candidates) {
             if (stopRequested.get()) {
                 log.info("Batch upload stopped by user request after {} processed file(s)", batchCompleted.get())
@@ -481,6 +471,10 @@ class BatchUploadWatcherService(
                 batchProcessing.decrementAndGet()
             }
         }
+        }
+        } finally {
+            executor.close()
+        }
         if (importedIds.isNotEmpty()) {
             eventPublisher?.publishEvent(ActivitiesImportedEvent(importedIds))
         }
@@ -553,6 +547,30 @@ class BatchUploadWatcherService(
                 runCatching { Files.move(zipPath, errorDir.resolve(zipPath.fileName), StandardCopyOption.REPLACE_EXISTING) }
             }
         }
+    }
+
+    private fun parseActivityFile(file: Path): Pair<ByteArray, ParsedGpx?> {
+        val bytes = Files.readAllBytes(file)
+        val lower = file.fileName.toString().lowercase()
+        val parsed = runCatching {
+            val rawBytes = if (lower.endsWith(".gz")) {
+                GZIPInputStream(bytes.inputStream()).use { it.readAllBytes() }
+            } else {
+                bytes
+            }
+            val isFit = lower.endsWith(".fit") || lower.endsWith(".fit.gz") ||
+                (rawBytes.size >= 12 && rawBytes[8] == '.'.code.toByte() && rawBytes[9] == 'F'.code.toByte() && rawBytes[10] == 'I'.code.toByte() && rawBytes[11] == 'T'.code.toByte())
+            val isTcx = !isFit && (lower.endsWith(".tcx") || lower.endsWith(".tcx.gz") ||
+                String(rawBytes, 0, minOf(rawBytes.size, 512), Charsets.UTF_8).contains("<TrainingCenterDatabase"))
+            rawBytes.inputStream().use {
+                when {
+                    isFit -> fitParser.parse(it, null)
+                    isTcx -> tcxParser.parse(it)
+                    else -> gpxParser.parse(it)
+                }
+            }
+        }.getOrNull()
+        return bytes to parsed
     }
 
     private fun sha256Hex(bytes: ByteArray): String =

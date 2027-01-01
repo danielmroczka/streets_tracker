@@ -167,4 +167,45 @@ class BatchUploadWatcherServiceTest {
         assertEquals(BatchUploadWatcherService.MAX_RECENT_ERRORS + 10, status.errorCount)
         assertEquals(BatchUploadWatcherService.MAX_RECENT_ERRORS, status.recentErrors.size)
     }
+
+    @Test
+    fun `processes files across multiple chunks without losing deduplication`() {
+        val uploadDir = tempDir.resolve("upload")
+        Files.createDirectories(uploadDir)
+        val totalFiles = BatchUploadWatcherService.PARSE_CHUNK_SIZE + 5
+        val gpx = """
+            <gpx><trk><type>walking</type><trkseg>
+              <trkpt lat="50.0" lon="19.9" /><trkpt lat="50.01" lon="19.91" />
+            </trkseg></trk></gpx>
+        """.trimIndent()
+        for (i in 0 until totalFiles) {
+            Files.writeString(uploadDir.resolve("same_$i.gpx"), gpx)
+        }
+
+        val jdbc = mock(JdbcTemplate::class.java)
+        `when`(jdbc.queryForList(anyString(), eq(String::class.java), anyLong())).thenReturn(emptyList())
+        `when`(
+            jdbc.queryForObject(
+                contains("INSERT INTO activities"),
+                eq(Long::class.java),
+                any(), any(), eq("walking"), any(), any(), any(), any()
+            )
+        ).thenReturn(100L)
+
+        val service = BatchUploadWatcherService(
+            gpxParser = GpxParser(),
+            tcxParser = TcxParser(),
+            jdbcTemplate = jdbc,
+            initialEnabled = true,
+            uploadDirPath = uploadDir.toString(),
+            eventPublisher = null
+        )
+
+        service.processUploadFolder()
+        val status = service.getStatus()
+        assertEquals(totalFiles, status.completedCount)
+        assertEquals(1, status.addedCount)
+        assertEquals(totalFiles - 1, status.duplicatedCount)
+        assertEquals(0, status.errorCount)
+    }
 }
