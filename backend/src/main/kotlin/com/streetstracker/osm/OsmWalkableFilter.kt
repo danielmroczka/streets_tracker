@@ -26,7 +26,11 @@ object OsmWalkableFilter {
         "proposed",
         "raceway",
         "escape",
-        "bus_guideway"
+        "bus_guideway",
+        "busway",
+        "platform",
+        "corridor",
+        "elevator"
     )
 
     private val excludedServiceTypes = setOf(
@@ -37,7 +41,16 @@ object OsmWalkableFilter {
         "emergency_access"
     )
 
-    private val deniedAccess = setOf("private", "no", "customers", "delivery", "restricted")
+    private val deniedAccess = setOf(
+        "private",
+        "no",
+        "customers",
+        "delivery",
+        "restricted",
+        "military",
+        "permit",
+        "discouraged"
+    )
     private val allowedFootOverrides = setOf("yes", "designated", "permissive")
     private val sidewalkValues = setOf("both", "left", "right", "yes", "separate")
 
@@ -47,6 +60,8 @@ object OsmWalkableFilter {
         val access = tags["access"]?.trim()?.lowercase()
         val sidewalk = tags["sidewalk"]?.trim()?.lowercase()
         val service = tags["service"]?.trim()?.lowercase()
+        val motorroad = tags["motorroad"]?.trim()?.lowercase()
+        val indoor = tags["indoor"]?.trim()?.lowercase()
 
         if (highway in nonStreetHighways) return false
         if (foot in deniedAccess) return false
@@ -54,6 +69,9 @@ object OsmWalkableFilter {
         val hasExplicitFoot = foot in allowedFootOverrides
         val hasSidewalk = sidewalk in sidewalkValues
 
+        if (indoor == "yes" && !hasExplicitFoot) return false
+        if (motorroad == "yes" && !hasExplicitFoot && !hasSidewalk) return false
+        if (highway == "cycleway" && !hasExplicitFoot) return false
         if (highway in motorwaysAndTrunks && !hasExplicitFoot && !hasSidewalk) return false
         if (highway in highSpeedArterials && sidewalk in noSidewalkValues && !hasExplicitFoot) return false
         if (highway == "service" && service in excludedServiceTypes && !hasExplicitFoot) return false
