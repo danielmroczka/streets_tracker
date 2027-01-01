@@ -965,24 +965,6 @@ class _AdminPageState extends State<AdminPage> {
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                                     ),
                                   ),
-                                  if (_valhallaStatus['state'] == 'FAILED' && _valhallaStatus['error'] == null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  _valhallaStatus['exitCode'] != null
-                                      ? 'Build failed (exit code ${_valhallaStatus['exitCode']}). Check the log below for details.'
-                                      : 'Build failed. Check the log below for details.',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.redAccent),
-                                ),
-                              ],
-                              if ((_valhallaStatus['state'] == null || _valhallaStatus['state'] == 'IDLE') &&
-                                  _valhallaQueue.isEmpty &&
-                                  _valhallaLogs.trim().isEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  'No active Valhalla build. Click "Valhalla" on any downloaded country to start.',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white60),
-                                ),
-                              ],
                               if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS') ...[
                                     const SizedBox(width: 8),
                                     const SizedBox(
