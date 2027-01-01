@@ -309,12 +309,6 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: (total > 0 && _completed > 0) ? (_completed / total).clamp(0.0, 1.0) : null,
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
                   ] else if (_pending > 0) ...[
                     const SizedBox(height: 8),
                     Text(
