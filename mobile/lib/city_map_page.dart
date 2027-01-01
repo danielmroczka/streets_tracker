@@ -92,6 +92,12 @@ class _CityMapPageState extends State<CityMapPage> {
   @override
   void initState() {
     super.initState();
+    final rawUrl = Uri.base.toString();
+    final fragment = rawUrl.contains('#') ? rawUrl.split('#').last.trim() : '';
+    final urlParts = fragment.split('/').where((s) => s.isNotEmpty).toList();
+    if (urlParts.length >= 3 && urlParts[0] == 'cities') {
+      _showActivitiesTab = urlParts[2] == 'activities';
+    }
     _loadTracks();
   }
 
