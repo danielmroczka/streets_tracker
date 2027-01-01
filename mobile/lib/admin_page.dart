@@ -1207,11 +1207,11 @@ class _AdminPageState extends State<AdminPage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
+                      constraints: const BoxConstraints(maxWidth: 960),
                       child: Card(
                         child: Column(
                           children: [
-                            for (final p in _pbfCountries.where((p) {
+                            for (final entry in _pbfCountries.where((p) {
                               if (_pbfFilter == 'downloaded') return p.downloaded;
                               if (_pbfFilter == 'updates') {
                                 return _outdatedPbfCountries.contains(p.country) ||
@@ -1219,8 +1219,11 @@ class _AdminPageState extends State<AdminPage> {
                                     (p.progressMessage?.toLowerCase().contains('update available') ?? false);
                               }
                               return true;
-                            }))
-                              ListTile(
+                            }).toList().asMap().entries) ...[
+                              if (entry.key > 0) const Divider(height: 1),
+                              Builder(builder: (_) {
+                                final p = entry.value;
+                                return ListTile(
                                 dense: true,
                                 title: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -1353,11 +1356,16 @@ class _AdminPageState extends State<AdminPage> {
                                               message: _valhallaRebuiltDates[p.country] != null
                                                   ? 'Add / rebuild in Valhalla (last: ${_valhallaRebuiltDates[p.country]!.split('T').first})'
                                                   : 'Add / rebuild in Valhalla',
-                                              child: TextButton.icon(
-                                                style: TextButton.styleFrom(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                              child: OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                                   minimumSize: Size.zero,
                                                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                                  side: BorderSide(
+                                                    color: _valhallaRebuiltDates[p.country] != null
+                                                        ? Colors.greenAccent.withValues(alpha: 0.6)
+                                                        : Colors.lightBlueAccent.withValues(alpha: 0.6),
+                                                  ),
                                                 ),
                                                 icon: Icon(
                                                   Icons.alt_route,
@@ -1417,7 +1425,9 @@ class _AdminPageState extends State<AdminPage> {
                                             ),
                                         ],
                                       ),
-                              ),
+                                );
+                              }),
+                            ],
                           ],
                         ),
                       ),
