@@ -95,7 +95,7 @@ if "$REPO_DIR/scripts/add_valhalla_country.sh" "$URL" >> "$LOG_FILE" 2>&1; then
       write_status "FAILED" "${COUNTRY:-unknown}" "$URL" 1 "$REMAINING"
       exit 1
     fi
-    docker logs --tail 40 streets_tracker_valhalla > "$PBF_DIR/valhalla_build.log" 2>&1 || true
+    docker logs --tail 60 streets_tracker_valhalla > "$PBF_DIR/valhalla_build.log" 2>&1 || true
     sleep 10
   done
 else
