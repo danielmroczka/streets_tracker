@@ -945,7 +945,7 @@ class _AdminPageState extends State<AdminPage> {
                                 children: [
                                   const Icon(Icons.route, size: 18),
                                   const SizedBox(width: 8),
-                                  const Text('Valhalla Build Status', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  Text(tr('pbf.valhalla_status'), style: const TextStyle(fontWeight: FontWeight.bold)),
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -1013,8 +1013,8 @@ class _AdminPageState extends State<AdminPage> {
                                       ),
                                       label: Text(
                                         (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
-                                            ? 'Stop'
-                                            : 'Clear status',
+                                            ? tr('pbf.stop')
+                                            : tr('pbf.clear_status'),
                                         style: const TextStyle(fontSize: 12),
                                       ),
                                       onPressed: () async {
@@ -1175,7 +1175,7 @@ class _AdminPageState extends State<AdminPage> {
                                     const Spacer(),
                                     TextButton.icon(
                                       icon: const Icon(Icons.delete_sweep, size: 16),
-                                      label: const Text('Clear all', style: TextStyle(fontSize: 12)),
+                                      label: Text(tr('pbf.clear_all'), style: const TextStyle(fontSize: 12)),
                                       onPressed: () async {
                                         final countries = _valhallaQueue
                                             .map((q) => q['country']?.toString() ?? '')
@@ -1223,17 +1223,17 @@ class _AdminPageState extends State<AdminPage> {
                     runSpacing: 6,
                     children: [
                       ChoiceChip(
-                        label: Text('All (${_pbfCountries.length})'),
+                        label: Text('${tr('pbf.all')} (${_pbfCountries.length})'),
                         selected: _pbfFilter == 'all',
                         onSelected: (_) => setState(() => _pbfFilter = 'all'),
                       ),
                       ChoiceChip(
-                        label: Text('Downloaded (${_pbfCountries.where((p) => p.downloaded).length})'),
+                        label: Text('${tr('pbf.downloaded')} (${_pbfCountries.where((p) => p.downloaded).length})'),
                         selected: _pbfFilter == 'downloaded',
                         onSelected: (_) => setState(() => _pbfFilter = 'downloaded'),
                       ),
                       ChoiceChip(
-                        label: Text('Needs update (${_pbfCountries.where((p) => _outdatedPbfCountries.contains(p.country) || p.status == 'update_available' || (p.progressMessage?.toLowerCase().contains('update available') ?? false)).length})'),
+                        label: Text('${tr('pbf.needs_update')} (${_pbfCountries.where((p) => _outdatedPbfCountries.contains(p.country) || p.status == 'update_available' || (p.progressMessage?.toLowerCase().contains('update available') ?? false)).length})'),
                         selected: _pbfFilter == 'updates',
                         onSelected: (_) => setState(() => _pbfFilter = 'updates'),
                       ),
