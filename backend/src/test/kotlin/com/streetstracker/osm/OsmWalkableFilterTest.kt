@@ -32,5 +32,8 @@ class OsmWalkableFilterTest {
         assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "residential", "access" to "delivery")))
         assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "construction")))
         assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "proposed")))
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "primary", "sidewalk" to "no")))
+        assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "secondary", "sidewalk" to "none")))
+        assertTrue(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "primary", "sidewalk" to "no", "foot" to "yes")))
     }
 }

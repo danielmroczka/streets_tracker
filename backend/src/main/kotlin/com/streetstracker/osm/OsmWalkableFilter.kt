@@ -12,6 +12,15 @@ object OsmWalkableFilter {
         "trunk_link"
     )
 
+    private val highSpeedArterials = setOf(
+        "primary",
+        "primary_link",
+        "secondary",
+        "secondary_link"
+    )
+
+    private val noSidewalkValues = setOf("no", "none")
+
     private val nonStreetHighways = setOf(
         "construction",
         "proposed",
@@ -46,6 +55,7 @@ object OsmWalkableFilter {
         val hasSidewalk = sidewalk in sidewalkValues
 
         if (highway in motorwaysAndTrunks && !hasExplicitFoot && !hasSidewalk) return false
+        if (highway in highSpeedArterials && sidewalk in noSidewalkValues && !hasExplicitFoot) return false
         if (highway == "service" && service in excludedServiceTypes && !hasExplicitFoot) return false
         if (access in deniedAccess && !hasExplicitFoot) return false
 
