@@ -214,7 +214,7 @@ class BatchUploadWatcherService(
         val sortTime: Instant
     )
 
-    @Scheduled(fixedDelay = 10_000)
+    @Scheduled(fixedDelay = 2_000)
     fun processUploadFolder() {
         if (!enabled.get() || !running.compareAndSet(false, true)) return
         var batchRunStarted = false
