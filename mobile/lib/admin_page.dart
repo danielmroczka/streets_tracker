@@ -421,12 +421,22 @@ class _AdminPageState extends State<AdminPage> {
 
     final isAdmin = AuthState.currentUser.value?.isAdmin == true ||
         AuthState.currentUser.value?.id == 1;
+    const adminTabSlugs = ['tasks', 'geofabrik', 'params', 'releases', 'batch', 'segments', 'users'];
+    final rawUrl = Uri.base.toString();
+    final fragment = rawUrl.contains('#') ? rawUrl.split('#').last.trim() : '';
+    final urlParts = fragment.split('/').where((s) => s.isNotEmpty).toList();
+    final requestedTab = urlParts.length >= 2 && urlParts[0] == 'admin'
+        ? adminTabSlugs.indexOf(urlParts[1])
+        : -1;
+    final tabCount = isAdmin ? 7 : 6;
+    final initialAdminTab = (requestedTab >= 0 && requestedTab < tabCount) ? requestedTab : 0;
 
     return DefaultTabController(
-      length: isAdmin ? 7 : 6,
+      length: tabCount,
+      initialIndex: initialAdminTab,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Admin Panel'),
+          title: Text(tr('admin.title')),
           bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.center,
