@@ -90,8 +90,14 @@ if [ -n "${VOL_NAME}" ]; then
   done
   if [ -n "${SEED_FILES}" ]; then
     echo "Seeding ${VOL_NAME} with local PBF files:${SEED_FILES}"
-    docker run --rm -v "${VOL_NAME}:/custom_files" -v "${PBF_DIR}:/local_pbf:ro" alpine sh -c \
-      "for f in ${SEED_FILES}; do cp -n \"/local_pbf/\$f\" \"/custom_files/\$f\" 2>/dev/null || cp \"/local_pbf/\$f\" \"/custom_files/\$f\"; done"
+    SEED_SRC="${HOST_PBF_DIR:-${PBF_DIR}}"
+    if [ "${SEED_SRC}" = "/workspace/backend/data/pbf" ]; then
+      echo "WARN: Running inside container without HOST_PBF_DIR; skipping local PBF seed (Valhalla will download from URLs)."
+    else
+      docker run --rm -v "${VOL_NAME}:/custom_files" -v "${SEED_SRC}:/local_pbf:ro" alpine sh -c \
+        "for f in ${SEED_FILES}; do cp -n \"/local_pbf/\$f\" \"/custom_files/\$f\" 2>/dev/null || cp \"/local_pbf/\$f\" \"/custom_files/\$f\"; done" \
+        || echo "WARN: Local PBF seed failed; Valhalla will download from URLs."
+    fi
   fi
 fi
 
