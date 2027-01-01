@@ -6,7 +6,7 @@ RUN --mount=type=cache,target=/root/.gradle gradle bootJar --no-daemon -x test -
     && java -Djarmode=tools -jar /app/build/libs/*.jar extract --layers --launcher --destination /app/extracted
 
 FROM eclipse-temurin:25-jre-alpine
-RUN apk add --no-cache bash && addgroup -S appgroup && adduser -S appuser -G appgroup
+RUN apk add --no-cache bash osmium-tool && addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
 COPY --from=build --chown=appuser:appgroup /app/extracted/dependencies/ ./
 COPY --from=build --chown=appuser:appgroup /app/extracted/spring-boot-loader/ ./
