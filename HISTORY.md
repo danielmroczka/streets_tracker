@@ -651,3 +651,8 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 ## 2026-12-30 — Activity Popup & Start/Finish Markers on `CityMapPage`
 - Selecting an activity in `CityMapPage` now zooms the map to fit the full track, renders green Start (`Icons.play_arrow`) and red Finish (`Icons.flag`) markers in a flat `MarkerLayer`, and displays a floating popup card with the activity name, date, distance, and close button.
 - Added zoom-aware polyline hit-testing in `MapOptions.onTap` (`_handleMapTap`) so clicking directly on any visible activity line on the map selects it and shows the popup and Start/Finish markers.
+
+## 2027-01-01 — Backend Log Analysis Fixes (`osmium-tool` & `/api/v1/cities/coverage`)
+- **Docker Images (`backend/Dockerfile`, `backend/Dockerfile.native`):** Installed `osmium-tool` in both the Alpine JVM and Debian native runtime images to fix `Cannot run program "osmium"` failures during Geofabrik PBF imports.
+- **Coverage Summary Performance (`StreetCoverageService.kt`):** Replaced the hardcoded `if (true)` bypass in `getCityCoverageSummaries` with `if (userId != 1L)` so the default user reads from the `city_coverage_summary` materialized view (and its in-memory cache) instead of recomputing the full multi-table join on every cache miss (previously 2.8–4.4 s even on `304 Not Modified`).
+- **Tests:** Added unit tests in `StreetCoverageServiceTest.kt` verifying both the default-user materialized view path and the non-default-user per-user query path.

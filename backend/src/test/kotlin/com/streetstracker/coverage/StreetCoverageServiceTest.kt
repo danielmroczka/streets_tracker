@@ -68,4 +68,48 @@ class StreetCoverageServiceTest {
         val status = service.stopRecalculate()
         assertFalse(status.running)
     }
+
+    @Test
+    fun `getCityCoverageSummaries uses materialized view for default user`() {
+        val jdbc = mock(JdbcTemplate::class.java)
+        val config = mock(RuntimeConfigService::class.java)
+        `when`(
+            jdbc.query(
+                contains("FROM city_coverage_summary"),
+                any<org.springframework.jdbc.core.RowMapper<CityCoverageDto>>()
+            )
+        ).thenReturn(emptyList())
+
+        val service = StreetCoverageService(jdbc, ObjectMapper(), config, null)
+        val result = service.getCityCoverageSummaries(userId = 1L)
+
+        assertTrue(result.isEmpty())
+        verify(jdbc).query(
+            contains("FROM city_coverage_summary"),
+            any<org.springframework.jdbc.core.RowMapper<CityCoverageDto>>()
+        )
+    }
+
+    @Test
+    fun `getCityCoverageSummaries uses per-user query for non-default user`() {
+        val jdbc = mock(JdbcTemplate::class.java)
+        val config = mock(RuntimeConfigService::class.java)
+        `when`(
+            jdbc.query(
+                contains("cov.user_id = ?"),
+                any<org.springframework.jdbc.core.RowMapper<CityCoverageDto>>(),
+                any()
+            )
+        ).thenReturn(emptyList())
+
+        val service = StreetCoverageService(jdbc, ObjectMapper(), config, null)
+        val result = service.getCityCoverageSummaries(userId = 42L)
+
+        assertTrue(result.isEmpty())
+        verify(jdbc).query(
+            contains("cov.user_id = ?"),
+            any<org.springframework.jdbc.core.RowMapper<CityCoverageDto>>(),
+            any()
+        )
+    }
 }

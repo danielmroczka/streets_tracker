@@ -14,7 +14,7 @@ RUN --mount=type=cache,target=/root/.gradle ./gradlew nativeCompile --no-daemon 
 # Stage 2: Minimal runtime image
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates wget \
+    && apt-get install -y --no-install-recommends ca-certificates wget osmium-tool \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system appgroup \
     && useradd --system --gid appgroup --no-create-home appuser
