@@ -1418,10 +1418,13 @@ class _AdminPageState extends State<AdminPage> {
                                               },
                                             ),
                                           if (p.status == 'downloading' || p.status == 'importing')
-                                            const SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: CircularProgressIndicator(strokeWidth: 2),
+                                            const Padding(
+                                              padding: EdgeInsets.only(left: 8),
+                                              child: SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              ),
                                             ),
                                         ],
                                       ),
