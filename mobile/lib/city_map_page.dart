@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'services/auth_service.dart';
 import 'widgets/osm_tile_layer.dart';
 import 'widgets/map_scale_bar.dart';
@@ -1358,9 +1359,29 @@ class _CityMapPageState extends State<CityMapPage> {
                                                ],
                                                if ((_streetCategory == 'all' || _streetCategory == 'not_started') &&
                                                    filteredUnwalked.isNotEmpty) ...[
-                                                 Text(
-                                                   'Not started: ${filteredUnwalked.length}',
-                                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                                 Row(
+                                                   children: [
+                                                     Text(
+                                                       'Not started: ${filteredUnwalked.length}',
+                                                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                                     ),
+                                                     const Spacer(),
+                                                     IconButton(
+                                                       icon: const Icon(Icons.copy, size: 15),
+                                                       tooltip: 'Copy to-do streets list',
+                                                       padding: EdgeInsets.zero,
+                                                       constraints: const BoxConstraints(),
+                                                       onPressed: () {
+                                                         Clipboard.setData(ClipboardData(text: filteredUnwalked.join('\n')));
+                                                         ScaffoldMessenger.of(context).showSnackBar(
+                                                           SnackBar(
+                                                             content: Text('Copied ${filteredUnwalked.length} to-do streets to clipboard.'),
+                                                             duration: const Duration(seconds: 2),
+                                                           ),
+                                                         );
+                                                       },
+                                                     ),
+                                                   ],
                                                  ),
                                                  const SizedBox(height: 4),
                                                  for (final name in filteredUnwalked)
@@ -1371,7 +1392,40 @@ class _CityMapPageState extends State<CityMapPage> {
                                                        color: _selectedStreetName == name
                                                            ? Colors.red.withValues(alpha: 0.18)
                                                            : null,
-                                                       child: Text('• $name', style: const TextStyle(fontSize: 12)),
+                                                       child: Row(
+                                                         children: [
+                                                           Expanded(child: Text('• $name', style: const TextStyle(fontSize: 12))),
+                                                           IconButton(
+                                                             icon: const Icon(Icons.visibility_off_outlined, size: 14, color: Colors.white54),
+                                                             tooltip: 'Exclude street from city',
+                                                             padding: EdgeInsets.zero,
+                                                             constraints: const BoxConstraints(),
+                                                             onPressed: () async {
+                                                               final uri = Uri.parse(
+                                                                 '${widget.apiBaseUrl}/cities/${widget.city.cityId}/streets/exclude?name=${Uri.encodeQueryComponent(name)}&excluded=true',
+                                                               );
+                                                               final res = await http.patch(uri, headers: AuthState.authHeaders());
+                                                               if (!mounted) return;
+                                                               if (res.statusCode == 200) {
+                                                                 setState(() {
+                                                                   _unwalkedStreets = _unwalkedStreets.where((s) => s != name).toList();
+                                                                   if (_selectedStreetName == name) {
+                                                                     _selectedStreetName = null;
+                                                                     _highlightedStreetSegments = const [];
+                                                                     _highlightedCoveredSegments = const [];
+                                                                   }
+                                                                 });
+                                                                 ScaffoldMessenger.of(context).showSnackBar(
+                                                                   SnackBar(
+                                                                     content: Text('Excluded "$name" from ${widget.city.cityName}.'),
+                                                                     duration: const Duration(seconds: 2),
+                                                                   ),
+                                                                 );
+                                                               }
+                                                             },
+                                                           ),
+                                                         ],
+                                                       ),
                                                      ),
                                                    ),
                                                ],
