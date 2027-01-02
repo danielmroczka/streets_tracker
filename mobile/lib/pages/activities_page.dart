@@ -744,7 +744,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                               savePref('show_mini_maps', v.toString());
                             },
                           ),
-                          if (kIsWeb)
+                          if (kIsWeb && MediaQuery.sizeOf(context).width >= 840)
                             Text(
                               'Tip: drop .gpx, .tcx, .fit, .gz, or .zip anywhere to upload',
                               style: Theme.of(context).textTheme.bodySmall,

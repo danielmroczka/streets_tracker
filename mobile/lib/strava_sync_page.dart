@@ -240,6 +240,9 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                       final wide = constraints.maxWidth >= 560;
                       final clientIdField = TextField(
                         controller: _clientIdController,
+                        autofillHints: const [],
+                        enableSuggestions: false,
+                        autocorrect: false,
                         decoration: const InputDecoration(
                           labelText: 'Strava Client ID',
                           border: OutlineInputBorder(),
@@ -249,6 +252,9 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                       );
                       final clientSecretField = TextField(
                         controller: _clientSecretController,
+                        autofillHints: const [],
+                        enableSuggestions: false,
+                        autocorrect: false,
                         obscureText: !_showSecrets,
                         decoration: InputDecoration(
                           labelText: _hasClientCredentials ? 'Client Secret (saved)' : 'Strava Client Secret',
@@ -258,6 +264,9 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                       );
                       final refreshField = TextField(
                         controller: _refreshTokenController,
+                        autofillHints: const [],
+                        enableSuggestions: false,
+                        autocorrect: false,
                         obscureText: !_showSecrets,
                         decoration: InputDecoration(
                           labelText: _hasRefreshToken ? 'Refresh Token (saved)' : 'Refresh Token (optional if using Connect)',

@@ -1123,7 +1123,10 @@ class _AdminPageState extends State<AdminPage> {
                                       Text(
                                         [
                                           'Stage: $stage (~${(pct * 100).round()}%)',
-                                          if (elapsedMin != null) 'Elapsed: ${elapsedMin}m',
+                                          if (elapsedMin != null)
+                                            elapsedMin >= 60
+                                                ? 'Elapsed: ${elapsedMin ~/ 60}h ${elapsedMin % 60}m${elapsedMin >= 180 ? " (may be stuck)" : ""}'
+                                                : 'Elapsed: ${elapsedMin}m',
                                           if (etaMin != null) 'ETA: ~${etaMin}m',
                                         ].join(' • '),
                                         style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.lightBlueAccent),
@@ -2549,14 +2552,9 @@ class _SegmentsTabState extends State<_SegmentsTab> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Cities: ${rows.length}/${_rows.length}  •  Segments: $totalSegments  •  Covered: $totalCovered (${overallPct.toStringAsFixed(1)}%)',
+                      'Cities: ${rows.length}/${_rows.length}  •  Segments: $totalSegments  •  Routable: $totalCovered (${overallPct.toStringAsFixed(1)}%)',
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.refresh),
-                    tooltip: 'Refresh',
-                    onPressed: _load,
                   ),
                 ],
               ),
@@ -2676,7 +2674,7 @@ class _SegmentsTabState extends State<_SegmentsTab> {
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Streets: $streets  •  Covered: $covered / $segments  •  Missing: $missing ($pct%)  •  Connectors: $connectors'),
+                          Text('Streets: $streets  •  Routable: $covered / $segments  •  Missing: $missing ($pct%)  •  Connectors: $connectors'),
                           const SizedBox(height: 4),
                           LinearProgressIndicator(value: ratio, minHeight: 4),
                         ],

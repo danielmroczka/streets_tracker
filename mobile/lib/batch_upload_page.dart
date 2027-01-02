@@ -377,8 +377,16 @@ class _BatchUploadPageState extends State<BatchUploadPage> {
                         ),
                       OutlinedButton.icon(
                         onPressed: _uploading || _running || _diskUsageBytes == 0 ? null : _clearFiles,
-                        icon: const Icon(Icons.delete_sweep, color: Colors.red),
-                        label: const Text('Clear All Files', style: TextStyle(color: Colors.red)),
+                        icon: Icon(
+                          Icons.delete_sweep,
+                          color: (_uploading || _running || _diskUsageBytes == 0) ? Colors.grey : Colors.red,
+                        ),
+                        label: Text(
+                          'Clear All Files',
+                          style: TextStyle(
+                            color: (_uploading || _running || _diskUsageBytes == 0) ? Colors.grey : Colors.red,
+                          ),
+                        ),
                       ),
                     ],
                   ),
