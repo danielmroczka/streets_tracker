@@ -71,7 +71,8 @@ class AuthState {
         'preferredLanguage': updated.preferredLanguage,
       });
     }
-    if (token == null || token!.isEmpty) return;
+    final activeToken = token;
+    if (activeToken == null || activeToken.isEmpty) return;
     try {
       await http.patch(
         Uri.parse('$apiBaseUrl/auth/preferences'),

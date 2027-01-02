@@ -1,6 +1,7 @@
 package com.streetstracker.osm
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.jdbc.core.JdbcTemplate
@@ -43,6 +44,11 @@ class GeofabrikPbfService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val executor = Executors.newSingleThreadExecutor()
+
+    @PreDestroy
+    fun shutdown() {
+        executor.shutdownNow()
+    }
     private val httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
         .followRedirects(HttpClient.Redirect.ALWAYS)
@@ -228,6 +234,7 @@ class GeofabrikPbfService(
                 }
                 val resp = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream())
                 if (resp.statusCode() !in 200..299) {
+                    runCatching { resp.body().close() }
                     throw RuntimeException("HTTP ${resp.statusCode()} from Geofabrik")
                 }
                 val isResume = resp.statusCode() == 206 && existingBytes > 0

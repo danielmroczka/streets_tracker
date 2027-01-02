@@ -194,7 +194,7 @@ class AuthService(
 
     fun listUsers(): List<UserDto> = jdbcTemplate.query(
         """
-        SELECT u.id, u.username, u.role, u.enabled, u.created_at, u.last_login_at,
+        SELECT u.id, u.username, u.role, u.enabled, u.created_at, u.last_login_at, u.preferred_language,
                COALESCE(a.cnt, 0) AS activities_count,
                COALESCE(a.bytes, 0) AS storage_bytes
         FROM users u
@@ -216,7 +216,8 @@ class AuthService(
             createdAt = rs.getTimestamp("created_at").toInstant().toString(),
             lastLoginAt = rs.getTimestamp("last_login_at")?.toInstant()?.toString(),
             activitiesCount = rs.getLong("activities_count"),
-            storageBytes = rs.getLong("storage_bytes")
+            storageBytes = rs.getLong("storage_bytes"),
+            preferredLanguage = rs.getString("preferred_language") ?: "en"
         )
     }
 

@@ -566,8 +566,10 @@ class StreetCoverageService(
     fun refreshCityCoverageSummaryView() {
         runCatching {
             jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY city_coverage_summary")
-        }.onFailure {
+        }.onFailure { err ->
+            log.warn("Concurrent MV refresh failed, falling back to non-concurrent: {}", err.message)
             runCatching { jdbcTemplate.execute("REFRESH MATERIALIZED VIEW city_coverage_summary") }
+                .onFailure { fallbackErr -> log.warn("Non-concurrent MV refresh failed: {}", fallbackErr.message) }
         }
         runCatching {
             jdbcTemplate.update(
@@ -582,7 +584,7 @@ class StreetCoverageService(
                     covered_length_m = EXCLUDED.covered_length_m
                 """.trimIndent()
             )
-        }
+        }.onFailure { err -> log.warn("Failed to upsert city coverage snapshot: {}", err.message) }
         cachedCitySummaries = null
         cityDetailsCache.clear()
         cityTracksCache.clear()
