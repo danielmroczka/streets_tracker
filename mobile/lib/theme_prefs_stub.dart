@@ -45,3 +45,5 @@ void reloadWebApp() {}
 
 void openExternalUrl(String url) {}
 
+void setUrlFragment(String fragment) {}
+

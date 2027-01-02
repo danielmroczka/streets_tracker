@@ -837,6 +837,7 @@ class _CitiesPageState extends State<CitiesPage> {
                           final sumTotalKm = sorted.fold<double>(0, (acc, c) => acc + c.totalLengthM / 1000.0);
                           return Column(
                             children: [
+                              if (!(_loading && _cities.isEmpty))
                               Card(
                                 margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
                                 child: Padding(

@@ -14,6 +14,9 @@ external void _windowReload();
 @JS('window.open')
 external void _windowOpenTab(String url, String target);
 
+@JS('window.history.replaceState')
+external void _historyReplaceState(JSAny? data, String title, String url);
+
 const _themeKey = 'streets_tracker_theme_mode';
 
 Future<void> initPrefs() async {}
@@ -36,4 +39,9 @@ void savePref(String key, String value) => _setItem('streets_tracker_$key', valu
 void reloadWebApp() => _windowReload();
 
 void openExternalUrl(String url) => _windowOpenTab(url, '_blank');
+
+void setUrlFragment(String fragment) {
+  final normalized = fragment.startsWith('/') ? fragment : '/$fragment';
+  _historyReplaceState(null, '', '#$normalized');
+}
 

@@ -13,6 +13,7 @@ import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_w
 import 'main.dart' show appBuildTime, appVersion;
 import 'models/city_coverage.dart';
 import 'services/auth_service.dart';
+import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 import 'models/map_colors.dart';
 
 class AdminPage extends StatefulWidget {
@@ -440,6 +441,11 @@ class _AdminPageState extends State<AdminPage> {
           bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.center,
+            onTap: (index) {
+              if (index >= 0 && index < adminTabSlugs.length) {
+                setUrlFragment('/admin/${adminTabSlugs[index]}');
+              }
+            },
             tabs: [
               Tab(icon: const Icon(Icons.task_alt), text: tr('admin.tab_tasks')),
               const Tab(icon: Icon(Icons.public), text: 'Geofabrik'),

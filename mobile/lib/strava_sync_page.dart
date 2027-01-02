@@ -358,7 +358,12 @@ class _StravaSyncPageState extends State<StravaSyncPage> {
                   Text('Exported: $_exportedCount • Remaining (est.): $remaining • Failed: $_failedCount • Page: $_currentPage'),
                   if (_lastError != null) ...[
                     const SizedBox(height: 8),
-                    Text(_lastError!, style: const TextStyle(color: Colors.red)),
+                    Text(
+                      _lastError!.contains('Inactive') && _lastError!.contains('403')
+                          ? 'Strava API app is currently marked Inactive (HTTP 403). Check your Strava API settings or reconnect with an active app.'
+                          : _lastError!,
+                      style: const TextStyle(color: Colors.red),
+                    ),
                   ],
                   const SizedBox(height: 12),
                   Wrap(
