@@ -1077,6 +1077,18 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
       );
       _selectedStreetName = null;
     });
+    final fitPts = _cityBoundary.length >= 3 ? _cityBoundary : _routePoints;
+    if (fitPts.length >= 2) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _mapController.fitCamera(
+          CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints(fitPts),
+            padding: const EdgeInsets.all(36),
+          ),
+        );
+      });
+    }
   }
 
   Future<void> _sendLearningFeedback(int rating) async {

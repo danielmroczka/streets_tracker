@@ -193,11 +193,11 @@ class RouteOptimizerService(
                 streetTotals[seg.streetName] = (prev.first + seg.lengthM) to (prev.second + covM)
             }
             val totalStreets = streetTotals.size
-            val completedBefore = streetTotals.values.count { (tot, cov) -> tot > 0.0 && cov / tot >= 0.995 }
+            val completedBefore = streetTotals.values.count { (tot, cov) -> tot > 0.0 && cov / tot >= 0.99 }
             val completedAfter = (completedBefore + result.completedStreets.size).coerceAtMost(totalStreets)
             if (completedAfter < totalStreets) {
                 val doneBeforeSet = streetTotals.entries
-                    .filter { (_, pair) -> pair.first > 0.0 && pair.second / pair.first >= 0.995 }
+                    .filter { (_, pair) -> pair.first > 0.0 && pair.second / pair.first >= 0.99 }
                     .map { it.key }
                     .toSet()
                 val doneAfterSet = doneBeforeSet + result.completedStreets
@@ -209,7 +209,8 @@ class RouteOptimizerService(
                 )
             }
             val beforePct = if (totalStreets > 0) (completedBefore.toDouble() / totalStreets) * 100.0 else 0.0
-            val afterPct = if (totalStreets > 0) (completedAfter.toDouble() / totalStreets) * 100.0 else 0.0
+            val rawAfterPct = if (totalStreets > 0) (completedAfter.toDouble() / totalStreets) * 100.0 else 0.0
+            val afterPct = if (completedAfter < totalStreets && rawAfterPct > 99.9) 99.9 else rawAfterPct
             val resolvedCityName = targetCityId?.let { cid ->
                 runCatching {
                     jdbcTemplate.query(
