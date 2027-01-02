@@ -59,7 +59,7 @@ class _AdminPageState extends State<AdminPage> {
   String? _segCurrentCity;
   List<({String filename, String reason, String preview})> _ignoredLog = const [];
   List<({String url, int successes, int failures, bool inCooldown})> _mirrors = const [];
-  List<({String country, String? geofabrikUrl, String? fileName, bool downloaded, int? fileSizeBytes, String status, String? progressMessage})> _pbfCountries = const [];
+  List<({String country, String? geofabrikUrl, String? fileName, bool downloaded, int? fileSizeBytes, String? lastModified, String status, String? progressMessage})> _pbfCountries = const [];
   Set<String> _outdatedPbfCountries = {};
 
   // Config controllers
@@ -78,6 +78,15 @@ class _AdminPageState extends State<AdminPage> {
   @override
   void initState() {
     super.initState();
+    final savedDates = loadPref('valhalla_rebuilt_dates');
+    if (savedDates != null && savedDates.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(savedDates) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v != null) _valhallaRebuiltDates[k] = v.toString();
+        });
+      } catch (_) {}
+    }
     _loadAll();
     _schedulePoll();
   }
@@ -235,6 +244,13 @@ class _AdminPageState extends State<AdminPage> {
       setState(() {
         if (statusRes.statusCode == 200) {
           _valhallaStatus = (jsonDecode(statusRes.body) as Map<String, dynamic>);
+          final st = _valhallaStatus['state']?.toString();
+          final stCountry = _valhallaStatus['country']?.toString();
+          final stUpdated = _valhallaStatus['updatedAt']?.toString();
+          if (st == 'COMPLETED' && stCountry != null && stCountry.isNotEmpty && stUpdated != null) {
+            _valhallaRebuiltDates[stCountry] = stUpdated;
+            savePref('valhalla_rebuilt_dates', jsonEncode(_valhallaRebuiltDates));
+          }
         }
         if (queueRes.statusCode == 200) {
           _valhallaQueue = (jsonDecode(queueRes.body) as List<dynamic>).cast<Map<String, dynamic>>();
@@ -332,6 +348,7 @@ class _AdminPageState extends State<AdminPage> {
                     fileName: p['fileName'] as String?,
                     downloaded: p['downloaded'] == true,
                     fileSizeBytes: (p['fileSizeBytes'] as num?)?.toInt(),
+                    lastModified: p['lastModified'] as String?,
                     status: p['status']?.toString() ?? 'idle',
                     progressMessage: p['progressMessage'] as String?,
                   ))
@@ -1336,8 +1353,10 @@ class _AdminPageState extends State<AdminPage> {
                                                 : '${(p.fileSizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB'
                                           else
                                             'Not downloaded',
+                                          if (p.downloaded && p.lastModified != null)
+                                            'PBF: ${(DateTime.tryParse(p.lastModified!)?.toLocal().toString() ?? p.lastModified!).replaceFirst('T', ' ').substring(0, 16)}',
                                           if (p.downloaded && _valhallaRebuiltDates[p.country] != null)
-                                            'Valhalla: ${_valhallaRebuiltDates[p.country]!.split('T').first}',
+                                            'Valhalla: ${(DateTime.tryParse(_valhallaRebuiltDates[p.country]!)?.toLocal().toString() ?? _valhallaRebuiltDates[p.country]!).split(' ').first.split('T').first}',
                                           if (p.progressMessage != null)
                                             p.progressMessage!.replaceAll(' (ready for local import)', ''),
                                         ].join(' • '),
@@ -1450,6 +1469,7 @@ class _AdminPageState extends State<AdminPage> {
                                                       final requestedAt = data['requestedAt']?.toString() ?? DateTime.now().toIso8601String();
                                                       setState(() {
                                                         _valhallaRebuiltDates[p.country] = requestedAt;
+                                                        savePref('valhalla_rebuilt_dates', jsonEncode(_valhallaRebuiltDates));
                                                         _statusMessage = 'Queued Valhalla rebuild for ${p.country}.';
                                                       });
                                                       await _loadValhallaStatusAndQueue();
