@@ -72,6 +72,7 @@ object OsmWalkableFilter {
         val hasSidewalk = sidewalk in sidewalkValues
 
         if (indoor == "yes" && !hasExplicitFoot) return false
+        if (tunnel == "yes" && !hasExplicitFoot && !hasSidewalk) return false
         if (motorroad == "yes" && !hasExplicitFoot && !hasSidewalk) return false
         if (highway == "cycleway" && !hasExplicitFoot) return false
         if (highway in motorwaysAndTrunks && !hasExplicitFoot && !hasSidewalk) return false
