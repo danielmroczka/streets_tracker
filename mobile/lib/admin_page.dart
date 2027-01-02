@@ -957,12 +957,13 @@ class _AdminPageState extends State<AdminPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
                                 children: [
                                   const Icon(Icons.route, size: 18),
-                                  const SizedBox(width: 8),
                                   Text(tr('pbf.valhalla_status'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
@@ -981,15 +982,12 @@ class _AdminPageState extends State<AdminPage> {
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                                     ),
                                   ),
-                              if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS') ...[
-                                    const SizedBox(width: 8),
+                                  if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
                                     const SizedBox(
                                       width: 14,
                                       height: 14,
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     ),
-                                  ],
-                                  const Spacer(),
                                   if (_valhallaStatus['state'] == 'RUNNING' ||
                                       _valhallaStatus['state'] == 'IN_PROGRESS' ||
                                       _valhallaStatus['state'] == 'FAILED' ||
@@ -1092,9 +1090,13 @@ class _AdminPageState extends State<AdminPage> {
                                 const SizedBox(height: 8),
                                 Builder(builder: (_) {
                                   final logLower = _valhallaLogs.toLowerCase();
+                                  final isCrashLoop = logLower.contains('couldn\'t find usable tiles') || logLower.contains('critical:');
                                   double pct = 0.08;
                                   String stage = 'Downloading / preparing PBF';
-                                  if (logLower.contains('hierarchybuilder') || logLower.contains('creating shortcuts')) {
+                                  if (isCrashLoop) {
+                                    pct = 0.0;
+                                    stage = 'Tile loading failed (crash loop — click Stop & rebuild volume)';
+                                  } else if (logLower.contains('hierarchybuilder') || logLower.contains('creating shortcuts')) {
                                     pct = 0.92;
                                     stage = 'Building hierarchy & shortcuts';
                                   } else if (logLower.contains('enhancing local graph')) {
@@ -1128,14 +1130,17 @@ class _AdminPageState extends State<AdminPage> {
                                       const SizedBox(height: 4),
                                       Text(
                                         [
-                                          'Stage: $stage (~${(pct * 100).round()}%)',
+                                          isCrashLoop ? 'Stage: $stage' : 'Stage: $stage (~${(pct * 100).round()}%)',
                                           if (elapsedMin != null)
                                             elapsedMin >= 60
                                                 ? 'Elapsed: ${elapsedMin ~/ 60}h ${elapsedMin % 60}m${elapsedMin >= 180 ? " (may be stuck)" : ""}'
                                                 : 'Elapsed: ${elapsedMin}m',
-                                          if (etaMin != null) 'ETA: ~${etaMin}m',
+                                          if (!isCrashLoop && etaMin != null) 'ETA: ~${etaMin}m',
                                         ].join(' • '),
-                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.lightBlueAccent),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          fontSize: 11,
+                                          color: isCrashLoop ? Colors.redAccent : Colors.lightBlueAccent,
+                                        ),
                                       ),
                                     ],
                                   );
@@ -1158,11 +1163,11 @@ class _AdminPageState extends State<AdminPage> {
                                         style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, height: 1.35),
                                         children: _valhallaLogs.split('\n').map((rawLine) {
                                           final clean = rawLine.replaceAll(RegExp(r'\x1b\[[0-9;]*m|\[[0-9;]+m'), '');
-                                          final color = clean.contains('[ERROR]') || clean.contains('FAILED')
+                                          final color = clean.contains('[ERROR]') || clean.contains('FAILED') || clean.contains('CRITICAL')
                                               ? Colors.redAccent
-                                              : clean.contains('[WARN]')
+                                              : clean.contains('[WARN]') || clean.contains('WARNING:')
                                                   ? Colors.amberAccent
-                                                  : clean.contains('[INFO]')
+                                                  : clean.contains('[INFO]') || clean.startsWith('INFO:')
                                                       ? Colors.greenAccent
                                                       : Colors.white70;
                                           return TextSpan(text: '$clean\n', style: TextStyle(color: color));
@@ -1322,7 +1327,9 @@ class _AdminPageState extends State<AdminPage> {
                                       ? 'No Geofabrik mapping'
                                       : [
                                           if (p.downloaded && p.fileSizeBytes != null)
-                                            '${(p.fileSizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB'
+                                            p.fileSizeBytes! >= 1024 * 1024 * 1024
+                                                ? '${(p.fileSizeBytes! / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB'
+                                                : '${(p.fileSizeBytes! / (1024 * 1024)).toStringAsFixed(1)} MB'
                                           else
                                             'Not downloaded',
                                           if (p.downloaded && _valhallaRebuiltDates[p.country] != null)
