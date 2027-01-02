@@ -152,8 +152,10 @@ class GeofabrikPbfService(
             val url = resolveUrl(country)
             val path = resolveFilePath(country)
             val exists = path != null && Files.exists(path)
-            val size = if (exists) Files.size(path) else null
-            val modified = if (exists) Instant.ofEpochMilli(Files.getLastModifiedTime(path).toMillis()).toString() else null
+            val size = if (exists) runCatching { Files.size(path) }.getOrNull() else null
+            val modified = if (exists) {
+                runCatching { Instant.ofEpochMilli(Files.getLastModifiedTime(path).toMillis()).toString() }.getOrNull()
+            } else null
             val (status, rawMsg) = countryStates[country] ?: ("idle" to null)
             val cacheReady = path != null && Files.exists(path) &&
                 Files.exists(path.resolveSibling("${path.fileName}.boundaries.osm.pbf")) &&
@@ -233,6 +235,11 @@ class GeofabrikPbfService(
                     reqBuilder.header("Range", "bytes=$existingBytes-")
                 }
                 val resp = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream())
+                if (resp.statusCode() == 416 && existingBytes > 0) {
+                    runCatching { resp.body().close() }
+                    Files.deleteIfExists(tmp)
+                    throw RuntimeException("Stale partial download cleared (HTTP 416); retry download")
+                }
                 if (resp.statusCode() !in 200..299) {
                     runCatching { resp.body().close() }
                     throw RuntimeException("HTTP ${resp.statusCode()} from Geofabrik")
@@ -282,7 +289,11 @@ class GeofabrikPbfService(
                         }
                     }
                 }
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                runCatching {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                }.onFailure {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+                }
                 remoteUpdateCache.remove(country)
                 countryStates[country] = "idle" to "Downloaded (${downloaded / (1024 * 1024)} MB)"
                 log.info("Finished downloading PBF for '{}' ({} bytes)", country, downloaded)
@@ -655,6 +666,10 @@ class GeofabrikPbfService(
             error("Cannot delete PBF while $current is in progress for '$country'")
         }
         Files.deleteIfExists(target)
+        listOf("boundaries.osm.pbf", "streets.osm.pbf", "connectors.osm.pbf", "tmp").forEach { suffix ->
+            runCatching { Files.deleteIfExists(target.resolveSibling("${target.fileName}.$suffix")) }
+        }
+        remoteUpdateCache.remove(country)
         countryStates[country] = "idle" to "Deleted from disk"
         log.info("Deleted PBF file for '{}': {}", country, target)
         return listCountries().first { it.country == country }

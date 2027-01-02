@@ -8,7 +8,7 @@ import '../../services/auth_service.dart';
 
 class AdminSegmentsTab extends StatefulWidget {
   final String apiBaseUrl;
-  const AdminSegmentsTab({required this.apiBaseUrl});
+  const AdminSegmentsTab({super.key, required this.apiBaseUrl});
 
   @override
   State<AdminSegmentsTab> createState() => AdminSegmentsTabState();

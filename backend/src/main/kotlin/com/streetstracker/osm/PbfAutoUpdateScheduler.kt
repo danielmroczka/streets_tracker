@@ -1,5 +1,6 @@
 package com.streetstracker.osm
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.streetstracker.admin.RuntimeConfigService
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
@@ -17,7 +18,8 @@ import java.time.LocalTime
 @Component
 class PbfAutoUpdateScheduler(
     private val runtimeConfigService: RuntimeConfigService,
-    private val geofabrikPbfService: GeofabrikPbfService
+    private val geofabrikPbfService: GeofabrikPbfService,
+    private val objectMapper: ObjectMapper
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -53,7 +55,14 @@ class PbfAutoUpdateScheduler(
             Files.createDirectories(queueFile.parent)
             val nowIso = Instant.now().toString()
             val lines = outdated.joinToString("\n", postfix = "\n") { c ->
-                """{"country":"${c.country}","url":"${c.geofabrikUrl}","requestedAt":"$nowIso","source":"scheduler"}"""
+                objectMapper.writeValueAsString(
+                    mapOf(
+                        "country" to c.country,
+                        "url" to c.geofabrikUrl,
+                        "requestedAt" to nowIso,
+                        "source" to "scheduler"
+                    )
+                )
             }
             Files.writeString(
                 queueFile,

@@ -152,6 +152,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   }
 
   Future<void> _syncPageSizeFromConfig() async {
+    if (AuthState.currentUser.value?.isAdmin != true) return;
     try {
       final res = await http.get(
         Uri.parse('$apiBaseUrl/admin/config'),

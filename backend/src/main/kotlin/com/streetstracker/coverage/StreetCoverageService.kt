@@ -1073,22 +1073,28 @@ class StreetCoverageService(
     }
 
     fun getStreetGeometry(streetId: Long, userId: Long = 1L): StreetGeometryDto {
-        val segmentIds = jdbcTemplate.queryForList(
-            "SELECT id FROM street_segments WHERE street_id = ?",
-            Long::class.java,
+        val segments = jdbcTemplate.query(
+            """
+            SELECT seg.id AS segment_id,
+                   ST_Y((dp).geom) AS lat,
+                   ST_X((dp).geom) AS lon
+            FROM street_segments seg,
+                 LATERAL ST_DumpPoints(seg.geom) AS dp
+            WHERE seg.street_id = ?
+            ORDER BY seg.id, (dp).path
+            """.trimIndent(),
+            { rs, _ ->
+                Triple(
+                    rs.getLong("segment_id"),
+                    rs.getDouble("lat"),
+                    rs.getDouble("lon")
+                )
+            },
             streetId
-        )
-
-        val segments = segmentIds.map { segId ->
-            jdbcTemplate.query(
-                """
-                SELECT ST_Y((dp).geom) AS lat, ST_X((dp).geom) AS lon
-                FROM (SELECT ST_DumpPoints(geom) AS dp FROM street_segments WHERE id = ?) pts
-                """.trimIndent(),
-                { rs, _ -> TrackPoint(rs.getDouble("lat"), rs.getDouble("lon")) },
-                segId
-            )
-        }.filter { it.isNotEmpty() }
+        ).groupBy { it.first }
+            .values
+            .map { pts -> pts.map { TrackPoint(it.second, it.third) } }
+            .filter { it.isNotEmpty() }
 
         val coveredSegments = jdbcTemplate.query(
             """

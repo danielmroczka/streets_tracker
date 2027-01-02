@@ -76,7 +76,6 @@ class _CityMapPageState extends State<CityMapPage> {
   void dispose() {
     _timelinePlayTimer?.cancel();
     _mapController.dispose();
-    setUrlFragment('/cities');
     super.dispose();
   }
 
@@ -1444,24 +1443,42 @@ class _CityMapPageState extends State<CityMapPage> {
                                                              padding: EdgeInsets.zero,
                                                              constraints: const BoxConstraints(),
                                                              onPressed: () async {
+                                                               final messenger = ScaffoldMessenger.of(context);
                                                                final uri = Uri.parse(
                                                                  '${widget.apiBaseUrl}/cities/${widget.city.cityId}/streets/exclude?name=${Uri.encodeQueryComponent(name)}&excluded=true',
                                                                );
-                                                               final res = await http.patch(uri, headers: AuthState.authHeaders());
-                                                               if (!mounted) return;
-                                                               if (res.statusCode == 200) {
-                                                                 setState(() {
-                                                                   _unwalkedStreets = _unwalkedStreets.where((s) => s != name).toList();
-                                                                   if (_selectedStreetName == name) {
-                                                                     _selectedStreetName = null;
-                                                                     _highlightedStreetSegments = const [];
-                                                                     _highlightedCoveredSegments = const [];
-                                                                   }
-                                                                 });
-                                                                 ScaffoldMessenger.of(context).showSnackBar(
+                                                               try {
+                                                                 final res = await http.patch(uri, headers: AuthState.authHeaders());
+                                                                 if (!mounted) return;
+                                                                 if (res.statusCode == 200) {
+                                                                   setState(() {
+                                                                     _unwalkedStreets = _unwalkedStreets.where((s) => s != name).toList();
+                                                                     if (_selectedStreetName == name) {
+                                                                       _selectedStreetName = null;
+                                                                       _highlightedStreetSegments = const [];
+                                                                       _highlightedCoveredSegments = const [];
+                                                                     }
+                                                                   });
+                                                                   messenger.showSnackBar(
+                                                                     SnackBar(
+                                                                       content: Text('Excluded "$name" from ${widget.city.cityName}.'),
+                                                                       duration: const Duration(seconds: 2),
+                                                                     ),
+                                                                   );
+                                                                 } else {
+                                                                   messenger.showSnackBar(
+                                                                     SnackBar(
+                                                                       content: Text('Failed to exclude "$name" (HTTP ${res.statusCode}).'),
+                                                                       duration: const Duration(seconds: 3),
+                                                                     ),
+                                                                   );
+                                                                 }
+                                                               } catch (e) {
+                                                                 if (!mounted) return;
+                                                                 messenger.showSnackBar(
                                                                    SnackBar(
-                                                                     content: Text('Excluded "$name" from ${widget.city.cityName}.'),
-                                                                     duration: const Duration(seconds: 2),
+                                                                     content: Text('Error excluding "$name": $e'),
+                                                                     duration: const Duration(seconds: 3),
                                                                    ),
                                                                  );
                                                                }

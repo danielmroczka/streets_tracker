@@ -2577,11 +2577,12 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                           'endLon': endLon.toString(),
                                         },
                                       });
+                                      final messenger = ScaffoldMessenger.of(context);
                                       try {
                                         final res = await authGet(uri);
                                         if (res.statusCode != 200) {
                                           if (!mounted) return;
-                                          ScaffoldMessenger.of(context).showSnackBar(
+                                          messenger.showSnackBar(
                                             SnackBar(
                                               content: Text('GPX export failed (${res.statusCode}): ${res.body}'),
                                               duration: const Duration(seconds: 4),
@@ -2594,7 +2595,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                           'streets-tracker-route-${_targetKm.toStringAsFixed(1)}km.gpx',
                                         );
                                         if (!mounted || kIsWeb || saved == null) return;
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        messenger.showSnackBar(
                                           SnackBar(
                                             content: Text('GPX saved to $saved'),
                                             duration: const Duration(seconds: 4),
@@ -2602,7 +2603,7 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                         );
                                       } catch (e) {
                                         if (!mounted) return;
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        messenger.showSnackBar(
                                           SnackBar(
                                             content: Text('GPX export error: $e'),
                                             duration: const Duration(seconds: 4),

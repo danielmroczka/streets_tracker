@@ -224,6 +224,7 @@ class _AdminPageState extends State<AdminPage> {
           Uri.parse('${widget.apiBaseUrl}/app/android/build/status'),
           headers: AuthState.authHeaders(),
         );
+        if (!mounted) return;
         if (res.statusCode == 200) {
           consecutiveErrors = 0;
           final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -1281,8 +1282,7 @@ class _AdminPageState extends State<AdminPage> {
                                     child: SelectableText.rich(
                                       TextSpan(
                                         style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, height: 1.45),
-                                        children: _valhallaLogs.split('\n').map((rawLine) {
-                                          final clean = rawLine.replaceAll(RegExp(r'\x1b\[[0-9;]*m|\[[0-9;]+m'), '');
+                                        children: _valhallaLogs.split('\n').map((clean) {
                                           final color = clean.contains('[ERROR]') || clean.contains('FAILED') || clean.contains('CRITICAL')
                                               ? Colors.redAccent
                                               : clean.contains('[WARN]') || clean.contains('WARNING:')
@@ -1312,8 +1312,16 @@ class _AdminPageState extends State<AdminPage> {
                                             .where((c) => c.isNotEmpty)
                                             .toSet();
                                         for (final c in countries) {
-                                          await _removeFromValhallaQueue(c);
+                                          try {
+                                            await http.delete(
+                                              Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-queue?country=${Uri.encodeQueryComponent(c)}'),
+                                              headers: AuthState.authHeaders(),
+                                            );
+                                          } catch (_) {}
                                         }
+                                        if (!mounted) return;
+                                        setState(() => _statusMessage = 'Cleared Valhalla build queue.');
+                                        await _loadValhallaStatusAndQueue();
                                       },
                                     ),
                                   ],

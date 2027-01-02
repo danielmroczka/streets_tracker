@@ -439,7 +439,11 @@ class _CitiesPageState extends State<CitiesPage> {
                 apiBaseUrl: apiBaseUrl,
               ),
             ),
-          );
+          ).then((_) {
+            if (mounted && tabIndexNotifier.value == null) {
+              setUrlFragment('/cities');
+            }
+          });
         },
         child: Padding(
           padding: const EdgeInsets.all(14),

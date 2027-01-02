@@ -49,6 +49,15 @@ class GlobalExceptionHandler {
         return build(HttpStatus.METHOD_NOT_ALLOWED, ex.message ?: "Method not allowed", request)
     }
 
+    @ExceptionHandler(
+        org.springframework.web.bind.MissingServletRequestParameterException::class,
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException::class
+    )
+    fun handleInvalidParam(ex: Exception, request: HttpServletRequest): ResponseEntity<ApiErrorResponse> {
+        log.warn("Invalid request parameter on {} {}: {}", request.method, request.requestURI, ex.message)
+        return build(HttpStatus.BAD_REQUEST, ex.message ?: "Invalid request parameter", request)
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleUnreadableMessage(
         ex: HttpMessageNotReadableException,

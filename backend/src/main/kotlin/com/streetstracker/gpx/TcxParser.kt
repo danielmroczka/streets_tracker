@@ -40,7 +40,8 @@ class TcxParser {
         var lat: Double? = null
         var lon: Double? = null
 
-        while (reader.hasNext()) {
+        try {
+            while (reader.hasNext()) {
             when (reader.next()) {
                 XMLStreamConstants.START_ELEMENT -> {
                     val localName = reader.localName
@@ -83,8 +84,10 @@ class TcxParser {
                 }
                 XMLStreamConstants.END_ELEMENT -> {
                     if (reader.localName == "Position") {
-                        if (lat != null && lon != null) {
-                            points.add(TrackPoint(lat, lon))
+                        val la = lat
+                        val lo = lon
+                        if (la != null && lo != null && la.isFinite() && lo.isFinite() && la in -90.0..90.0 && lo in -180.0..180.0) {
+                            points.add(TrackPoint(la, lo))
                         }
                         inPosition = false
                     }
@@ -92,7 +95,9 @@ class TcxParser {
                 }
             }
         }
-        reader.close()
+        } finally {
+            runCatching { reader.close() }
+        }
 
         val genericName = activityType?.let { "TCX $it" }
         return ParsedGpx(

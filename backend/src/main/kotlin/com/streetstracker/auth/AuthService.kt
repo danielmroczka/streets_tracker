@@ -157,18 +157,9 @@ class AuthService(
         return runCatching {
             jdbcTemplate.query(
                 """
-                SELECT u.id, u.username, u.role, u.enabled, u.created_at, u.last_login_at, u.preferred_language,
-                       COALESCE(a.cnt, 0) AS activities_count,
-                       COALESCE(a.bytes, 0) AS storage_bytes
+                SELECT u.id, u.username, u.role, u.enabled, u.created_at, u.last_login_at, u.preferred_language
                 FROM user_sessions s
                 JOIN users u ON u.id = s.user_id
-                LEFT JOIN (
-                    SELECT user_id,
-                           COUNT(*) AS cnt,
-                           COALESCE(SUM(pg_column_size(act.*)), 0) AS bytes
-                    FROM activities act
-                    GROUP BY user_id
-                ) a ON a.user_id = u.id
                 WHERE s.token_hash = ?
                   AND s.expires_at > NOW()
                   AND u.enabled = TRUE
@@ -182,8 +173,8 @@ class AuthService(
                         enabled = rs.getBoolean("enabled"),
                         createdAt = rs.getTimestamp("created_at").toInstant().toString(),
                         lastLoginAt = rs.getTimestamp("last_login_at")?.toInstant()?.toString(),
-                        activitiesCount = rs.getLong("activities_count"),
-                        storageBytes = rs.getLong("storage_bytes"),
+                        activitiesCount = 0L,
+                        storageBytes = 0L,
                         preferredLanguage = normalizeLanguage(rs.getString("preferred_language"))
                     )
                 },
@@ -217,7 +208,7 @@ class AuthService(
             lastLoginAt = rs.getTimestamp("last_login_at")?.toInstant()?.toString(),
             activitiesCount = rs.getLong("activities_count"),
             storageBytes = rs.getLong("storage_bytes"),
-            preferredLanguage = rs.getString("preferred_language") ?: "en"
+            preferredLanguage = normalizeLanguage(rs.getString("preferred_language"))
         )
     }
 

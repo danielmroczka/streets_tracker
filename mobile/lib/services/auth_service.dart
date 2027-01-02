@@ -137,10 +137,14 @@ class AuthState {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'username': username.trim(), 'password': password}),
       );
-      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      Map<String, dynamic>? body;
+      try {
+        body = jsonDecode(res.body) as Map<String, dynamic>;
+      } catch (_) {}
       if (res.statusCode != 200) {
-        return body['error']?.toString() ?? 'Login failed (${res.statusCode})';
+        return body?['error']?.toString() ?? 'Login failed (${res.statusCode})';
       }
+      if (body == null) return 'Invalid server response (${res.statusCode})';
       final newToken = body['token']?.toString();
       token = newToken;
       if (newToken != null && newToken.isNotEmpty) {
@@ -148,7 +152,9 @@ class AuthState {
       }
       final userJson = body['user'] as Map<String, dynamic>;
       _saveCachedUser(userJson);
-      currentUser.value = AuthUser.fromJson(userJson);
+      final user = AuthUser.fromJson(userJson);
+      currentUser.value = user;
+      appLocaleNotifier.value = user.preferredLanguage;
       return null;
     } catch (e) {
       return 'Connection error: $e';
@@ -162,10 +168,14 @@ class AuthState {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'username': username.trim(), 'password': password}),
       );
-      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      Map<String, dynamic>? body;
+      try {
+        body = jsonDecode(res.body) as Map<String, dynamic>;
+      } catch (_) {}
       if (res.statusCode != 200) {
-        return body['error']?.toString() ?? 'Registration failed (${res.statusCode})';
+        return body?['error']?.toString() ?? 'Registration failed (${res.statusCode})';
       }
+      if (body == null) return 'Invalid server response (${res.statusCode})';
       final newToken = body['token']?.toString();
       token = newToken;
       if (newToken != null && newToken.isNotEmpty) {
@@ -173,7 +183,9 @@ class AuthState {
       }
       final userJson = body['user'] as Map<String, dynamic>;
       _saveCachedUser(userJson);
-      currentUser.value = AuthUser.fromJson(userJson);
+      final user = AuthUser.fromJson(userJson);
+      currentUser.value = user;
+      appLocaleNotifier.value = user.preferredLanguage;
       return null;
     } catch (e) {
       return 'Connection error: $e';

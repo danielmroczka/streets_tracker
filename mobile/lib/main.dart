@@ -238,7 +238,7 @@ class StreetsTrackerApp extends StatelessWidget {
             ),
           ),
         ),
-        home: const SelectionArea(child: HomeShell()),
+        // Routes handled exclusively via onGenerateRoute to prevent double-mounting HomeShell
         builder: (context, child) => ValueListenableBuilder<AuthUser?>(
           valueListenable: AuthState.currentUser,
           builder: (_, user, _) => user == null
@@ -446,7 +446,7 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
-  static final _pages = [
+  late final List<Widget> _pages = [
     ActivitiesPage(initialActivityId: initialActivityId),
     CitiesPage(initialCityId: initialCityId),
     const StreetCheckPage(),
@@ -577,7 +577,9 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final content = Column(
+    final content = KeyedSubtree(
+      key: ValueKey('shell-$_reconnectEpoch'),
+      child: Column(
       children: [
         if (_availableUpdate != null)
           MaterialBanner(
@@ -610,6 +612,7 @@ class _HomeShellState extends State<HomeShell> {
         ),
         Expanded(child: _pages[_selectedIndex]),
       ],
+    ),
     );
 
     return ValueListenableBuilder<String>(
@@ -749,10 +752,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 const VerticalDivider(width: 1, thickness: 1),
                 Expanded(
-                  child: KeyedSubtree(
-                    key: ValueKey('shell-$_reconnectEpoch'),
-                    child: content,
-                  ),
+                  child: content,
                 ),
               ],
             ),

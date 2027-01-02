@@ -131,6 +131,7 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
             onPressed: _recalculating
                 ? null
                 : () async {
+                    final messenger = ScaffoldMessenger.of(context);
                     setState(() => _recalculating = true);
                     try {
                       final res = await http.post(
@@ -141,18 +142,18 @@ class _ActivityMapPageState extends State<ActivityMapPage> {
                       if (res.statusCode == 200) {
                         final data = jsonDecode(res.body) as Map<String, dynamic>;
                         final updated = (data['updatedSegments'] as num?)?.toInt() ?? 0;
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           SnackBar(content: Text('Recalculated $updated segments — refreshing view...')),
                         );
                         await _loadData();
                       } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           SnackBar(content: Text('Recalculate failed (HTTP ${res.statusCode})')),
                         );
                       }
                     } catch (e) {
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           SnackBar(content: Text('Error recalculating: $e')),
                         );
                       }

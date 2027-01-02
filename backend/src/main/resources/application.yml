@@ -1,6 +1,10 @@
 spring:
   application:
     name: streets-tracker
+  task:
+    scheduling:
+      pool:
+        size: 4
   servlet:
     multipart:
       max-file-size: 250MB

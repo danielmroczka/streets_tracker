@@ -200,16 +200,31 @@ class AdminController(
         return mapOf("logs" to lines.joinToString("\n"))
     }
 
+    private val valhallaQueueLock = Any()
+
+    private fun writeFileAtomically(target: java.nio.file.Path, content: String) {
+        val tmp = target.resolveSibling("${target.fileName}.${System.nanoTime()}.tmp")
+        java.nio.file.Files.writeString(tmp, content)
+        runCatching {
+            java.nio.file.Files.move(
+                tmp,
+                target,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE
+            )
+        }.onFailure {
+            java.nio.file.Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
     @PostMapping("/pbf/valhalla-stop")
     fun stopValhallaRebuild(): Map<String, Any> {
         val pbfDir = java.nio.file.Paths.get("./data/pbf")
         java.nio.file.Files.createDirectories(pbfDir)
         val nowIso = java.time.Instant.now().toString()
         java.nio.file.Files.writeString(pbfDir.resolve("valhalla_stop_request"), nowIso)
-        val statusTmp = pbfDir.resolve("valhalla_rebuild_status.json.tmp")
-        val statusFile = pbfDir.resolve("valhalla_rebuild_status.json")
-        java.nio.file.Files.writeString(
-            statusTmp,
+        writeFileAtomically(
+            pbfDir.resolve("valhalla_rebuild_status.json"),
             sharedObjectMapper.writeValueAsString(
                 mapOf(
                     "state" to "IDLE",
@@ -218,12 +233,6 @@ class AdminController(
                     "message" to "Stop requested from UI"
                 )
             )
-        )
-        java.nio.file.Files.move(
-            statusTmp,
-            statusFile,
-            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-            java.nio.file.StandardCopyOption.ATOMIC_MOVE
         )
         return mapOf("status" to "stop_requested")
     }
@@ -244,7 +253,7 @@ class AdminController(
     }
 
     @org.springframework.web.bind.annotation.DeleteMapping("/pbf/valhalla-queue")
-    fun removeFromValhallaQueue(@RequestParam country: String): Map<String, Any> {
+    fun removeFromValhallaQueue(@RequestParam country: String): Map<String, Any> = synchronized(valhallaQueueLock) {
         val queueFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_queue.jsonl")
         if (!java.nio.file.Files.exists(queueFile)) return mapOf("removed" to 0)
         val lines = java.nio.file.Files.readAllLines(queueFile).filter { it.isNotBlank() }
@@ -255,7 +264,7 @@ class AdminController(
             }.getOrDefault(false)
         }
         val removed = lines.size - kept.size
-        java.nio.file.Files.writeString(
+        writeFileAtomically(
             queueFile,
             if (kept.isEmpty()) "" else kept.joinToString("\n", postfix = "\n")
         )

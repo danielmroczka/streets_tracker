@@ -32,9 +32,9 @@ data class ApkBuildStatusDto(
 @RestController
 @RequestMapping("/api/v1/app")
 class AppVersionController(
-    @param:Value("\${streets-tracker.app.version:0.9.1}")
+    @param:Value("\${streets-tracker.app.version:0.9.3}")
     private val appVersion: String,
-    @param:Value("\${streets-tracker.app.build-number:10}")
+    @param:Value("\${streets-tracker.app.build-number:12}")
     private val buildNumber: Int,
     @param:Value("\${streets-tracker.app.releases-dir:./data/releases}")
     private val releasesDir: String
@@ -112,11 +112,32 @@ class AppVersionController(
                 val proc = ProcessBuilder("bash", script, appVersion, buildNumber.toString(), targetApiUrl)
                     .redirectErrorStream(true)
                     .start()
-                val output = proc.inputStream.bufferedReader().readText()
-                val code = proc.waitFor()
+                val tailBuf = ArrayDeque<String>(60)
+                val readerThread = Thread.ofVirtual().start {
+                    runCatching {
+                        proc.inputStream.bufferedReader().useLines { lines ->
+                            lines.forEach { line ->
+                                synchronized(tailBuf) {
+                                    if (tailBuf.size >= 60) tailBuf.removeFirst()
+                                    tailBuf.addLast(line)
+                                }
+                            }
+                        }
+                    }
+                }
+                val finished = proc.waitFor(20, java.util.concurrent.TimeUnit.MINUTES)
+                if (!finished) {
+                    proc.destroyForcibly()
+                    readerThread.join(2000)
+                    lastBuildError.set("Build timed out after 20 minutes")
+                    log.warn("APK build timed out (version={} build={})", appVersion, buildNumber)
+                    return@startVirtualThread
+                }
+                readerThread.join(5000)
+                val code = proc.exitValue()
                 val elapsedMs = System.currentTimeMillis() - startedAtMs
                 if (code != 0) {
-                    val tail = output.takeLast(300)
+                    val tail = synchronized(tailBuf) { tailBuf.joinToString("\n").takeLast(300) }
                     lastBuildError.set("Build failed (exit $code): $tail")
                     log.warn("APK build failed (version={} build={} exit={} duration={}ms): {}", appVersion, buildNumber, code, elapsedMs, tail)
                 } else {
