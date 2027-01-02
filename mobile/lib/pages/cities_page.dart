@@ -449,11 +449,44 @@ class _CitiesPageState extends State<CitiesPage> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      '${_countryFlag(c.country)}${c.cityName}${c.country != null ? ', ${c.country}' : ''}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${_countryFlag(c.country)}${c.cityName}${c.country != null ? ', ${c.country == 'Schweiz / Suisse / Svizzera / Svizra' ? 'Switzerland' : c.country == 'Éire / Ireland' ? 'Ireland' : c.country}' : ''}',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (c.totalStreets > 0 && c.streetCoverageRatio >= 0.25) ...[
+                          const SizedBox(width: 6),
+                          Builder(builder: (_) {
+                            final pct = c.streetCoverageRatio * 100;
+                            final (label, color) = pct >= 100
+                                ? ('100%', Colors.amber)
+                                : pct >= 90
+                                    ? ('90%', Colors.greenAccent)
+                                    : pct >= 75
+                                        ? ('75%', Colors.lightBlueAccent)
+                                        : pct >= 50
+                                            ? ('50%', Colors.purpleAccent)
+                                            : ('25%', Colors.orangeAccent);
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: color.withValues(alpha: 0.5)),
+                              ),
+                              child: Text(
+                                label,
+                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: color),
+                              ),
+                            );
+                          }),
+                        ],
+                      ],
                     ),
                   ),
                   IconButton(
