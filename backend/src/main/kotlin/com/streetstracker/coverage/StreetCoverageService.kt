@@ -92,12 +92,12 @@ class StreetCoverageService(
                 seg.geom,
                 seg.length_m,
                 a.user_id,
-                ST_ClipByBox2D(a.geom, ST_Expand(seg.geom, GREATEST(0.0005, p.dwithin_deg))) AS clipped_geom
+                ST_ClipByBox2D(a.geom, ST_Expand(seg.geom, GREATEST(0.0012, p.dwithin_deg))) AS clipped_geom
             FROM street_segments seg
             CROSS JOIN params p
             JOIN activities a
-              ON a.geom && ST_Expand(seg.geom, GREATEST(0.0005, p.dwithin_deg))
-             AND ST_DWithin(seg.geom, a.geom, p.dwithin_deg)
+              ON a.geom && ST_Expand(seg.geom, GREATEST(0.0012, p.dwithin_deg))
+             AND ST_DWithin(seg.geom, a.geom, GREATEST(p.dwithin_deg, 0.0012))
              AND ${FOOT_ACTIVITY_TYPES_SQL.replace("act.", "a.")}
             $whereClause
         ),
@@ -105,32 +105,65 @@ class StreetCoverageService(
             SELECT DISTINCT segment_id, geom, length_m, user_id
             FROM seg_candidates
         ),
-        sampled_hits AS (
+        sampled_pts AS (
             SELECT
                 su.user_id,
                 su.segment_id,
                 su.geom,
-                COUNT(*)::double precision AS total_pts,
-                COUNT(*) FILTER (
-                    WHERE EXISTS (
-                        SELECT 1
-                        FROM seg_candidates sc, params p
-                        WHERE sc.segment_id = su.segment_id
-                          AND sc.user_id = su.user_id
-                          AND ST_DWithin(
-                              ST_LineInterpolatePoint(su.geom, gs.i::double precision / GREATEST(1, gs.max_i))::geography,
-                              sc.clipped_geom::geography,
-                              p.radius_m
-                          )
-                    )
-                )::double precision AS hit_pts
+                gs.i,
+                EXISTS (
+                    SELECT 1
+                    FROM seg_candidates sc, params p
+                    WHERE sc.segment_id = su.segment_id
+                      AND sc.user_id = su.user_id
+                      AND ST_DWithin(
+                          ST_LineInterpolatePoint(su.geom, gs.i::double precision / GREATEST(1, gs.max_i))::geography,
+                          sc.clipped_geom::geography,
+                          p.radius_m
+                      )
+                ) AS is_hit,
+                EXISTS (
+                    SELECT 1
+                    FROM seg_candidates sc, params p
+                    WHERE sc.segment_id = su.segment_id
+                      AND sc.user_id = su.user_id
+                      AND ST_DWithin(
+                          ST_LineInterpolatePoint(su.geom, gs.i::double precision / GREATEST(1, gs.max_i))::geography,
+                          sc.clipped_geom::geography,
+                          LEAST(120.0, p.radius_m * 3.0)
+                      )
+                ) AS is_near
             FROM seg_users su
             CROSS JOIN LATERAL (
                 SELECT
                     generate_series(0, GREATEST(1, LEAST(100, CEIL(COALESCE(su.length_m, 10.0) / 5.0)::int))) AS i,
                     GREATEST(1, LEAST(100, CEIL(COALESCE(su.length_m, 10.0) / 5.0)::int)) AS max_i
             ) gs
-            GROUP BY su.user_id, su.segment_id, su.geom
+        ),
+        bridged_pts AS (
+            SELECT
+                user_id,
+                segment_id,
+                geom,
+                i,
+                is_hit,
+                is_near,
+                MIN(i) FILTER (WHERE is_hit) OVER (PARTITION BY user_id, segment_id) AS first_hit_i,
+                MAX(i) FILTER (WHERE is_hit) OVER (PARTITION BY user_id, segment_id) AS last_hit_i
+            FROM sampled_pts
+        ),
+        sampled_hits AS (
+            SELECT
+                user_id,
+                segment_id,
+                geom,
+                COUNT(*)::double precision AS total_pts,
+                COUNT(*) FILTER (
+                    WHERE is_hit
+                       OR (is_near AND first_hit_i IS NOT NULL AND last_hit_i IS NOT NULL AND i > first_hit_i AND i < last_hit_i)
+                )::double precision AS hit_pts
+            FROM bridged_pts
+            GROUP BY user_id, segment_id, geom
         )
         INSERT INTO street_coverage (user_id, segment_id, covered_ratio, covered_geom, updated_at)
         SELECT
