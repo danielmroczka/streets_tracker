@@ -10,6 +10,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'shared_http_client.dart';
 import 'package:latlong2/latlong.dart';
+import 'app_config.dart';
+import 'l10n/app_strings.dart';
 import 'models/city_coverage.dart';
 import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
@@ -608,6 +610,18 @@ class _CityMapPageState extends State<CityMapPage> {
       appBar: AppBar(
         title: Text('${widget.city.cityName} (${_tracks.length} activities)'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.route),
+            tooltip: tr('cities.plan_route'),
+            onPressed: () {
+              final query = widget.city.country != null
+                  ? '${widget.city.cityName}, ${widget.city.country}'
+                  : widget.city.cityName;
+              routeTargetCityNotifier.value = query;
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              tabIndexNotifier.value = 3;
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.fit_screen),
             tooltip: 'Fit city boundary',
