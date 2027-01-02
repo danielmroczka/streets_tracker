@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'shared_http_client.dart';
 import 'package:latlong2/latlong.dart';
 import 'models/city_coverage.dart';
+import 'theme_prefs_stub.dart' if (dart.library.js_interop) 'theme_prefs_web.dart';
 
 class CityMapPage extends StatefulWidget {
   final CityCoverage city;
@@ -64,10 +65,16 @@ class _CityMapPageState extends State<CityMapPage> {
   int _timelineIndex = 0;
   Timer? _timelinePlayTimer;
 
+  void _syncCityUrl() {
+    final tab = _showActivitiesTab ? 'activities' : 'streets';
+    setUrlFragment('/cities/${widget.city.cityId}/$tab');
+  }
+
   @override
   void dispose() {
     _timelinePlayTimer?.cancel();
     _mapController.dispose();
+    setUrlFragment('/cities');
     super.dispose();
   }
 
@@ -99,6 +106,7 @@ class _CityMapPageState extends State<CityMapPage> {
     if (urlParts.length >= 3 && urlParts[0] == 'cities') {
       _showActivitiesTab = urlParts[2] == 'activities';
     }
+    _syncCityUrl();
     _loadTracks();
   }
 
@@ -1118,7 +1126,10 @@ class _CityMapPageState extends State<CityMapPage> {
                                       label: const Text('Streets'),
                                       selected: !_showActivitiesTab,
                                       visualDensity: VisualDensity.compact,
-                                      onSelected: (_) => setState(() => _showActivitiesTab = false),
+                                      onSelected: (_) {
+                                        setState(() => _showActivitiesTab = false);
+                                        _syncCityUrl();
+                                      },
                                     ),
                                     ChoiceChip(
                                       label: Text(
@@ -1128,7 +1139,10 @@ class _CityMapPageState extends State<CityMapPage> {
                                       ),
                                       selected: _showActivitiesTab,
                                       visualDensity: VisualDensity.compact,
-                                      onSelected: (_) => setState(() => _showActivitiesTab = true),
+                                      onSelected: (_) {
+                                        setState(() => _showActivitiesTab = true);
+                                        _syncCityUrl();
+                                      },
                                     ),
                                     if (_showActivitiesTab && _activities.isNotEmpty) ...[
                                       TextButton(
