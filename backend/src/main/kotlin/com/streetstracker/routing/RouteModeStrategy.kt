@@ -136,29 +136,29 @@ internal class CompleteStreetsStrategy : BaseRouteModeStrategy() {
 
 internal class MinRepeatStrategy : BaseRouteModeStrategy() {
     override val modeKey = "no_repeat"
-    override val bridgeRepetitionMultiplier = 100.0
-    override val bridgePartialCoveredMultiplier = 30.0
+    override val bridgeRepetitionMultiplier = 18.0
+    override val bridgePartialCoveredMultiplier = 8.0
 
     override fun scoreEdge(ctx: EdgeScoringContext): Double {
         val edge = ctx.edge
-        // Strictly penalize already-covered streets so Min repeat diverges from Max completion
-        val freshBonus = if (!ctx.alreadyInRoute && edge.coveredRatio < 0.1 && edge.uncoveredLengthM > 0.0) {
-            600.0
+        // Prefer fresh streets while avoiding extreme bridge detours that inflate dead-end returns
+        val freshBonus = if (!ctx.alreadyInRoute && edge.coveredRatio < 0.2 && edge.uncoveredLengthM > 0.0) {
+            1400.0
         } else 0.0
         val gainEfficiency = if (!ctx.alreadyInRoute && edge.uncoveredLengthM > 0.0) {
-            (edge.uncoveredLengthM / edge.lengthM.coerceAtLeast(10.0)) * 450.0
+            (edge.uncoveredLengthM / edge.lengthM.coerceAtLeast(10.0)) * 750.0
         } else 0.0
         return freshBonus + gainEfficiency + baseComponents(
             ctx = ctx,
-            newRewardMultiplier = 3.0,
+            newRewardMultiplier = 8.0,
             nearCompletionBonusHigh = 0.0,
             nearCompletionBonusMid = 0.0,
             jitterRange = 80.0,
-            repetitionMultiplier = 80.0,
-            partialRepetitionMultiplier = 25.0,
-            uTurnMultiplier = 40.0,
-            deadEndMultiplier = 20.0,
-            sameStreetBonusValue = 250.0
+            repetitionMultiplier = 28.0,
+            partialRepetitionMultiplier = 10.0,
+            uTurnMultiplier = 15.0,
+            deadEndMultiplier = 12.0,
+            sameStreetBonusValue = 350.0
         )
     }
 }

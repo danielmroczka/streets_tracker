@@ -1398,8 +1398,10 @@ class _RoutePlannerPageState extends State<RoutePlannerPage> {
                                           : _optimizeMode == 'complete_radius'
                                               ? 'Closes all remaining streets within the chosen radius (optional End, no km limit)'
                                               : _optimizeMode == 'complete_city'
-                                                  ? 'Beta: Closes all remaining streets in the current city, minimizing distance'
-                                                  : 'Strongly avoids already-walked segments and backtracking',
+                                                  ? 'Closes all remaining streets in the nearest city, minimizing distance'
+                                                  : _optimizeMode == 'city_border'
+                                                      ? 'Traces the perimeter around the nearest city from the Start point'
+                                                      : 'Strongly avoids already-walked segments and backtracking',
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(

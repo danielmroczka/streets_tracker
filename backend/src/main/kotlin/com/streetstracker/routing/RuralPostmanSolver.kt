@@ -106,16 +106,16 @@ internal object RuralPostmanSolver {
         multigraphEdges.addAll(requiredEdges)
 
         // 2. Connect disconnected required components using multi-source Dijkstra + Kruskal MST
-        val componentNodes = HashMap<String, MutableList<String>>()
+        val componentNodes = LinkedHashMap<String, MutableSet<String>>()
         for (e in requiredEdges) {
             val rFrom = uf.find(e.from)
-            componentNodes.getOrPut(rFrom) { mutableListOf() }.add(e.from)
+            componentNodes.getOrPut(rFrom) { LinkedHashSet() }.add(e.from)
             val rTo = uf.find(e.to)
-            componentNodes.getOrPut(rTo) { mutableListOf() }.add(e.to)
+            componentNodes.getOrPut(rTo) { LinkedHashSet() }.add(e.to)
         }
-        componentNodes.getOrPut(uf.find(startKey)) { mutableListOf() }.add(startKey)
+        componentNodes.getOrPut(uf.find(startKey)) { LinkedHashSet() }.add(startKey)
         if (hasExplicitTarget) {
-            componentNodes.getOrPut(uf.find(targetKey)) { mutableListOf() }.add(targetKey)
+            componentNodes.getOrPut(uf.find(targetKey)) { LinkedHashSet() }.add(targetKey)
         }
 
         if (componentNodes.size > 1) {
@@ -291,19 +291,19 @@ internal object RuralPostmanSolver {
         val stack = ArrayDeque<Pair<String, GraphEdge?>>()
         val result = ArrayList<GraphEdge>(multigraphEdges.size)
         stack.addLast(startKey to null)
-        var lastStreetName: String? = null
-        var lastEdgeKey: String? = null
 
         while (stack.isNotEmpty()) {
             val (u, incomingEdge) = stack.last()
+            val curStreetName = incomingEdge?.streetName
+            val curEdgeKey = incomingEdge?.edgeKey
             val candidates = adj[u].orEmpty()
             var nextMulti: MultiEdge? = null
             var bestPriority = Int.MIN_VALUE
             for (me in candidates) {
                 if (me.used) continue
                 // Prefer continuing on the same street and avoid immediate U-turn (Winter 2002)
-                val sameStreet = !lastStreetName.isNullOrBlank() && me.edge.streetName == lastStreetName
-                val isUTurn = me.edge.edgeKey == lastEdgeKey
+                val sameStreet = !curStreetName.isNullOrBlank() && me.edge.streetName == curStreetName
+                val isUTurn = me.edge.edgeKey == curEdgeKey
                 val priority = (if (sameStreet) 2 else 0) + (if (isUTurn) -3 else 1)
                 if (priority > bestPriority) {
                     bestPriority = priority
@@ -314,8 +314,6 @@ internal object RuralPostmanSolver {
             if (nextMulti != null) {
                 nextMulti.used = true
                 val oriented = if (nextMulti.edge.from == u) nextMulti.edge else flipEdge(nextMulti.edge)
-                lastStreetName = oriented.streetName
-                lastEdgeKey = oriented.edgeKey
                 stack.addLast(oriented.to to oriented)
             } else {
                 stack.removeLast()

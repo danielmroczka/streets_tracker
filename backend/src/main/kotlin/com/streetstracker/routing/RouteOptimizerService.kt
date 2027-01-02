@@ -834,7 +834,7 @@ class RouteOptimizerService(
                     requiredEdgeKeys = requiredKeys,
                     isCancelled = isCancelled
                 )
-                if (rppEdges.isNotEmpty()) {
+                if (rppEdges.isNotEmpty() && isCancelled?.invoke() != true) {
                     val coveredReqKeys = HashSet<String>()
                     val seenInStream = HashSet<String>()
                     for (edge in rppEdges) {
@@ -1040,7 +1040,7 @@ class RouteOptimizerService(
                 )
                 if (bridge.isEmpty()) break
                 val bridgeKey = bridge.joinToString("->") { it.edgeKey }
-                if (!isCompleteCityMode && !seenBridgeKeys.add(bridgeKey)) break
+                if (!seenBridgeKeys.add(bridgeKey)) break
                 for (edge in bridge) {
                     if (isCancelled?.invoke() == true) break
                     recordEdge(edge, updateLocalRing = true)
@@ -1311,6 +1311,7 @@ class RouteOptimizerService(
             val afterCovered = (preCovered + newlyWalked).coerceAtMost(total)
             val beforePct = if (total > 0.0) ((preCovered / total) * 100.0).roundToLong().toInt().coerceIn(0, 99) else 0
             val afterPct = if (total > 0.0) ((afterCovered / total) * 100.0).roundToLong().toInt().coerceIn(beforePct, 100) else 100
+            if (afterPct <= beforePct && newlyWalked < 5.0) continue
             if (total > 0.0 && afterCovered / total >= 0.9) {
                 completedStreets.add(name)
                 completedStreetDetails.add(StreetProgressDto(name, beforePct, afterPct))
@@ -1540,7 +1541,7 @@ class RouteOptimizerService(
             val gy = (node.lon * 5000.0).roundToLong()
             grid.computeIfAbsent(gx to gy) { mutableListOf() }.add(node)
         }
-        var syntheticId = -1L
+        var syntheticId = -1_000_000_000L
         for ((key, edges) in adjacency.entries.toList()) {
             if (edges.size != 1) continue
             val node = nodes[key] ?: continue
@@ -1746,10 +1747,10 @@ class RouteOptimizerService(
             if (c > (costMap[u] ?: Double.POSITIVE_INFINITY)) continue
 
             for (edge in adjacency[u].orEmpty()) {
-                // Strongly prefer unwalked/unvisited edges on return path to avoid backtracking
+                // Strongly prefer unwalked/unvisited edges on return path without blowing past targetKm budget
                 val weight = when {
-                    edge.edgeKey in visitedEdgeKeys -> edge.lengthM * 50.0
-                    edge.coveredRatio >= 0.9 -> edge.lengthM * 2.5
+                    edge.edgeKey in visitedEdgeKeys -> edge.lengthM * 2.5
+                    edge.coveredRatio >= 0.9 -> edge.lengthM * 1.15
                     else -> edge.lengthM
                 }
                 val nc = c + weight
