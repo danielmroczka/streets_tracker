@@ -1370,7 +1370,7 @@ class RouteOptimizerService(
                 s.highway,
                 ss.length_m,
                 COALESCE(sc.covered_ratio, 0.0) AS covered_ratio,
-                ST_AsGeoJSON(ss.geom) AS geojson
+                ST_AsGeoJSON(ss.geom, 6) AS geojson
             FROM street_segments ss
             JOIN streets s ON s.id = ss.street_id
             LEFT JOIN street_coverage sc ON sc.segment_id = ss.id AND sc.user_id = ?
@@ -1847,7 +1847,7 @@ class RouteOptimizerService(
                 s.highway,
                 ss.length_m,
                 COALESCE(sc.covered_ratio, 0.0) AS covered_ratio,
-                ST_AsGeoJSON(ss.geom) AS geojson
+                ST_AsGeoJSON(ss.geom, 6) AS geojson
             FROM street_segments ss
             JOIN streets s ON s.id = ss.street_id
             LEFT JOIN street_coverage sc ON sc.segment_id = ss.id AND sc.user_id = ?

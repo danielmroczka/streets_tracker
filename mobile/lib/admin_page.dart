@@ -101,7 +101,7 @@ class _AdminPageState extends State<AdminPage> {
           final st = c.status.toLowerCase();
           return st == 'downloading' || st == 'importing' || st == 'queued';
         });
-    final interval = anyRunning ? const Duration(seconds: 2) : const Duration(seconds: 15);
+    final interval = anyRunning ? const Duration(seconds: 3) : const Duration(seconds: 30);
     _pollTimer = Timer(interval, () async {
       if (!mounted) return;
       await _loadTasks();

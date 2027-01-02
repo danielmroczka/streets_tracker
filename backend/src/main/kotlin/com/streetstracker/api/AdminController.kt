@@ -65,6 +65,23 @@ class AdminController(
     private val importPipelineService: ImportPipelineService,
     private val authService: com.streetstracker.auth.AuthService? = null
 ) {
+    private val sharedObjectMapper = com.fasterxml.jackson.databind.ObjectMapper()
+
+    private fun readTailLines(
+        path: java.nio.file.Path,
+        maxLines: Int,
+        predicate: ((String) -> Boolean)? = null
+    ): List<String> {
+        val ring = ArrayDeque<String>(maxLines)
+        java.nio.file.Files.newBufferedReader(path).useLines { seq ->
+            for (line in seq) {
+                if (predicate != null && !predicate(line)) continue
+                if (ring.size == maxLines) ring.removeFirst()
+                ring.addLast(line)
+            }
+        }
+        return ring.toList()
+    }
 
     @GetMapping("/alerts")
     fun getAlerts(@RequestParam(defaultValue = "50") limit: Int): List<AppAlertDto> =
@@ -164,9 +181,8 @@ class AdminController(
             return mapOf("state" to "IDLE", "queuedCount" to 0)
         }
         return runCatching {
-            val mapper = com.fasterxml.jackson.databind.ObjectMapper()
             @Suppress("UNCHECKED_CAST")
-            mapper.readValue(java.nio.file.Files.readString(statusFile), Map::class.java) as Map<String, Any?>
+            sharedObjectMapper.readValue(java.nio.file.Files.readString(statusFile), Map::class.java) as Map<String, Any?>
         }.getOrDefault(mapOf("state" to "IDLE", "queuedCount" to 0))
     }
 
@@ -177,7 +193,7 @@ class AdminController(
             return mapOf("logs" to "")
         }
         val lines = runCatching {
-            java.nio.file.Files.readAllLines(logFile).takeLast(40)
+            readTailLines(logFile, 60)
         }.getOrDefault(emptyList())
         return mapOf("logs" to lines.joinToString("\n"))
     }
@@ -198,13 +214,12 @@ class AdminController(
     fun getValhallaQueue(): List<Map<String, Any?>> {
         val queueFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_queue.jsonl")
         if (!java.nio.file.Files.exists(queueFile)) return emptyList()
-        val mapper = com.fasterxml.jackson.databind.ObjectMapper()
         return runCatching {
             java.nio.file.Files.readAllLines(queueFile)
                 .filter { it.isNotBlank() }
                 .mapIndexed { idx, line ->
                     @Suppress("UNCHECKED_CAST")
-                    val entry = mapper.readValue(line, Map::class.java) as Map<String, Any?>
+                    val entry = sharedObjectMapper.readValue(line, Map::class.java) as Map<String, Any?>
                     entry + ("index" to idx)
                 }
         }.getOrDefault(emptyList())
@@ -214,11 +229,10 @@ class AdminController(
     fun removeFromValhallaQueue(@RequestParam country: String): Map<String, Any> {
         val queueFile = java.nio.file.Paths.get("./data/pbf/valhalla_rebuild_queue.jsonl")
         if (!java.nio.file.Files.exists(queueFile)) return mapOf("removed" to 0)
-        val mapper = com.fasterxml.jackson.databind.ObjectMapper()
         val lines = java.nio.file.Files.readAllLines(queueFile).filter { it.isNotBlank() }
         val kept = lines.filterNot { line ->
             runCatching {
-                val node = mapper.readTree(line)
+                val node = sharedObjectMapper.readTree(line)
                 node.path("country").asText("").equals(country.trim(), ignoreCase = true)
             }.getOrDefault(false)
         }
@@ -436,16 +450,15 @@ class AdminController(
         if (!java.nio.file.Files.isRegularFile(logPath)) {
             return mapOf("path" to logPath.toString(), "lines" to emptyList<String>())
         }
-        val allLines = java.nio.file.Files.readAllLines(logPath)
         val levelFilter = level?.trim()?.uppercase()?.takeIf { it.isNotEmpty() && it != "ALL" }
-        val filtered = if (levelFilter != null) {
-            allLines.filter { it.contains(" $levelFilter ") }
-        } else {
-            allLines
-        }
+        val tailed = readTailLines(
+            logPath,
+            safeLines,
+            predicate = levelFilter?.let { lvl -> { line -> line.contains(" $lvl ") } }
+        )
         return mapOf(
             "path" to logPath.toString(),
-            "lines" to filtered.takeLast(safeLines)
+            "lines" to tailed
         )
     }
 
