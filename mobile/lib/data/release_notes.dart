@@ -14,6 +14,19 @@ class ReleaseNote {
 
 const List<ReleaseNote> appReleaseNotes = [
   ReleaseNote(
+    version: 'v0.9.3',
+    date: '2027-01-02',
+    title: 'Geofabrik PBF Import (osmium-tool), GPS Drift Bridging, CityStrides Exclusions & Route Optimizer Hardening',
+    changes: [
+      'Switched backend runtime image to eclipse-temurin:25-jre (Ubuntu) with native osmium-tool for in-container Geofabrik PBF imports across 17 countries.',
+      'Added automatic A-to-B GPS drift gap bridging (3x radius, max 120m corridor) and CityStrides-aligned OSM exclusions (tunnel=building_passage, tunnel=yes, expressway=yes, area=yes, agricultural/forestry/employees/destination access, yard/loading_dock/bus/rail service, via_ferrata/ferry).',
+      'Always use user-scoped coverage query for userId=1 so Cities list matches CityMapPage exactly.',
+      'Hardened Valhalla watcher (flock log rotation, atomic tmp+mv log writes, preserving FAILED status, skipping /workspace bind-mount PBF seed inside watcher).',
+      'Route Optimizer: capped return-leg detour penalty (50x→2.5x), tuned no_repeat strategy, eliminated +0% street completions, offset syntheticId namespace, fixed RuralPostmanSolver backtracking/dedup/cancellation, and fixed city_border tooltip.',
+      'Admin & UX: extracted AdminSegmentsTab, AdminUsersTab, and AdminReleasesTab into mobile/lib/pages/admin/; added deep-link hash URLs (/#/admin/<tab>, /#/cities/<id>/<tab>), Flutter Web semantics on startup, PBF lastModified & persistent Valhalla build dates, Strava 403 Inactive hint & autofill fix, and Strava/CityStrides CityMapPage/ActivityMapPage actions.',
+    ],
+  ),
+  ReleaseNote(
     version: 'v0.9.2',
     date: '2026-12-30',
     title: 'Routing Connectors (99.9% City Coverage), Interactive City Map & Docker/GHCR Optimization',

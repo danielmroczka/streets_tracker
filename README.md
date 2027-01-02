@@ -1,4 +1,4 @@
-# Streets Tracker (`v0.9.1`)
+# Streets Tracker (`v0.9.3`)
 
 A local-first application for tracking walked streets across multiple cities using GPX / TCX / FIT activity data, featuring a Kotlin/Spring Boot backend and a Dart/Flutter mobile & web app.
 
@@ -14,7 +14,7 @@ Streets Tracker ingests thousands of activity files (`.gpx`, `.tcx`, `.fit`, `.g
 - **Routes (7 Optimization Modes + Learning Mode):** `Max completion` (`complete`), `Fill local area` (`local`), `Min repeat` (`no_repeat`), `Point to point` (`point_to_point`), `Complete N streets` (`complete_n`), `Complete radius` (`complete_radius` with optional `End`, 35 m border grace margin, and live circle outline), and `Complete city (Beta)` (`complete_city`) — with live SSE streaming, custom waypoints, walked roads overlay, `Dead-end return` distinction (excluded from `Repeat`), road-type breakdown chips, **Learning Mode** (`density:coverage` contextual weights, A/B evaluation, offline trainer, and 👍/👎 feedback), variant comparison, and mode-aware GPX export.
 - **LifeMap:** Progressive chunked rendering (`ST_AsGeoJSON`) of all tracks plus a client-side **GPS Anomaly Detector** (`>= 20 km` consecutive-point jumps) with zoom-to-track and `Hide on map`.
 - **Strava Sync (Web):** Single-user OAuth2 sync with `refresh_token`, auto-sync toggle, and adaptive polling.
-- **Admin Panel:** 6 tabs (`Tasks & Logs`, `Runtime Parameters`, `Release Notes`, `Batch Import`, `Segments`, `Users`), grouped maintenance actions, Overpass mirror health stats, Geofabrik PBF Manager (including Slovenia), and self-hosted APK/PWA build & update checks (`v0.9.1` / build `10`).
+- **Admin Panel:** 7 tabs (`Tasks & Logs`, `Geofabrik`, `Runtime Parameters`, `Release Notes`, `Batch Import`, `Segments`, `Users`), grouped maintenance actions, Overpass mirror health stats, Geofabrik PBF Manager with Valhalla status/logs, and self-hosted APK/PWA build & update checks (`v0.9.3` / build `12`).
 
 ## Tech Stack
 
