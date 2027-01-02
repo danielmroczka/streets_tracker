@@ -16,6 +16,9 @@ This repository is designed as a **model project for human–AI software collabo
 4. **Dart Learning Mode:**
    - When writing or modifying Dart/Flutter code, explain idiomatic Dart patterns, null-safety, async/streams, and state management choices clearly.
    - Reference and update `LEARNING_DART.md` when introducing new Dart concepts.
+5. **OS-Universal with Linux/Bash as Default:**
+   - Keep code, paths, Docker Compose setups, and build tooling cross-platform across Linux, macOS, and Windows.
+   - Write and present shell scripts in **bash** first, treating **Linux** as the default target environment for the backend, database, Docker/Podman, and Valhalla.
 
 ## 2. Repository Conventions
 
