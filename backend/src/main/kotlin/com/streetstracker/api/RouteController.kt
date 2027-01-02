@@ -156,7 +156,7 @@ class RouteController(
         request: HttpServletRequest
     ): SseEmitter {
         val userId = AuthRequestHelper.currentUser(request)?.id ?: 1L
-        val emitter = SseEmitter(120_000L)
+        val emitter = SseEmitter(300_000L)
         val cancelled = AtomicBoolean(false)
         emitter.onCompletion { cancelled.set(true) }
         emitter.onTimeout {
