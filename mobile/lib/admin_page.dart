@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 import 'l10n/app_strings.dart';
 import 'package:http/http.dart' as http;
 
-import 'app_config.dart' show appBuildNumber;
 import 'batch_upload_page.dart';
+import 'pages/admin/admin_releases_tab.dart';
 import 'pages/admin/admin_segments_tab.dart';
 import 'pages/admin/admin_users_tab.dart';
 import 'city_map_page.dart';
-import 'data/release_notes.dart';
-import 'gpx_downloader_stub.dart' if (dart.library.js_interop) 'gpx_downloader_web.dart';
 import 'main.dart' show appBuildTime, appVersion;
 import 'models/city_coverage.dart';
 import 'services/auth_service.dart';
@@ -1733,133 +1731,15 @@ class _AdminPageState extends State<AdminPage> {
                 ),
               ],
             ),
-            ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: appReleaseNotes.length + 1,
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Mobile Install & Updates',
-                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'PWA: Open in mobile browser and tap "Install app / Add to Home Screen". Updates apply automatically via reload.\n'
-                            'Android APK (${_remoteAppVersion ?? appVersion}): Build and publish to ./data/releases/streets-tracker-latest.apk:',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const SelectableText(
-                              './scripts/build_android_apk.sh $appVersion $appBuildNumber http://<SERVER_IP>:8080/api/v1',
-                              style: TextStyle(fontFamily: 'monospace', fontSize: 12),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: _apkAvailable
-                                    ? () => downloadGpxUrl('${widget.apiBaseUrl}/app/android/latest.apk')
-                                    : null,
-                                icon: const Icon(Icons.android, size: 18),
-                                label: Text(
-                                  _apkAvailable
-                                      ? 'Download Android APK${_apkBuiltAt != null && _apkBuiltAt!.length >= 16 ? ' (built ${_apkBuiltAt!.substring(0, 16).replaceFirst('T', ' ')})' : ' (v${_remoteAppVersion ?? appVersion})'}'
-                                      : 'APK not uploaded on server',
-                                ),
-                              ),
-                              ValueListenableBuilder<AuthUser?>(
-                                valueListenable: AuthState.currentUser,
-                                builder: (_, user, _) {
-                                  if (user == null || (!user.isAdmin && user.id != 1)) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return FilledButton.icon(
-                                    onPressed: _apkBuilding ? null : _triggerApkBuild,
-                                    icon: _apkBuilding
-                                        ? const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(strokeWidth: 2),
-                                          )
-                                        : const Icon(Icons.build, size: 18),
-                                    label: Text(_apkBuilding ? 'Building APK...' : 'Build Android APK'),
-                                  );
-                                },
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _loadAppVersion,
-                                icon: const Icon(Icons.refresh, size: 18),
-                                label: const Text('Check for updates'),
-                              ),
-                            ],
-                          ),
-                          if (_apkBuildError != null) ...[
-                            const SizedBox(height: 8),
-                            Text(_apkBuildError!, style: const TextStyle(color: Colors.red, fontSize: 12)),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                }
-                final note = appReleaseNotes[index - 1];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Chip(
-                              label: Text(
-                                note.version,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                              ),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                note.title,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                              ),
-                            ),
-                            Text(
-                              note.date,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        for (final item in note.changes)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text('• $item', style: const TextStyle(fontSize: 13)),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+            AdminReleasesTab(
+              apiBaseUrl: widget.apiBaseUrl,
+              apkAvailable: _apkAvailable,
+              apkBuilding: _apkBuilding,
+              apkBuiltAt: _apkBuiltAt,
+              remoteAppVersion: _remoteAppVersion,
+              apkBuildError: _apkBuildError,
+              onBuildApk: _triggerApkBuild,
+              onCheckUpdates: _loadAppVersion,
             ),
             BatchUploadPage(apiBaseUrl: widget.apiBaseUrl, embedded: true),
             AdminSegmentsTab(apiBaseUrl: widget.apiBaseUrl),
