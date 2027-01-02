@@ -95,4 +95,46 @@ object OsmWalkableFilter {
 
         return true
     }
+
+    /**
+     * Returns true when an OSM closed way represents a private/semi-private area whose
+     * interior paths should be excluded from public street completion (e.g. allotment gardens, malls).
+     */
+    fun isExcludedAreaPolygon(tags: Map<String, String>): Boolean {
+        val landuse = tags["landuse"]?.trim()?.lowercase()
+        val shop = tags["shop"]?.trim()?.lowercase()
+        return landuse == "allotments" || shop == "mall"
+    }
+
+    /**
+     * Ray-casting point-in-polygon test for (lat, lon) pairs.
+     */
+    fun isPointInPolygon(lat: Double, lon: Double, polygon: List<Pair<Double, Double>>): Boolean {
+        if (polygon.size < 3) return false
+        var inside = false
+        var j = polygon.lastIndex
+        for (i in polygon.indices) {
+            val yi = polygon[i].first
+            val xi = polygon[i].second
+            val yj = polygon[j].first
+            val xj = polygon[j].second
+            val intersects = ((yi > lat) != (yj > lat)) &&
+                (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)
+            if (intersects) inside = !inside
+            j = i
+        }
+        return inside
+    }
+
+    /**
+     * Returns true if the midpoint of [coords] falls inside any polygon in [excludedPolygons].
+     */
+    fun isWayInsideExcludedArea(
+        coords: List<Pair<Double, Double>>,
+        excludedPolygons: List<List<Pair<Double, Double>>>
+    ): Boolean {
+        if (coords.isEmpty() || excludedPolygons.isEmpty()) return false
+        val mid = coords[coords.size / 2]
+        return excludedPolygons.any { polygon -> isPointInPolygon(mid.first, mid.second, polygon) }
+    }
 }

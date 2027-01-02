@@ -50,4 +50,29 @@ class OsmWalkableFilterTest {
         assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "pedestrian", "area" to "yes")))
         assertFalse(OsmWalkableFilter.isWalkableAndPublic(mapOf("highway" to "via_ferrata")))
     }
+
+    @Test
+    fun `detects excluded area polygons for allotments and malls`() {
+        assertTrue(OsmWalkableFilter.isExcludedAreaPolygon(mapOf("landuse" to "allotments")))
+        assertTrue(OsmWalkableFilter.isExcludedAreaPolygon(mapOf("shop" to "mall")))
+        assertFalse(OsmWalkableFilter.isExcludedAreaPolygon(mapOf("landuse" to "residential")))
+        assertFalse(OsmWalkableFilter.isExcludedAreaPolygon(mapOf("highway" to "footway")))
+    }
+
+    @Test
+    fun `excludes ways whose midpoint lies inside an excluded polygon`() {
+        val square = listOf(
+            48.20 to 16.40,
+            48.20 to 16.41,
+            48.21 to 16.41,
+            48.21 to 16.40
+        )
+        val insideWay = listOf(48.202 to 16.402, 48.205 to 16.405, 48.208 to 16.408)
+        val outsideWay = listOf(48.22 to 16.42, 48.225 to 16.425, 48.23 to 16.43)
+
+        assertTrue(OsmWalkableFilter.isPointInPolygon(48.205, 16.405, square))
+        assertFalse(OsmWalkableFilter.isPointInPolygon(48.22, 16.42, square))
+        assertTrue(OsmWalkableFilter.isWayInsideExcludedArea(insideWay, listOf(square)))
+        assertFalse(OsmWalkableFilter.isWayInsideExcludedArea(outsideWay, listOf(square)))
+    }
 }

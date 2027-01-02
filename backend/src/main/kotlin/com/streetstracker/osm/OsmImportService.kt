@@ -132,6 +132,8 @@ class OsmImportService(
             area["name"="${escapeOverpass(cityName)}"]["boundary"="administrative"]->.searchArea;
             (
               way["highway"~"^(residential|living_street|pedestrian|footway|tertiary|secondary|primary|unclassified)$"]["name"](area.searchArea);
+              way["landuse"="allotments"](area.searchArea);
+              way["shop"="mall"](area.searchArea);
             );
             out body;
             >;
@@ -145,6 +147,7 @@ class OsmImportService(
 
         val nodes = HashMap<Long, Pair<Double, Double>>()
         val ways = mutableListOf<JsonNode>()
+        val excludedPolygons = mutableListOf<List<Pair<Double, Double>>>()
 
         for (el in elements) {
             when (el.path("type").asText()) {
@@ -154,7 +157,18 @@ class OsmImportService(
             }
         }
 
-        if (ways.isEmpty()) {
+        val streetWays = mutableListOf<JsonNode>()
+        for (way in ways) {
+            val tagMap = way.path("tags").properties().associate { (k, v) -> k to v.asText("") }
+            if (OsmWalkableFilter.isExcludedAreaPolygon(tagMap)) {
+                val poly = way.path("nodes").mapNotNull { nodes[it.asLong()] }
+                if (poly.size >= 3) excludedPolygons.add(poly)
+            } else {
+                streetWays.add(way)
+            }
+        }
+
+        if (streetWays.isEmpty()) {
             log.info("No streets found in OSM for '{}', skipping city insert", cityName)
             return OsmImportSummary(0L, cityName, 0, 0)
         }
@@ -170,10 +184,13 @@ class OsmImportService(
         val streetIds = HashMap<String, Long>()
         var segmentsCount = 0
 
-        for (way in ways) {
+        for (way in streetWays) {
             val tags = way.path("tags")
             val streetName = tags.path("name").asText("").trim()
             if (streetName.isEmpty()) continue
+
+            val tagMap = tags.properties().associate { (k, v) -> k to v.asText("") }
+            if (!OsmWalkableFilter.isWalkableAndPublic(tagMap)) continue
 
             val highway = tags.path("highway").asText(null)
             val osmWayId = way.path("id").asLong()
@@ -182,6 +199,7 @@ class OsmImportService(
                 nodes[nodeId.asLong()]
             }
             if (coords.size < 2) continue
+            if (OsmWalkableFilter.isWayInsideExcludedArea(coords, excludedPolygons)) continue
 
             val streetId = streetIds.getOrPut(streetName) {
                 jdbcTemplate.queryForObject(
