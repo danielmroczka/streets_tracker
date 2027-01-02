@@ -240,7 +240,11 @@ class _AdminPageState extends State<AdminPage> {
           _valhallaQueue = (jsonDecode(queueRes.body) as List<dynamic>).cast<Map<String, dynamic>>();
         }
         if (logsRes.statusCode == 200) {
-          _valhallaLogs = (jsonDecode(logsRes.body) as Map<String, dynamic>)['logs']?.toString() ?? '';
+          final nextLogs = (jsonDecode(logsRes.body) as Map<String, dynamic>)['logs']?.toString() ?? '';
+          final isRunning = _valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS';
+          if (nextLogs.trim().isNotEmpty || !isRunning) {
+            _valhallaLogs = nextLogs;
+          }
         }
       });
     } catch (_) {

@@ -25,7 +25,7 @@ if ! flock -n 9; then
 fi
 
 cleanup() {
-  rm -f "${LOG_FILE}.tmp" "${QUEUE_FILE}.tmp" "$PBF_DIR/valhalla_stop_request"
+  rm -f "${LOG_FILE}.tmp" "${QUEUE_FILE}.tmp" "$PBF_DIR/valhalla_build.log.tmp" "$PBF_DIR/valhalla_stop_request"
 }
 trap cleanup EXIT
 
@@ -101,7 +101,10 @@ if "$REPO_DIR/scripts/add_valhalla_country.sh" "$URL" >> "$LOG_FILE" 2>&1; then
       write_status "FAILED" "${COUNTRY:-unknown}" "$URL" 1 "$REMAINING"
       exit 1
     fi
-    docker logs --tail 60 streets_tracker_valhalla > "$PBF_DIR/valhalla_build.log" 2>&1 || true
+    docker logs --tail 60 streets_tracker_valhalla > "$PBF_DIR/valhalla_build.log.tmp" 2>&1 || true
+    if [[ -s "$PBF_DIR/valhalla_build.log.tmp" ]]; then
+      mv "$PBF_DIR/valhalla_build.log.tmp" "$PBF_DIR/valhalla_build.log"
+    fi
     sleep 10
   done
 else
