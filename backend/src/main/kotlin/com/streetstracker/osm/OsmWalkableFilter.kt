@@ -30,7 +30,9 @@ object OsmWalkableFilter {
         "busway",
         "platform",
         "corridor",
-        "elevator"
+        "elevator",
+        "via_ferrata",
+        "ferry"
     )
 
     private val excludedServiceTypes = setOf(
@@ -38,7 +40,11 @@ object OsmWalkableFilter {
         "driveway",
         "drive-through",
         "alley",
-        "emergency_access"
+        "emergency_access",
+        "yard",
+        "loading_dock",
+        "bus",
+        "rail"
     )
 
     private val deniedAccess = setOf(
@@ -49,7 +55,11 @@ object OsmWalkableFilter {
         "restricted",
         "military",
         "permit",
-        "discouraged"
+        "discouraged",
+        "agricultural",
+        "forestry",
+        "employees",
+        "destination"
     )
     private val allowedFootOverrides = setOf("yes", "designated", "permissive")
     private val sidewalkValues = setOf("both", "left", "right", "yes", "separate")
@@ -61,10 +71,13 @@ object OsmWalkableFilter {
         val sidewalk = tags["sidewalk"]?.trim()?.lowercase()
         val service = tags["service"]?.trim()?.lowercase()
         val motorroad = tags["motorroad"]?.trim()?.lowercase()
+        val expressway = tags["expressway"]?.trim()?.lowercase()
+        val area = tags["area"]?.trim()?.lowercase()
         val indoor = tags["indoor"]?.trim()?.lowercase()
         val tunnel = tags["tunnel"]?.trim()?.lowercase()
 
         if (highway in nonStreetHighways) return false
+        if (area == "yes") return false
         if (tunnel == "building_passage") return false
         if (foot in deniedAccess) return false
 
@@ -73,7 +86,7 @@ object OsmWalkableFilter {
 
         if (indoor == "yes" && !hasExplicitFoot) return false
         if (tunnel == "yes" && !hasExplicitFoot && !hasSidewalk) return false
-        if (motorroad == "yes" && !hasExplicitFoot && !hasSidewalk) return false
+        if ((motorroad == "yes" || expressway == "yes") && !hasExplicitFoot && !hasSidewalk) return false
         if (highway == "cycleway" && !hasExplicitFoot) return false
         if (highway in motorwaysAndTrunks && !hasExplicitFoot && !hasSidewalk) return false
         if (highway in highSpeedArterials && sidewalk in noSidewalkValues && !hasExplicitFoot) return false
