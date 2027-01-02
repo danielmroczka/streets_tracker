@@ -244,21 +244,14 @@ internal object RuralPostmanSolver {
                 oddVertices.remove(farthestOdd)
             }
         } else if (oddVertices.size >= 2) {
-            // Even-degree startKey: keep the two most distant odd vertices near startKey? Just pair all for a clean loop.
-            val anchor = oddVertices.first()
-            val distFromAnchor = dijkstraAll(adjacency, anchor, oddVertices.toSet())
-            val farthest = oddVertices.maxByOrNull { distFromAnchor[it] ?: 0.0 }
-            if (farthest != null && farthest != startKey) {
-                // Keep closed loop (all even) when startKey is already even so Hierholzer starts & ends at startKey.
-            }
+            // Even-degree startKey: keep closed loop (all even) so Hierholzer starts & ends at startKey.
         }
 
         // Pair remaining odd vertices with greedy nearest-neighbor matching + 2-opt swap refinement
         if (oddVertices.size >= 2 && isCancelled?.invoke() != true) {
-            val matchedPairs = computeGreedyMatchingWith2Opt(adjacency, oddVertices, ::shortestPath, isCancelled)
-            for ((u, v) in matchedPairs) {
-                val sp = shortestPath(u, v) ?: continue
-                for (e in sp.path) {
+            val matchedPaths = computeGreedyMatchingWith2Opt(adjacency, oddVertices, ::shortestPath, isCancelled)
+            for (path in matchedPaths) {
+                for (e in path) {
                     multigraphEdges.add(e)
                 }
             }
@@ -273,11 +266,12 @@ internal object RuralPostmanSolver {
         oddVertices: List<String>,
         shortestPath: (String, String) -> ShortestPathInfo?,
         isCancelled: (() -> Boolean)?
-    ): List<Pair<String, String>> {
+    ): List<List<GraphEdge>> {
         val unmatched = oddVertices.toMutableSet()
         val pairs = ArrayList<Pair<String, String>>(oddVertices.size / 2)
+        val cachedPaths = HashMap<Pair<String, String>, List<GraphEdge>>(oddVertices.size)
 
-        // Greedy nearest unmatched neighbor via early-stopping Dijkstra (fast even for 2,000+ odd nodes)
+        // Greedy nearest unmatched neighbor via early-stopping Dijkstra (reusing discovered paths!)
         while (unmatched.size >= 2 && isCancelled?.invoke() != true) {
             val u = unmatched.first()
             unmatched.remove(u)
@@ -289,6 +283,9 @@ internal object RuralPostmanSolver {
             val partner = found?.path?.lastOrNull()?.to ?: unmatched.first()
             unmatched.remove(partner)
             pairs.add(u to partner)
+            if (found != null) {
+                cachedPaths[u to partner] = found.path
+            }
         }
 
         // Local 2-opt improvement on matched pairs (bounded so large cities stay sub-second)
@@ -325,7 +322,7 @@ internal object RuralPostmanSolver {
                 }
             }
         }
-        return pairs
+        return pairs.mapNotNull { p -> cachedPaths[p] ?: shortestPath(p.first, p.second)?.path }
     }
 
     private fun hierholzerTour(
