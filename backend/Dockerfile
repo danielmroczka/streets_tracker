@@ -2,7 +2,7 @@ FROM gradle:jdk25-alpine AS build
 WORKDIR /app
 COPY settings.gradle build.gradle ./
 COPY src ./src
-RUN --mount=type=cache,target=/root/.gradle gradle bootJar --no-daemon -x test -Dorg.gradle.jvmargs="-Xmx512m" \
+RUN --mount=type=cache,target=/root/.gradle gradle bootJar --no-daemon -x test -x processAot -x compileAotJava -x processAotResources -x aotClasses -Dorg.gradle.jvmargs="-Xmx512m" \
     && java -Djarmode=tools -jar /app/build/libs/*.jar extract --layers --launcher --destination /app/extracted
 
 FROM eclipse-temurin:25-jre
