@@ -141,8 +141,9 @@ class AdminController(
         val url = entry.geofabrikUrl
             ?: return ResponseEntity.badRequest().body(mapOf("error" to "No Geofabrik URL configured for $country"))
         val nowIso = java.time.Instant.now().toString()
-        val payload = """{"country":"${entry.country}","url":"$url","requestedAt":"$nowIso"}"""
-        val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+        val payload = sharedObjectMapper.writeValueAsString(
+            mapOf("country" to entry.country, "url" to url, "requestedAt" to nowIso)
+        )
         val existing = getValhallaRebuiltDates().toMutableMap()
         existing[entry.country] = nowIso
         val pbfDir = run {
@@ -153,11 +154,16 @@ class AdminController(
             }.getOrDefault(false)
             if (canWritePrimary) primary else java.nio.file.Paths.get(System.getProperty("java.io.tmpdir"), "streets_tracker", "pbf")
         }
-        val flagFile = pbfDir.resolve("valhalla_rebuild_request.json")
+        val queueFile = pbfDir.resolve("valhalla_rebuild_queue.jsonl")
         runCatching {
             java.nio.file.Files.createDirectories(pbfDir)
-            java.nio.file.Files.writeString(flagFile, payload)
-            java.nio.file.Files.writeString(pbfDir.resolve("valhalla_rebuilt_dates.json"), mapper.writeValueAsString(existing))
+            java.nio.file.Files.writeString(
+                queueFile,
+                "$payload\n",
+                java.nio.file.StandardOpenOption.CREATE,
+                java.nio.file.StandardOpenOption.APPEND
+            )
+            java.nio.file.Files.writeString(pbfDir.resolve("valhalla_rebuilt_dates.json"), sharedObjectMapper.writeValueAsString(existing))
         }.onFailure { ex ->
             return ResponseEntity.internalServerError()
                 .body(mapOf("error" to "Failed to write rebuild request: ${ex.javaClass.simpleName}: ${ex.message}"))
@@ -169,7 +175,7 @@ class AdminController(
                 "url" to url,
                 "requestedAt" to nowIso,
                 "command" to "./scripts/add_valhalla_country.sh $url",
-                "requestFile" to flagFile.toAbsolutePath().normalize().toString()
+                "requestFile" to queueFile.toAbsolutePath().normalize().toString()
             )
         )
     }
