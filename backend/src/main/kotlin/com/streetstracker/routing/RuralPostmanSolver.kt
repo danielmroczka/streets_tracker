@@ -119,34 +119,85 @@ internal object RuralPostmanSolver {
         }
 
         if (componentNodes.size > 1) {
-            val compList = componentNodes.keys.toList()
             val compOfVertex = HashMap<String, String>()
+            val dist = HashMap<String, Double>()
+            val owner = HashMap<String, String>()
+            val prevEdge = HashMap<String, GraphEdge>()
+            val pq = PriorityQueue<Triple<String, Double, String>>(compareBy { it.second })
+
+            // Single-pass multi-source Voronoi Dijkstra over the full walkable graph
             for ((compId, verts) in componentNodes) {
-                for (v in verts) compOfVertex[v] = compId
+                for (v in verts) {
+                    compOfVertex[v] = compId
+                    if (v !in dist) {
+                        dist[v] = 0.0
+                        owner[v] = compId
+                        pq.add(Triple(v, 0.0, compId))
+                    }
+                }
             }
 
-            // Use a fast iterative Prim-like component merge over the full walkable graph
-            val mergedComps = HashSet<String>()
-            mergedComps.add(uf.find(startKey))
-            while (mergedComps.size < compList.size && isCancelled?.invoke() != true) {
-                val sources = ArrayList<String>()
-                for (mc in mergedComps) {
-                    componentNodes[mc]?.let { sources.addAll(it) }
-                }
-                val found = findShortestPathToAny(
-                    adjacency = adjacency,
-                    sources = sources,
-                    isTarget = { v ->
-                        val cId = compOfVertex[v]
-                        cId != null && cId !in mergedComps
+            data class FrontierEdge(val cost: Double, val c1: String, val c2: String, val u: String, val v: String, val edge: GraphEdge)
+
+            while (pq.isNotEmpty() && isCancelled?.invoke() != true) {
+                val (u, d, cu) = pq.poll()
+                if (d > (dist[u] ?: Double.POSITIVE_INFINITY)) continue
+                for (e in adjacency[u].orEmpty()) {
+                    val v = e.to
+                    val nd = d + e.lengthM
+                    val dv = dist[v]
+                    if (dv == null || nd < dv) {
+                        dist[v] = nd
+                        owner[v] = cu
+                        prevEdge[v] = e
+                        pq.add(Triple(v, nd, cu))
                     }
-                ) ?: break
-                for (e in found.path) {
-                    multigraphEdges.add(e)
                 }
-                val hitVertex = found.path.lastOrNull()?.to ?: break
-                val hitComp = compOfVertex[hitVertex] ?: break
-                mergedComps.add(hitComp)
+            }
+
+            // Collect cross-component edges from the final settled acyclic Voronoi forest
+            val frontier = ArrayList<FrontierEdge>()
+            for ((u, edges) in adjacency) {
+                val cu = owner[u] ?: continue
+                val du = dist[u] ?: continue
+                for (e in edges) {
+                    val v = e.to
+                    val cv = owner[v] ?: continue
+                    if (cu == cv) continue
+                    val dv = dist[v] ?: continue
+                    frontier.add(FrontierEdge(du + e.lengthM + dv, cu, cv, u, v, e))
+                }
+            }
+
+            // Kruskal MST over cross-component frontier edges
+            frontier.sortBy { it.cost }
+            val compUf = UnionFind()
+            for (c in componentNodes.keys) compUf.add(c)
+            fun traceBack(node: String): List<GraphEdge> {
+                val path = ArrayList<GraphEdge>()
+                val seen = HashSet<String>()
+                var cur = node
+                while (seen.add(cur)) {
+                    val pe = prevEdge[cur] ?: break
+                    path.add(pe)
+                    cur = pe.from
+                }
+                path.reverse()
+                return path
+            }
+
+            var merged = 1
+            val targetComps = componentNodes.size
+            for (fe in frontier) {
+                if (isCancelled?.invoke() == true || merged >= targetComps) break
+                val r1 = compUf.find(fe.c1)
+                val r2 = compUf.find(fe.c2)
+                if (r1 == r2) continue
+                compUf.union(r1, r2)
+                for (e in traceBack(fe.u)) multigraphEdges.add(e)
+                multigraphEdges.add(fe.edge)
+                for (e in traceBack(fe.v).asReversed()) multigraphEdges.add(flipEdge(e))
+                merged++
             }
         }
 

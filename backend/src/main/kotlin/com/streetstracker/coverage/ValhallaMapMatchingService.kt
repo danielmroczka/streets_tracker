@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 
 @Service
 class ValhallaMapMatchingService(
@@ -19,36 +21,51 @@ class ValhallaMapMatchingService(
         .baseUrl(valhallaUrl)
         .requestFactory(
             SimpleClientHttpRequestFactory().apply {
-                setConnectTimeout(5_000)
+                setConnectTimeout(2_500)
                 setReadTimeout(30_000)
             }
         )
         .build()
 
+    private data class TileCacheEntry(val hasTiles: Boolean, val expiresAtMs: Long)
+    private val tileCache = ConcurrentHashMap<String, TileCacheEntry>()
+
     /**
      * Checks whether Valhalla has routing tiles covering the given coordinates
-     * via the lightweight `/locate` endpoint.
+     * via the lightweight `/locate` endpoint (cached briefly per ~11km cell).
      */
-    fun hasTilesAt(lat: Double, lon: Double): Boolean = runCatching {
-        val payload = mapOf(
-            "locations" to listOf(mapOf("lat" to lat, "lon" to lon)),
-            "costing" to "pedestrian"
-        )
-        val response = restClient
-            .post()
-            .uri("/locate")
-            .body(payload)
-            .retrieve()
-            .body(String::class.java) ?: return false
-        val root = objectMapper.readTree(response)
-        val first = if (root.isArray && !root.isEmpty) root[0] else root
-        val edges = first.path("edges")
-        val hasEdges = edges.isArray && !edges.isEmpty
-        if (!hasEdges) {
-            log.warn("Valhalla /locate returned no tiles near ({}, {}) at {}", lat, lon, valhallaUrl)
-        }
-        hasEdges
-    }.getOrDefault(false)
+    fun hasTilesAt(lat: Double, lon: Double): Boolean {
+        val key = "${(lat * 10.0).roundToInt()},${(lon * 10.0).roundToInt()}"
+        val now = System.currentTimeMillis()
+        val cached = tileCache[key]
+        if (cached != null && cached.expiresAtMs > now) return cached.hasTiles
+
+        val result = runCatching {
+            val payload = mapOf(
+                "locations" to listOf(mapOf("lat" to lat, "lon" to lon)),
+                "costing" to "pedestrian"
+            )
+            val response = restClient
+                .post()
+                .uri("/locate")
+                .body(payload)
+                .retrieve()
+                .body(String::class.java) ?: return@runCatching false
+            val root = objectMapper.readTree(response)
+            val first = if (root.isArray && !root.isEmpty) root[0] else root
+            val edges = first.path("edges")
+            val hasEdges = edges.isArray && !edges.isEmpty
+            if (!hasEdges) {
+                log.warn("Valhalla /locate returned no tiles near ({}, {}) at {}", lat, lon, valhallaUrl)
+            }
+            hasEdges
+        }.getOrDefault(false)
+
+        val ttlMs = if (result) 60_000L else 15_000L
+        if (tileCache.size > 512) tileCache.clear()
+        tileCache[key] = TileCacheEntry(result, now + ttlMs)
+        return result
+    }
 
     /**
      * Routes through the given waypoints using Valhalla's `/route` endpoint with
