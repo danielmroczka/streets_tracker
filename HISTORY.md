@@ -656,3 +656,20 @@ All changes to requirements, scope, or architecture are recorded here chronologi
 - **Docker Images (`backend/Dockerfile`, `backend/Dockerfile.native`):** Installed `osmium-tool` in both the Alpine JVM and Debian native runtime images to fix `Cannot run program "osmium"` failures during Geofabrik PBF imports.
 - **Coverage Summary Performance (`StreetCoverageService.kt`):** Replaced the hardcoded `if (true)` bypass in `getCityCoverageSummaries` with `if (userId != 1L)` so the default user reads from the `city_coverage_summary` materialized view (and its in-memory cache) instead of recomputing the full multi-table join on every cache miss (previously 2.8–4.4 s even on `304 Not Modified`).
 - **Tests:** Added unit tests in `StreetCoverageServiceTest.kt` verifying both the default-user materialized view path and the non-default-user per-user query path.
+
+## 2027-01-01 — PBF Import (`osmium-tool`), Valhalla Control Hardening, i18n, Deep-Link URLs & City/Activity UX
+- **Backend / Docker:**
+  - Switched backend runtime image from Alpine to `eclipse-temurin:25-jre` (Ubuntu) and installed `osmium-tool` via `apt-get` (`cb48b70`), enabling in-container Geofabrik PBF imports across all 17 countries.
+  - Added automatic exclusion of `tunnel=building_passage` in `OsmWalkableFilter` with unit test coverage (`8fc29b7`), preventing building gates/archways from counting as missing streets.
+- **Valhalla Watcher & Ops:**
+  - Rotated `valhalla_rebuild.log` (last 500 lines) safely under `flock` with `trap cleanup EXIT` for temporary files (`20ff7ea`).
+  - Captured last 60 lines of live container logs (`282d654`).
+  - Auto-reset stale `IN_PROGRESS` status (preserving `FAILED` so real errors remain visible) when `streets_tracker_valhalla` is healthy and queue is empty (`b49957b`, `312eefe`).
+  - Skipped invalid `/workspace/backend/data/pbf` bind-mount seed inside the watcher container unless `HOST_PBF_DIR` is set (`f650d14`).
+- **Frontend / Flutter Web:**
+  - Enabled Flutter Web semantics tree automatically on startup (`SemanticsBinding.instance.ensureSemantics()`, `732798c`).
+  - Added deep-link hash URL support for Admin tabs (`/#/admin/<tasks|geofabrik|params|releases|batch|segments|users>`, `ac68e08`) and CityMapPage panel tabs (`/#/cities/<id>/<streets|activities>`, `7d63cef`).
+  - Expanded PL/EN localization (`app_strings.dart`) for Admin Tasks & Logs, Geofabrik, and Valhalla Build Status (`378cded`, `cbb90d0`).
+  - Aligned Valhalla status card to `960px`, fixed button/spinner overlap, removed duplicate `FAILED` hint, clarified empty-log failure message, and visibly displayed last Valhalla build date in Geofabrik country rows (`f43f1df`, `b72dd76`, `a7d1eb3`, `c775313`).
+  - Wired `StatsPage` into the mobile **More** menu (`20ff7ea`).
+  - Added Strava/CityStrides-inspired features: `+$closedCount completed • +$progressedCount progressed` summary on `ActivityMapPage`, `Next best street` selector, per-street `Exclude` button, and `Copy to-do streets list` button on `CityMapPage` (`c721544`, `93ca1e9`).
