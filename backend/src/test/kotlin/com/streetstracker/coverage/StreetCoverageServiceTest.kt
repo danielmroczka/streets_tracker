@@ -70,13 +70,14 @@ class StreetCoverageServiceTest {
     }
 
     @Test
-    fun `getCityCoverageSummaries uses materialized view for default user`() {
+    fun `getCityCoverageSummaries uses per-user query for default user`() {
         val jdbc = mock(JdbcTemplate::class.java)
         val config = mock(RuntimeConfigService::class.java)
         `when`(
             jdbc.query(
-                contains("FROM city_coverage_summary"),
-                any<org.springframework.jdbc.core.RowMapper<CityCoverageDto>>()
+                contains("cov.user_id = ?"),
+                any<org.springframework.jdbc.core.RowMapper<CityCoverageDto>>(),
+                any()
             )
         ).thenReturn(emptyList())
 
@@ -85,8 +86,9 @@ class StreetCoverageServiceTest {
 
         assertTrue(result.isEmpty())
         verify(jdbc).query(
-            contains("FROM city_coverage_summary"),
-            any<org.springframework.jdbc.core.RowMapper<CityCoverageDto>>()
+            contains("cov.user_id = ?"),
+            any<org.springframework.jdbc.core.RowMapper<CityCoverageDto>>(),
+            any()
         )
     }
 

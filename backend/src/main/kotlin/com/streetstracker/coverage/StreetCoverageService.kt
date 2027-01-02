@@ -667,7 +667,7 @@ class StreetCoverageService(
     }
 
     fun getCityCoverageSummaries(userId: Long = 1L): List<CityCoverageDto> {
-        if (userId != 1L) {
+        if (true) {
             val userSql = """
                 WITH per_street AS (
                     SELECT
