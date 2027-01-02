@@ -805,11 +805,11 @@ class RouteOptimizerService(
         }
 
         // Fast path: Frederickson (1979) / Edmonds-Johnson (1973) Rural Postman Problem solver
-        // for complete_city and complete_radius (when no waypoints, default variant, no learning exploration).
+        // for complete_city and complete_radius (when no waypoints and no learning exploration).
         // Stays strictly inside the connected street graph reachable from startKey (no synthetic/jump links).
         if ((normalizedMode == "complete_city" || normalizedMode == "complete_radius") &&
             waypoints.isEmpty() &&
-            variant == 0 &&
+            (normalizedMode == "complete_city" || variant == 0) &&
             learnedWeights == null &&
             isCancelled?.invoke() != true
         ) {
@@ -827,6 +827,8 @@ class RouteOptimizerService(
             }
             if (requiredKeys.isNotEmpty()) {
                 val rppTarget = if (hasExplicitEnd) targetKey else null
+                val rppStartMs = System.currentTimeMillis()
+                log.info("RPP fast path starting: mode={}, nodes={}, requiredEdges={}, variant={}", normalizedMode, adjacency.size, requiredKeys.size, variant)
                 val rppEdges = RuralPostmanSolver.solve(
                     adjacency = adjacency,
                     startKey = startKey,
@@ -834,6 +836,7 @@ class RouteOptimizerService(
                     requiredEdgeKeys = requiredKeys,
                     isCancelled = isCancelled
                 )
+                log.info("RPP fast path finished in {} ms: mode={}, resultEdges={}, cancelled={}", System.currentTimeMillis() - rppStartMs, normalizedMode, rppEdges.size, isCancelled?.invoke() == true)
                 if (rppEdges.isNotEmpty() && isCancelled?.invoke() != true) {
                     val coveredReqKeys = HashSet<String>()
                     val seenInStream = HashSet<String>()
