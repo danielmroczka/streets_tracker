@@ -95,15 +95,22 @@ services:
     container_name: streets_tracker_valhalla_watcher
     restart: unless-stopped
     working_dir: /workspace
+    environment:
+      - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-streets_tracker}
     volumes:
       - ./scripts:/workspace/scripts
       - ./backend/data/pbf:/workspace/backend/data/pbf
       - ./docker-compose.yml:/workspace/docker-compose.yml:ro
+      - ./.env:/workspace/.env
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:z
     command: >
       sh -c "set -e; apk add --no-cache bash jq util-linux coreutils;
       while true; do
-        docker logs --tail 40 streets_tracker_valhalla > /workspace/backend/data/pbf/valhalla_build.log 2>&1 || true;
+        docker logs --tail 80 streets_tracker_valhalla 2>&1 | tr '\r' '\n' > /workspace/backend/data/pbf/valhalla_build.log.tmp || true;
+        if [ -s /workspace/backend/data/pbf/valhalla_build.log.tmp ]; then
+          tail -n 80 /workspace/backend/data/pbf/valhalla_build.log.tmp > /workspace/backend/data/pbf/valhalla_build.log.tmp2 && mv /workspace/backend/data/pbf/valhalla_build.log.tmp2 /workspace/backend/data/pbf/valhalla_build.log;
+          rm -f /workspace/backend/data/pbf/valhalla_build.log.tmp;
+        fi;
         bash /workspace/scripts/watch_valhalla_rebuild.sh || true;
         sleep 5;
       done"

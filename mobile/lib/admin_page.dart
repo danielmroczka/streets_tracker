@@ -91,17 +91,49 @@ class _AdminPageState extends State<AdminPage> {
     _schedulePoll();
   }
 
+  String _sanitizeValhallaLogs(String raw) {
+    if (raw.isEmpty) return '';
+    final out = <String>[];
+    final curlMeterRe = RegExp(r'^\s*\d+\s+\d+[kMG]?\s+\d+\s+\d+[kMG]?\s+\d+\s+\d+\s+');
+    for (final chunk in raw.split('\n')) {
+      final cleaned = chunk.replaceAll(RegExp(r'\x1b\[[0-9;]*m|\[[0-9;]+m'), '');
+      final parts = cleaned.split('\r').where((s) => s.trim().isNotEmpty).toList();
+      if (parts.isEmpty) continue;
+      final line = parts.last;
+      if (curlMeterRe.hasMatch(line) && out.isNotEmpty && curlMeterRe.hasMatch(out.last)) {
+        out[out.length - 1] = line;
+      } else {
+        out.add(line);
+      }
+    }
+    return out.join('\n');
+  }
+
+  String _formatDateTimeShort(String raw) {
+    final dt = DateTime.tryParse(raw)?.toLocal();
+    if (dt == null) return raw.replaceFirst('T', ' ').split('.').first;
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    final h = dt.hour.toString().padLeft(2, '0');
+    final min = dt.minute.toString().padLeft(2, '0');
+    return '$y-$m-$d $h:$min';
+  }
+
   void _schedulePoll() {
     _pollTimer?.cancel();
+    final valhallaState = _valhallaStatus['state']?.toString();
+    final valhallaActive = valhallaState == 'RUNNING' || valhallaState == 'IN_PROGRESS';
     final anyRunning = _recalcRunning ||
         _segRunning ||
+        valhallaActive ||
         _cityDiscoveryStatus.toLowerCase().startsWith('running') ||
         _apkBuilding ||
         _pbfCountries.any((c) {
           final st = c.status.toLowerCase();
           return st == 'downloading' || st == 'importing' || st == 'queued';
         });
-    final interval = anyRunning ? const Duration(seconds: 3) : const Duration(seconds: 30);
+    final interval = anyRunning ? const Duration(seconds: 5) : const Duration(seconds: 30);
     _pollTimer = Timer(interval, () async {
       if (!mounted) return;
       await _loadTasks();
@@ -228,20 +260,40 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _loadValhallaStatusAndQueue() async {
     try {
-      final statusRes = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-status'),
-        headers: AuthState.authHeaders(),
-      );
-      final queueRes = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-queue'),
-        headers: AuthState.authHeaders(),
-      );
-      final logsRes = await http.get(
-        Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-logs'),
-        headers: AuthState.authHeaders(),
-      );
+      final results = await Future.wait([
+        http.get(
+          Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-status'),
+          headers: AuthState.authHeaders(),
+        ),
+        http.get(
+          Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-queue'),
+          headers: AuthState.authHeaders(),
+        ),
+        http.get(
+          Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-logs'),
+          headers: AuthState.authHeaders(),
+        ),
+        http.get(
+          Uri.parse('${widget.apiBaseUrl}/admin/pbf/valhalla-rebuilt-dates'),
+          headers: AuthState.authHeaders(),
+        ),
+      ]);
+      final statusRes = results[0];
+      final queueRes = results[1];
+      final logsRes = results[2];
+      final datesRes = results[3];
       if (!mounted) return;
       setState(() {
+        if (datesRes.statusCode == 200) {
+          final serverDates = jsonDecode(datesRes.body) as Map<String, dynamic>;
+          _valhallaRebuiltDates.clear();
+          serverDates.forEach((k, v) {
+            if (v != null && v.toString().isNotEmpty) {
+              _valhallaRebuiltDates[k] = v.toString();
+            }
+          });
+          savePref('valhalla_rebuilt_dates', jsonEncode(_valhallaRebuiltDates));
+        }
         if (statusRes.statusCode == 200) {
           _valhallaStatus = (jsonDecode(statusRes.body) as Map<String, dynamic>);
           final st = _valhallaStatus['state']?.toString();
@@ -256,7 +308,8 @@ class _AdminPageState extends State<AdminPage> {
           _valhallaQueue = (jsonDecode(queueRes.body) as List<dynamic>).cast<Map<String, dynamic>>();
         }
         if (logsRes.statusCode == 200) {
-          final nextLogs = (jsonDecode(logsRes.body) as Map<String, dynamic>)['logs']?.toString() ?? '';
+          final rawLogs = (jsonDecode(logsRes.body) as Map<String, dynamic>)['logs']?.toString() ?? '';
+          final nextLogs = _sanitizeValhallaLogs(rawLogs);
           final isRunning = _valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS';
           if (nextLogs.trim().isNotEmpty || !isRunning) {
             _valhallaLogs = nextLogs;
@@ -930,47 +983,49 @@ class _AdminPageState extends State<AdminPage> {
                   const SizedBox(height: 24),
                   Padding(
                     padding: const EdgeInsets.only(top: 4, bottom: 4),
-                    child: Row(
-                    children: [
-                      const Text(
-                        'Geofabrik PBF Manager',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(width: 12),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.update, size: 16),
-                        label: const Text('Check Updates'),
-                        onPressed: () async {
-                          setState(() => _statusMessage = 'Checking Geofabrik for PBF updates...');
-                          try {
-                            final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/check-updates'), headers: AuthState.authHeaders());
-                            if (!mounted) return;
-                            if (res.statusCode == 200) {
-                              final list = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
-                              final outdated = list.where((e) => e['updateAvailable'] == true).map((e) => e['country'].toString()).toSet();
-                              setState(() {
-                                _outdatedPbfCountries = outdated;
-                                _statusMessage = outdated.isEmpty
-                                    ? 'All downloaded PBF files are up to date.'
-                                    : '${outdated.length} PBF update(s) available — see highlighted countries below.';
-                              });
-                              await _loadTasks();
-                            } else {
-                              setState(() => _statusMessage = 'PBF update check failed (HTTP ${res.statusCode}).');
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        const Text(
+                          'Geofabrik PBF Manager',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.update, size: 16),
+                          label: const Text('Check Updates'),
+                          onPressed: () async {
+                            setState(() => _statusMessage = 'Checking Geofabrik for PBF updates...');
+                            try {
+                              final res = await http.post(Uri.parse('${widget.apiBaseUrl}/admin/pbf/check-updates'), headers: AuthState.authHeaders());
+                              if (!mounted) return;
+                              if (res.statusCode == 200) {
+                                final list = (jsonDecode(res.body) as List<dynamic>).cast<Map<String, dynamic>>();
+                                final outdated = list.where((e) => e['updateAvailable'] == true).map((e) => e['country'].toString()).toSet();
+                                setState(() {
+                                  _outdatedPbfCountries = outdated;
+                                  _statusMessage = outdated.isEmpty
+                                      ? 'All downloaded PBF files are up to date.'
+                                      : '${outdated.length} PBF update(s) available — see highlighted countries below.';
+                                });
+                                await _loadTasks();
+                              } else {
+                                setState(() => _statusMessage = 'PBF update check failed (HTTP ${res.statusCode}).');
+                              }
+                            } catch (e) {
+                              if (mounted) setState(() => _statusMessage = 'Error checking PBF updates: $e');
                             }
-                          } catch (e) {
-                            if (mounted) setState(() => _statusMessage = 'Error checking PBF updates: $e');
-                          }
-                        },
-                      ),
-                    ],
-                  ),
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 960),
+                      constraints: const BoxConstraints(maxWidth: 1160),
                       child: Card(
                         color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
                         child: Padding(
@@ -978,13 +1033,18 @@ class _AdminPageState extends State<AdminPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 6,
+                              Row(
                                 children: [
                                   const Icon(Icons.route, size: 18),
-                                  Text(tr('pbf.valhalla_status'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      tr('pbf.valhalla_status'),
+                                      style: const TextStyle(fontWeight: FontWeight.bold),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
@@ -1003,12 +1063,19 @@ class _AdminPageState extends State<AdminPage> {
                                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                                     ),
                                   ),
-                                  if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS')
+                                  if (_valhallaStatus['state'] == 'RUNNING' ||
+                                  _valhallaStatus['state'] == 'IN_PROGRESS' ||
+                                  (_valhallaLogs.toLowerCase().contains('valhalla_build_tiles') &&
+                                      _valhallaStatus['state'] != 'COMPLETED') ||
+                                  _valhallaLogs.toLowerCase().contains('couldn\'t find usable tiles')) ...[
+                                    const SizedBox(width: 8),
                                     const SizedBox(
                                       width: 14,
                                       height: 14,
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     ),
+                                  ],
+                                  const Spacer(),
                                   if (_valhallaStatus['state'] == 'RUNNING' ||
                                       _valhallaStatus['state'] == 'IN_PROGRESS' ||
                                       _valhallaStatus['state'] == 'FAILED' ||
@@ -1055,10 +1122,38 @@ class _AdminPageState extends State<AdminPage> {
                                   IconButton(
                                     icon: const Icon(Icons.refresh, size: 18),
                                     tooltip: 'Refresh Valhalla status & queue',
+                                    visualDensity: VisualDensity.compact,
                                     onPressed: _loadValhallaStatusAndQueue,
                                   ),
                                 ],
                               ),
+                              if ((_valhallaStatus['activeUrls'] is List) && (_valhallaStatus['activeUrls'] as List).isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      'Active extracts:',
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.white60),
+                                    ),
+                                    for (final u in (_valhallaStatus['activeUrls'] as List))
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: Colors.lightBlueAccent.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: Colors.lightBlueAccent.withValues(alpha: 0.4)),
+                                        ),
+                                        child: Text(
+                                          u.toString().split('/').last.replaceAll('-latest.osm.pbf', ''),
+                                          style: const TextStyle(fontSize: 10.5, color: Colors.lightBlueAccent),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
                               if ((_valhallaStatus['country']?.toString().isNotEmpty ?? false) ||
                                   (_valhallaStatus['message']?.toString().isNotEmpty ?? false) ||
                                   (_valhallaStatus['error']?.toString().isNotEmpty ?? false)) ...[
@@ -1077,9 +1172,9 @@ class _AdminPageState extends State<AdminPage> {
                                 Text(
                                   [
                                     if (_valhallaStatus['startedAt'] != null)
-                                      'Started: ${(DateTime.tryParse(_valhallaStatus['startedAt'].toString())?.toLocal().toString() ?? _valhallaStatus['startedAt'].toString()).replaceFirst('T', ' ').split('.').first}',
+                                      'Started: ${_formatDateTimeShort(_valhallaStatus['startedAt'].toString())}',
                                     if (_valhallaStatus['updatedAt'] != null)
-                                      'Updated: ${(DateTime.tryParse(_valhallaStatus['updatedAt'].toString())?.toLocal().toString() ?? _valhallaStatus['updatedAt'].toString()).replaceFirst('T', ' ').split('.').first}',
+                                      'Updated: ${_formatDateTimeShort(_valhallaStatus['updatedAt'].toString())}',
                                     if (_valhallaStatus['queuedCount'] != null) 'Queued: ${_valhallaStatus['queuedCount']}',
                                   ].join(' • '),
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.white60),
@@ -1107,7 +1202,11 @@ class _AdminPageState extends State<AdminPage> {
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white60),
                                 ),
                               ],
-                              if (_valhallaStatus['state'] == 'RUNNING' || _valhallaStatus['state'] == 'IN_PROGRESS') ...[
+                              if (_valhallaStatus['state'] == 'RUNNING' ||
+                                  _valhallaStatus['state'] == 'IN_PROGRESS' ||
+                                  (_valhallaLogs.toLowerCase().contains('valhalla_build_tiles') &&
+                                      _valhallaStatus['state'] != 'COMPLETED') ||
+                                  _valhallaLogs.toLowerCase().contains('couldn\'t find usable tiles')) ...[
                                 const SizedBox(height: 8),
                                 Builder(builder: (_) {
                                   final logLower = _valhallaLogs.toLowerCase();
@@ -1172,7 +1271,7 @@ class _AdminPageState extends State<AdminPage> {
                                 Container(
                                   width: double.infinity,
                                   constraints: const BoxConstraints(maxHeight: 160),
-                                  padding: const EdgeInsets.all(8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                                   decoration: BoxDecoration(
                                     color: Colors.black.withValues(alpha: 0.45),
                                     borderRadius: BorderRadius.circular(6),
@@ -1181,7 +1280,7 @@ class _AdminPageState extends State<AdminPage> {
                                     reverse: true,
                                     child: SelectableText.rich(
                                       TextSpan(
-                                        style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, height: 1.35),
+                                        style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, height: 1.45),
                                         children: _valhallaLogs.split('\n').map((rawLine) {
                                           final clean = rawLine.replaceAll(RegExp(r'\x1b\[[0-9;]*m|\[[0-9;]+m'), '');
                                           final color = clean.contains('[ERROR]') || clean.contains('FAILED') || clean.contains('CRITICAL')
@@ -1274,9 +1373,12 @@ class _AdminPageState extends State<AdminPage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 960),
+                      constraints: const BoxConstraints(maxWidth: 1160),
                       child: Card(
-                        child: Column(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                          final isNarrow = constraints.maxWidth < 640;
+                          return Column(
                           children: [
                             for (final entry in _pbfCountries.where((p) {
                               if (_pbfFilter == 'downloaded') return p.downloaded;
@@ -1290,16 +1392,17 @@ class _AdminPageState extends State<AdminPage> {
                               if (entry.key > 0) const Divider(height: 1),
                               Builder(builder: (_) {
                                 final p = entry.value;
-                                return ListTile(
-                                dense: true,
-                                title: Row(
-                                  mainAxisSize: MainAxisSize.min,
+                                final hasUpdate = _outdatedPbfCountries.contains(p.country) ||
+                                    p.status == 'update_available' ||
+                                    (p.progressMessage?.toLowerCase().contains('update available') ?? false);
+                                final isScanned = p.downloaded && (p.progressMessage?.startsWith('PBF scan complete') ?? false);
+                                final titleWidget = Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 4,
                                   children: [
                                     Text(p.country, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                    if (_outdatedPbfCountries.contains(p.country) ||
-                                        p.status == 'update_available' ||
-                                        (p.progressMessage?.toLowerCase().contains('update available') ?? false)) ...[
-                                      const SizedBox(width: 8),
+                                    if (hasUpdate)
                                       InkWell(
                                         borderRadius: BorderRadius.circular(10),
                                         onTap: () async {
@@ -1340,10 +1443,9 @@ class _AdminPageState extends State<AdminPage> {
                                           ),
                                         ),
                                       ),
-                                    ],
                                   ],
-                                ),
-                                subtitle: Text(
+                                );
+                                final subtitleWidget = Text(
                                   p.geofabrikUrl == null
                                       ? 'No Geofabrik mapping'
                                       : [
@@ -1354,18 +1456,22 @@ class _AdminPageState extends State<AdminPage> {
                                           else
                                             'Not downloaded',
                                           if (p.downloaded && p.lastModified != null)
-                                            'PBF: ${(DateTime.tryParse(p.lastModified!)?.toLocal().toString() ?? p.lastModified!).replaceFirst('T', ' ').substring(0, 16)}',
+                                            'PBF: ${_formatDateTimeShort(p.lastModified!)}',
                                           if (p.downloaded && _valhallaRebuiltDates[p.country] != null)
-                                            'Valhalla: ${(DateTime.tryParse(_valhallaRebuiltDates[p.country]!)?.toLocal().toString() ?? _valhallaRebuiltDates[p.country]!).split(' ').first.split('T').first}',
-                                          if (p.progressMessage != null)
+                                            'Valhalla: ${_formatDateTimeShort(_valhallaRebuiltDates[p.country]!)}',
+                                          if (isScanned)
+                                            'Scanned & ready'
+                                          else if (p.progressMessage != null)
                                             p.progressMessage!.replaceAll(' (ready for local import)', ''),
                                         ].join(' • '),
                                   style: const TextStyle(fontSize: 12),
-                                ),
-                                trailing: p.geofabrikUrl == null
+                                );
+                                final actionsWidget = p.geofabrikUrl == null
                                     ? null
-                                    : Row(
-                                        mainAxisSize: MainAxisSize.min,
+                                    : Wrap(
+                                        spacing: 4,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
                                         children: [
                                           if (_outdatedPbfCountries.contains(p.country))
                                             IconButton(
@@ -1407,15 +1513,15 @@ class _AdminPageState extends State<AdminPage> {
                                                 await _loadTasks();
                                               },
                                             ),
-                                          if (p.downloaded && (p.progressMessage?.startsWith('PBF scan complete') ?? false))
+                                          if (isScanned)
                                             const Tooltip(
-                                              message: 'PBF imported',
+                                              message: 'PBF scanned & ready for local import',
                                               child: Padding(
-                                                padding: EdgeInsets.symmetric(horizontal: 8),
+                                                padding: EdgeInsets.symmetric(horizontal: 6),
                                                 child: Icon(Icons.check_circle, size: 20, color: Colors.green),
                                               ),
                                             ),
-                                          if (p.downloaded && (p.status == 'idle' || p.status == 'error') && !(p.progressMessage?.startsWith('PBF scan complete') ?? false))
+                                          if (p.downloaded && (p.status == 'idle' || p.status == 'error') && !isScanned)
                                             IconButton(
                                               tooltip: 'Import from PBF',
                                               icon: const Icon(Icons.publish, size: 20),
@@ -1427,7 +1533,7 @@ class _AdminPageState extends State<AdminPage> {
                                           if (p.downloaded && p.geofabrikUrl != null)
                                             Tooltip(
                                               message: _valhallaRebuiltDates[p.country] != null
-                                                  ? 'Add / rebuild in Valhalla (last: ${_valhallaRebuiltDates[p.country]!.split('T').first})'
+                                                  ? 'Add / rebuild in Valhalla (last built: ${_formatDateTimeShort(_valhallaRebuiltDates[p.country]!)})'
                                                   : 'Add / rebuild in Valhalla',
                                               child: OutlinedButton.icon(
                                                 style: OutlinedButton.styleFrom(
@@ -1465,11 +1571,7 @@ class _AdminPageState extends State<AdminPage> {
                                                     );
                                                     if (!mounted) return;
                                                     if (res.statusCode == 200) {
-                                                      final data = jsonDecode(res.body) as Map<String, dynamic>;
-                                                      final requestedAt = data['requestedAt']?.toString() ?? DateTime.now().toIso8601String();
                                                       setState(() {
-                                                        _valhallaRebuiltDates[p.country] = requestedAt;
-                                                        savePref('valhalla_rebuilt_dates', jsonEncode(_valhallaRebuiltDates));
                                                         _statusMessage = 'Queued Valhalla rebuild for ${p.country}.';
                                                       });
                                                       await _loadValhallaStatusAndQueue();
@@ -1501,11 +1603,35 @@ class _AdminPageState extends State<AdminPage> {
                                               ),
                                             ),
                                         ],
-                                      ),
+                                      );
+                                if (isNarrow) {
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        titleWidget,
+                                        const SizedBox(height: 3),
+                                        subtitleWidget,
+                                        if (actionsWidget != null) ...[
+                                          const SizedBox(height: 6),
+                                          actionsWidget,
+                                        ],
+                                      ],
+                                    ),
+                                  );
+                                }
+                                return ListTile(
+                                  dense: true,
+                                  title: titleWidget,
+                                  subtitle: subtitleWidget,
+                                  trailing: actionsWidget,
                                 );
                               }),
                             ],
                           ],
+                        );
+                        },
                         ),
                       ),
                     ),

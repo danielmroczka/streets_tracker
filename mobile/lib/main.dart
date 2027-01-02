@@ -337,12 +337,16 @@ class _HomeShellState extends State<HomeShell> {
     }
     tabIndexNotifier.addListener(_onTabIndexRequested);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final hasDetailRoute =
-          (_tabSlugs[_selectedIndex] == 'activities' && initialActivityId != null) ||
-          (_tabSlugs[_selectedIndex] == 'cities' && initialCityId != null);
+      final rawUrl = Uri.base.toString();
+      final fragment = rawUrl.contains('#') ? rawUrl.split('#').last.trim() : '';
+      final currentSlug = _tabSlugs[_selectedIndex];
+      final hasSubRoute = fragment.startsWith('/$currentSlug/') && fragment.length > currentSlug.length + 2;
+      final hasDetailRoute = hasSubRoute ||
+          (currentSlug == 'activities' && initialActivityId != null) ||
+          (currentSlug == 'cities' && initialCityId != null);
       if (!hasDetailRoute) {
         SystemNavigator.routeInformationUpdated(
-          uri: Uri(path: '/${_tabSlugs[_selectedIndex]}'),
+          uri: Uri(path: '/$currentSlug'),
         );
       }
       _checkAppUpdate();

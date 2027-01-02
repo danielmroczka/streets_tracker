@@ -40,11 +40,46 @@ write_status() {
   local url="$3"
   local exit_code="$4"
   local queued="$5"
+  local started_at="${6:-}"
   local now
   now="$(date -Is)"
-  cat > "$STATUS_FILE" <<EOF
-{"state":"${state}","country":"${country}","url":"${url}","exitCode":${exit_code},"queuedCount":${queued},"updatedAt":"${now}"}
+  local active_urls_json
+  active_urls_json="$(read_active_urls_json)"
+  if [[ -z "$started_at" ]]; then
+    started_at="$now"
+  fi
+  cat > "${STATUS_FILE}.tmp" <<EOF
+{"state":"${state}","country":"${country}","url":"${url}","exitCode":${exit_code},"queuedCount":${queued},"startedAt":"${started_at}","updatedAt":"${now}","activeUrls":${active_urls_json}}
 EOF
+  mv "${STATUS_FILE}.tmp" "$STATUS_FILE"
+}
+
+read_active_urls_json() {
+  local raw
+  raw="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' streets_tracker_valhalla 2>/dev/null | awk -F= '$1=="tile_urls"{sub(/^tile_urls=/,""); print; exit}' || true)"
+  if [[ -z "$raw" ]]; then
+    echo "[]"
+    return
+  fi
+  printf '%s' "$raw" | tr ' ' '\n' | awk 'NF' | jq -R . | jq -s . 2>/dev/null || echo "[]"
+}
+
+capture_valhalla_logs() {
+  docker logs --tail 80 streets_tracker_valhalla 2>&1 | awk '
+    {
+      gsub(/\r/, "\n");
+      n = split($0, parts, "\n");
+      last = "";
+      for (i = n; i >= 1; i--) {
+        if (parts[i] != "") { last = parts[i]; break; }
+      }
+      if (last != "") print last;
+    }
+  ' > "$PBF_DIR/valhalla_build.log.tmp" 2>/dev/null || true
+  if [[ -s "$PBF_DIR/valhalla_build.log.tmp" ]]; then
+    tail -n 80 "$PBF_DIR/valhalla_build.log.tmp" > "$PBF_DIR/valhalla_build.log.tmp2" && mv "$PBF_DIR/valhalla_build.log.tmp2" "$PBF_DIR/valhalla_build.log"
+  fi
+  rm -f "$PBF_DIR/valhalla_build.log.tmp"
 }
 
 # Remove empty lines from queue
@@ -53,10 +88,32 @@ if [[ -f "$QUEUE_FILE" ]]; then
 fi
 
 if [[ ! -s "$QUEUE_FILE" ]]; then
-  if [[ -f "$STATUS_FILE" ]] && grep -qE '"state":"IN_PROGRESS"' "$STATUS_FILE"; then
-    HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' streets_tracker_valhalla 2>/dev/null || echo 'missing')"
-    if [[ "$HEALTH" == "healthy" ]]; then
-      write_status "IDLE" "" "" 0 0
+  HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' streets_tracker_valhalla 2>/dev/null || echo 'missing')"
+  CUR_STATE=""
+  CUR_STARTED=""
+  CUR_COUNTRY=""
+  CUR_URL=""
+  if [[ -f "$STATUS_FILE" ]]; then
+    CUR_STATE="$(jq -r '.state // ""' "$STATUS_FILE" 2>/dev/null || echo "")"
+    CUR_STARTED="$(jq -r '.startedAt // .updatedAt // ""' "$STATUS_FILE" 2>/dev/null || echo "")"
+    CUR_COUNTRY="$(jq -r '.country // ""' "$STATUS_FILE" 2>/dev/null || echo "")"
+    CUR_URL="$(jq -r '.url // ""' "$STATUS_FILE" 2>/dev/null || echo "")"
+  fi
+  if [[ "$HEALTH" == "healthy" ]]; then
+    if [[ "$CUR_STATE" == "IN_PROGRESS" || "$CUR_STATE" == "FAILED" ]]; then
+      write_status "COMPLETED" "${CUR_COUNTRY}" "${CUR_URL}" 0 0 "${CUR_STARTED}"
+    fi
+  elif [[ "$HEALTH" == "starting" || "$HEALTH" == "unhealthy" ]]; then
+    capture_valhalla_logs
+    if [[ -f "$PBF_DIR/valhalla_build.log" ]] && grep -qiE "couldn't find usable tiles" "$PBF_DIR/valhalla_build.log"; then
+      if [[ "$CUR_STATE" != "FAILED" ]]; then
+        write_status "FAILED" "${CUR_COUNTRY:-Valhalla}" "${CUR_URL}" 1 0 "${CUR_STARTED}"
+      fi
+    elif [[ -f "$PBF_DIR/valhalla_build.log" ]] && grep -qiE "Downloading |Running build tiles|valhalla_build_tiles|Parsing ways|Parsing nodes|Enhancing local graph|HierarchyBuilder" "$PBF_DIR/valhalla_build.log"; then
+      if [[ "$CUR_STATE" != "IN_PROGRESS" ]]; then
+        C_STARTED="$(docker inspect --format '{{.State.StartedAt}}' streets_tracker_valhalla 2>/dev/null || date -Is)"
+        write_status "IN_PROGRESS" "${CUR_COUNTRY:-Manual / multi-country build}" "${CUR_URL}" 0 0 "${C_STARTED}"
+      fi
     fi
   fi
   exit 0
@@ -76,7 +133,8 @@ if [[ -z "$URL" ]]; then
   exit 1
 fi
 
-write_status "IN_PROGRESS" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING"
+BUILD_STARTED_AT="$(date -Is)"
+write_status "IN_PROGRESS" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING" "$BUILD_STARTED_AT"
 echo "[$(date -Is)] Starting Valhalla rebuild for ${COUNTRY:-unknown}: $URL (queued: $REMAINING)" >> "$LOG_FILE"
 
 chmod +x "$REPO_DIR/scripts/add_valhalla_country.sh"
@@ -88,28 +146,32 @@ if "$REPO_DIR/scripts/add_valhalla_country.sh" "$URL" >> "$LOG_FILE" 2>&1; then
       rm -f "$STOP_FILE"
       docker stop streets_tracker_valhalla >/dev/null 2>&1 || true
       echo "[$(date -Is)] Valhalla rebuild stopped by user request" >> "$LOG_FILE"
-      write_status "IDLE" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING"
+      write_status "IDLE" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING" "$BUILD_STARTED_AT"
       exit 0
     fi
     HEALTH="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' streets_tracker_valhalla 2>/dev/null || echo 'missing')"
     if [[ "$HEALTH" == "healthy" ]]; then
       echo "[$(date -Is)] Completed Valhalla rebuild for ${COUNTRY:-unknown} (container healthy)" >> "$LOG_FILE"
-      write_status "COMPLETED" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING"
+      write_status "COMPLETED" "${COUNTRY:-unknown}" "$URL" 0 "$REMAINING" "$BUILD_STARTED_AT"
+      DATES_FILE="$PBF_DIR/valhalla_rebuilt_dates.json"
+      NOW_DONE="$(date -Is)"
+      if [[ -f "$DATES_FILE" ]]; then
+        jq --arg c "${COUNTRY:-unknown}" --arg t "$NOW_DONE" '.[$c] = $t' "$DATES_FILE" > "${DATES_FILE}.tmp" && mv "${DATES_FILE}.tmp" "$DATES_FILE" || true
+      else
+        jq -n --arg c "${COUNTRY:-unknown}" --arg t "$NOW_DONE" '{($c): $t}' > "${DATES_FILE}.tmp" && mv "${DATES_FILE}.tmp" "$DATES_FILE" || true
+      fi
       break
     elif [[ "$HEALTH" == "exited" || "$HEALTH" == "dead" || "$HEALTH" == "missing" ]]; then
       echo "[$(date -Is)] FAILED Valhalla rebuild for ${COUNTRY:-unknown} (container state=$HEALTH)" >> "$LOG_FILE"
-      write_status "FAILED" "${COUNTRY:-unknown}" "$URL" 1 "$REMAINING"
+      write_status "FAILED" "${COUNTRY:-unknown}" "$URL" 1 "$REMAINING" "$BUILD_STARTED_AT"
       exit 1
     fi
-    docker logs --tail 60 streets_tracker_valhalla > "$PBF_DIR/valhalla_build.log.tmp" 2>&1 || true
-    if [[ -s "$PBF_DIR/valhalla_build.log.tmp" ]]; then
-      mv "$PBF_DIR/valhalla_build.log.tmp" "$PBF_DIR/valhalla_build.log"
-    fi
+    capture_valhalla_logs
     sleep 10
   done
 else
   RC=$?
   echo "[$(date -Is)] FAILED Valhalla rebuild for ${COUNTRY:-unknown} (exit=$RC)" >> "$LOG_FILE"
-  write_status "FAILED" "${COUNTRY:-unknown}" "$URL" "$RC" "$REMAINING"
+  write_status "FAILED" "${COUNTRY:-unknown}" "$URL" "$RC" "$REMAINING" "$BUILD_STARTED_AT"
   exit "$RC"
 fi

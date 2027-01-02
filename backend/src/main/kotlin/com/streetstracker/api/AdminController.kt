@@ -123,8 +123,7 @@ class AdminController(
         if (!java.nio.file.Files.isRegularFile(datesFile)) return emptyMap()
         return runCatching {
             val content = java.nio.file.Files.readString(datesFile)
-            val mapper = com.fasterxml.jackson.databind.ObjectMapper()
-            val node = mapper.readTree(content)
+            val node = sharedObjectMapper.readTree(content)
             buildMap {
                 node.properties().forEach { (k, v) ->
                     if (v.isTextual) put(k, v.asText())
@@ -144,8 +143,6 @@ class AdminController(
         val payload = sharedObjectMapper.writeValueAsString(
             mapOf("country" to entry.country, "url" to url, "requestedAt" to nowIso)
         )
-        val existing = getValhallaRebuiltDates().toMutableMap()
-        existing[entry.country] = nowIso
         val pbfDir = run {
             val primary = java.nio.file.Paths.get("./data/pbf")
             val canWritePrimary = runCatching {
@@ -163,7 +160,6 @@ class AdminController(
                 java.nio.file.StandardOpenOption.CREATE,
                 java.nio.file.StandardOpenOption.APPEND
             )
-            java.nio.file.Files.writeString(pbfDir.resolve("valhalla_rebuilt_dates.json"), sharedObjectMapper.writeValueAsString(existing))
         }.onFailure { ex ->
             return ResponseEntity.internalServerError()
                 .body(mapOf("error" to "Failed to write rebuild request: ${ex.javaClass.simpleName}: ${ex.message}"))
@@ -208,10 +204,26 @@ class AdminController(
     fun stopValhallaRebuild(): Map<String, Any> {
         val pbfDir = java.nio.file.Paths.get("./data/pbf")
         java.nio.file.Files.createDirectories(pbfDir)
-        java.nio.file.Files.writeString(pbfDir.resolve("valhalla_stop_request"), java.time.Instant.now().toString())
+        val nowIso = java.time.Instant.now().toString()
+        java.nio.file.Files.writeString(pbfDir.resolve("valhalla_stop_request"), nowIso)
+        val statusTmp = pbfDir.resolve("valhalla_rebuild_status.json.tmp")
+        val statusFile = pbfDir.resolve("valhalla_rebuild_status.json")
         java.nio.file.Files.writeString(
-            pbfDir.resolve("valhalla_rebuild_status.json"),
-            """{"state":"IDLE","queuedCount":0,"message":"Stop requested from UI"}"""
+            statusTmp,
+            sharedObjectMapper.writeValueAsString(
+                mapOf(
+                    "state" to "IDLE",
+                    "queuedCount" to 0,
+                    "updatedAt" to nowIso,
+                    "message" to "Stop requested from UI"
+                )
+            )
+        )
+        java.nio.file.Files.move(
+            statusTmp,
+            statusFile,
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE
         )
         return mapOf("status" to "stop_requested")
     }

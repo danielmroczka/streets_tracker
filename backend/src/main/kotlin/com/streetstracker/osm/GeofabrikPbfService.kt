@@ -283,6 +283,7 @@ class GeofabrikPbfService(
                     }
                 }
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                remoteUpdateCache.remove(country)
                 countryStates[country] = "idle" to "Downloaded (${downloaded / (1024 * 1024)} MB)"
                 log.info("Finished downloading PBF for '{}' ({} bytes)", country, downloaded)
             } catch (e: Exception) {

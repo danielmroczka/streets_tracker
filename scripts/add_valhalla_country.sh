@@ -67,8 +67,11 @@ else
 fi
 
 cd "${ROOT_DIR}"
+export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-streets_tracker}"
 docker compose stop valhalla || true
 docker compose rm -f valhalla || true
+# Also remove any orphaned container created under a different compose project name
+docker rm -f streets_tracker_valhalla >/dev/null 2>&1 || true
 
 docker volume ls -q | grep valhalla_tiles | while read -r vol; do
   if [ -n "${vol}" ]; then
